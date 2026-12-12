@@ -25,13 +25,12 @@ local function nameOf(c)
 end
 
 -- Hooks can't be unregistered, so every call re-checks the module and setting.
-local lastData = setmetatable({}, { __mode = "k" })
 function Hooks.OnTooltip(tooltip, data)
-	if not active() or Core:ModuleDB(NAME).tooltip == false or InCombatLockdown() then
+	if not active() or Core:ModuleDB(NAME).tooltip == false or InCombatLockdown() or tooltip:IsForbidden() then
 		return
 	end
 	local id = type(data) == "table" and data.id
-	if type(id) ~= "number" or issecretvalue(id) or lastData[tooltip] == data then
+	if type(id) ~= "number" or issecretvalue(id) then
 		return
 	end
 	local crafters = Index.CraftersFor(id)
@@ -57,7 +56,6 @@ function Hooks.OnTooltip(tooltip, data)
 	if #names > MAX_NAMES then
 		text = L.TOOLTIP_MORE_FMT:format(text, #names - MAX_NAMES)
 	end
-	lastData[tooltip] = data -- a post-call can fire twice for one build
 	tooltip:AddLine(L.TOOLTIP_FMT:format(text))
 end
 
@@ -107,6 +105,9 @@ function Hooks.AttachButton(frame)
 		btn:SetShown(active() and Scan.OwnLine() ~= nil)
 	end
 	frame:HookScript("OnShow", update)
+	btn:RegisterEvent("TRADE_SKILL_SHOW")
+	btn:RegisterEvent("TRADE_SKILL_DATA_SOURCE_CHANGED") -- view switches (linked, NPC) without hiding the frame
+	btn:SetScript("OnEvent", update)
 	update()
 	return btn
 end

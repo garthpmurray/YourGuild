@@ -733,6 +733,9 @@ local function hooks()
 	local Hooks = ns.Prof.Hooks
 	local function tip()
 		local t = { lines = {} }
+		t.IsForbidden = function()
+			return false
+		end
 		function t:AddLine(text)
 			self.lines[#self.lines + 1] = text
 		end
@@ -755,8 +758,15 @@ local function hooks()
 		line and line:find("Peer Two", 1, true) and line:find("Third Alt", 1, true),
 		"item tooltip lists crafter names, alt via online character"
 	)
-	Hooks.OnTooltip(t, data)
-	check(#t.lines == 1, "a repeated post-call for the same build adds no second line")
+	local t1b = tip()
+	Hooks.OnTooltip(t1b, data) -- a refresh reuses the data table and must still get its line
+	check(#t1b.lines == 1, "a refresh with the same data table still gets the line")
+	local tf = tip()
+	tf.IsForbidden = function()
+		return true
+	end
+	Hooks.OnTooltip(tf, data)
+	check(#tf.lines == 0, "a forbidden tooltip gets no line")
 	local t2 = tip()
 	Hooks.OnTooltip(t2, { id = 12345 })
 	check(#t2.lines == 0, "an item nobody crafts gets no line")
@@ -812,8 +822,8 @@ local function hooks()
 	helpers.fake(env.C_TradeSkillUI, "IsTradeSkillLinked", function()
 		return false
 	end)
-	pf:GetScript("OnShow")(pf)
-	check(btn:IsShown(), "button shows for our own view")
+	btn.__scripts.OnEvent(btn, "TRADE_SKILL_DATA_SOURCE_CHANGED")
+	check(btn:IsShown(), "button shows for our own view after a view switch")
 	ns.Core:SetEnabled("professions", false)
 	pf:GetScript("OnShow")(pf)
 	check(not btn:IsShown(), "button hides when the module is disabled")
