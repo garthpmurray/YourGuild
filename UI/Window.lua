@@ -40,7 +40,7 @@ local function onDragStop(self)
 	self:StopMovingOrSizing()
 	self:SetUserPlaced(false) -- our own saved place is the only one
 	local point, _, relPoint, x, y = self:GetPoint()
-	local p = { point = point, relPoint = relPoint, x = x, y = y }
+	local p = { point = point, relPoint = relPoint, x = x, y = y } -- relPoint is relative to UIParent
 	if validPosition(p) and HearthsteadDB and HearthsteadDB.settings then
 		HearthsteadDB.settings.window = p
 	end
@@ -90,6 +90,14 @@ local function moduleFor(key)
 	end
 end
 
+-- Hidden until its page is built, so one whose build fails never shows; the next open starts again with a new one.
+local function newContainer()
+	local container = CreateFrame("Frame", nil, content)
+	container:SetAllPoints(content)
+	container:Hide()
+	return container
+end
+
 local function showPage(key)
 	current = key
 	for k, button in pairs(tabs) do
@@ -102,9 +110,9 @@ local function showPage(key)
 	message:Hide()
 	if key == "settings" then
 		if not pages.settings then
-			pages.settings = CreateFrame("Frame", nil, content)
-			pages.settings:SetAllPoints(content)
-			syncSettings = buildSettings(pages.settings)
+			local container = newContainer()
+			syncSettings = buildSettings(container)
+			pages.settings = container
 		end
 		syncSettings()
 		pages.settings:Show()
@@ -116,14 +124,12 @@ local function showPage(key)
 		message:Show()
 		return
 	end
-	local container = pages[key]
-	if not container then
-		container = CreateFrame("Frame", nil, content)
-		container:SetAllPoints(content)
-		pages[key] = container
+	if not UI.HasView(key) then
+		pages[key] = newContainer()
 	end
-	container:Show()
-	return UI.BuildView(key, container)
+	local view = UI.BuildView(key, pages[key])
+	pages[key]:Show()
+	return view
 end
 
 -- Tabs only appear once there is more than one page to choose between.
@@ -186,12 +192,14 @@ local function build()
 		close:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -2, -2)
 	end
 	-- EllesmereUI's WoW Forever style wants Blizzard's own border, so its skin is told to leave the border out.
-	local bronze = skinned and EllesmereUI.ForeverLookMajority and EllesmereUI.ForeverLookMajority() and true
-	local border
-	if bronze then
-		bronze = pcall(function()
-			border = CreateFrame("Frame", nil, frame, "NineSlicePanelTemplate")
-			NineSliceUtil.ApplyLayoutByName(border, "ButtonFrameTemplateNoPortrait")
+	local bronze, border = false, nil
+	if skinned and EllesmereUI.ForeverLookMajority then
+		pcall(function()
+			if EllesmereUI.ForeverLookMajority() then
+				border = CreateFrame("Frame", nil, frame, "NineSlicePanelTemplate")
+				NineSliceUtil.ApplyLayoutByName(border, "ButtonFrameTemplateNoPortrait")
+				bronze = true
+			end
 		end)
 		if not bronze and border then
 			border:Hide()
@@ -247,12 +255,12 @@ local function build()
 	message:SetPoint("CENTER")
 	message:Hide()
 	layoutTabs()
-	table.insert(UISpecialFrames, FRAME_NAME)
 	UI.Skin("Shell", frame, { noBorder = bronze })
 	UI.Skin("CloseButton", close)
+	table.insert(UISpecialFrames, FRAME_NAME) -- last: a build that fails must not leave an entry
 end
 
--- Drops the built window so the next Show builds a fresh one (tests only).
+-- Drops the window, or what a failed build left of it, so the next Show builds a fresh one.
 function Window.Reset()
 	if frame then
 		frame:Hide()
@@ -260,13 +268,19 @@ function Window.Reset()
 	UI.DropViews()
 	hiddenByCombat = false
 	---@diagnostic disable-next-line: cast-local-type
-	frame, current, origin, tabs, pages = nil, nil, nil, {}, {}
+	frame, content, message, current, origin, tabs, pages = nil, nil, nil, nil, nil, {}, {}
+end
+
+-- True when there is a window, built now if need be. xpcall reports a failed build from where it was raised, stack and all.
+local function ready()
+	if not frame and not xpcall(build, CallErrorHandler) then
+		Window.Reset()
+	end
+	return frame ~= nil
 end
 
 function Window.Tabs()
-	if not frame then
-		build()
-	end
+	ready()
 	local keys = {}
 	for i, m in ipairs(tabModules()) do
 		keys[i] = m.name
@@ -294,8 +308,8 @@ local function firstPage()
 end
 
 function Window.Show(key)
-	if not frame then
-		build()
+	if not ready() then
+		return
 	end
 	frame:Show()
 	local view = showPage(key or current or firstPage())

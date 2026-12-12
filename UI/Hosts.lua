@@ -36,6 +36,10 @@ function UI.BuildView(name, parent)
 	return views[name]
 end
 
+function UI.HasView(name)
+	return views[name] ~= nil
+end
+
 -- Forgets built views; the window calls it when it drops the frames they live in.
 function UI.DropViews()
 	views = {}

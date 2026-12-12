@@ -382,6 +382,9 @@ stale_purge()
 
 local viewFilters, proStub, focused = {}, nil, 0
 local skinCallback, skinIds -- what the window handed EllesmereUI's RegisterSkin
+env.CallErrorHandler = function(err) -- the fake's own says nothing, which would hide a window that fails to build
+	check(false, err)
+end
 
 local function stubPage()
 	if proStub then
@@ -760,14 +763,14 @@ local function window_skin()
 		end
 		return S
 	end
-	-- Builds the window afresh; forever is what ForeverLookMajority says (nil: the call is missing).
+	-- Builds the window afresh; forever is what ForeverLookMajority says (nil: the call is missing, "raises": it fails).
 	local function open(S, forever, noNine)
 		ns.UI.Window.Reset()
 		forever_layout = nil
 		env.EllesmereUI = {}
 		if forever ~= nil then
 			env.EllesmereUI.ForeverLookMajority = function()
-				return forever
+				return forever ~= "raises" and forever or error("broken") and nil
 			end
 		end
 		skinCallback(S)
@@ -824,6 +827,11 @@ local function window_skin()
 	check(not calls.Shell[1][2].noBorder, "border frame fails: the skin keeps its own border")
 	check(env.HearthsteadFrame:IsShown(), "border frame fails: the window still shows")
 
+	seen = open(fakeSkin(), "raises")
+	check(not calls.Shell[1][2].noBorder, "ForeverLookMajority fails: the skin paints its own border")
+	check(#madeWith(seen, "NineSlicePanelTemplate") == 0, "ForeverLookMajority fails: no Blizzard border frame")
+	check(env.HearthsteadFrame:IsShown(), "ForeverLookMajority fails: the window still shows")
+
 	seen = open(nil, true)
 	check(#madeWith(seen, "ButtonFrameTemplate") == 1, "skins off: the window uses ButtonFrameTemplate")
 	env.EllesmereUI, env.NineSliceUtil = nil, nil
@@ -832,6 +840,157 @@ local function window_skin()
 end
 
 window_skin()
+
+-- Collects what the client's error handler would get, whether the addon reports an error itself or lets it through.
+local function catchErrors()
+	local caught, realHandler = {}, env.CallErrorHandler
+	local function collect(err)
+		caught[#caught + 1] = tostring(err)
+	end
+	env.CallErrorHandler = collect
+	local function try(fn, ...)
+		local ok, err = pcall(fn, ...)
+		if not ok then
+			collect(err)
+		end
+	end
+	local function stop()
+		env.CallErrorHandler = realHandler
+	end
+	return caught, try, stop
+end
+
+-- Two attempts, both reported with the original error and where it was raised.
+local function bothReported(caught, text)
+	return #caught == 2 and caught[1]:find("tests/smoke.lua:%d+: " .. text) ~= nil and caught[2] == caught[1]
+end
+
+local function window_build_failure()
+	print("scenario window_build_failure")
+	stubPage()
+	local restore = onlyEnabled("pagestub", "professions")
+	local function escapeEntries()
+		local n = 0
+		for _, name in ipairs(env.UISpecialFrames) do
+			n = n + (name == "HearthsteadFrame" and 1 or 0)
+		end
+		return n
+	end
+	-- From the first thing the build skins to the last.
+	for _, stage in ipairs({ "Font", "Tab", "Shell", "CloseButton" }) do
+		ns.UI.Window.Reset()
+		env.EllesmereUI = {}
+		local broken = true
+		skinCallback({
+			[stage] = function()
+				if broken then
+					error("boom " .. stage)
+				end
+			end,
+		})
+		local entries = escapeEntries()
+		local caught, try, stop = catchErrors()
+		try(ns.UI.Open, "pagestub", stage)
+		local failed = env.HearthsteadFrame
+		try(ns.UI.Window.Refresh)
+		check(not failed:IsShown(), stage .. " fails: no window is left showing")
+		try(ns.UI.Open, "pagestub")
+		check(bothReported(caught, "boom " .. stage), stage .. " fails: every open reports the real error")
+		check(env.HearthsteadFrame ~= failed, stage .. " fails: the next open builds from scratch")
+		check(escapeEntries() == entries, stage .. " fails: no Escape entry is left")
+		broken = false
+		local seen = watchWindow()
+		try(ns.UI.Open, "pagestub")
+		seen.stop()
+		stop()
+		local frame, tab = env.HearthsteadFrame, tabsByText(seen).Stub
+		check(#caught == 2 and frame:IsShown(), stage .. " works again: the window opens")
+		check(tab ~= nil and tab.__parent == frame, stage .. " works again: the tabs are the new window's")
+		check(escapeEntries() == entries + 1, stage .. " works again: one Escape entry")
+		check(viewFilters[#viewFilters] == stage, stage .. " works again: the waiting filter arrives")
+	end
+	skinCallback(nil)
+	env.EllesmereUI = nil
+	ns.UI.Window.Reset()
+	restore()
+end
+
+local function window_page_failure()
+	print("scenario window_page_failure")
+	stubPage()
+	local restore = onlyEnabled("pagestub")
+	local page
+	for _, m in ipairs(ns.Core:Modules()) do
+		page = m.name == "pagestub" and m.spec.page or page
+	end
+	local realBuild, broken, parents = page.build, "build", {}
+	page.build = function(parent)
+		parents[#parents + 1] = parent
+		if broken == "build" then
+			error("boom page")
+		end
+		local view = realBuild(parent)
+		local realFilter = view.SetFilter
+		view.SetFilter = function(filter)
+			if broken == "filter" then
+				error("boom filter")
+			end
+			realFilter(filter)
+		end
+		return view
+	end
+
+	ns.UI.Window.Reset()
+	local caught, try, stop = catchErrors()
+	try(ns.UI.Open, "pagestub", "tin")
+	check(not parents[1]:IsShown(), "a page that fails to build is not shown")
+	try(ns.UI.Open, "pagestub")
+	check(bothReported(caught, "boom page"), "every open reports the page's real error")
+	check(#parents == 2 and parents[2] ~= parents[1], "the next open builds the page in a new container")
+	broken = ""
+	try(ns.UI.Open, "pagestub")
+	check(#caught == 2 and #parents == 3 and parents[3]:IsShown(), "the page shows once it builds")
+	check(not parents[1]:IsShown() and not parents[2]:IsShown(), "and the failed ones stay hidden")
+	check(viewFilters[#viewFilters] == "tin", "and the waiting filter arrives")
+
+	ns.UI.Window.Reset()
+	broken = "filter"
+	try(ns.UI.Open, "pagestub", "lead")
+	broken = ""
+	try(ns.UI.Open, "pagestub")
+	check(
+		#caught == 3 and #parents == 4 and parents[4]:IsShown(),
+		"a page whose first filter failed shows on the next open"
+	)
+	stop()
+	page.build = realBuild
+
+	ns.UI.Window.Reset()
+	local brokenBox = true
+	env.EllesmereUI = {}
+	skinCallback({
+		Checkbox = function()
+			if brokenBox then
+				error("boom settings")
+			end
+		end,
+	})
+	caught, try, stop = catchErrors()
+	try(ns.UI.Open, "settings")
+	try(ns.UI.Open, "settings")
+	check(bothReported(caught, "boom settings"), "every open reports the settings view's real error")
+	brokenBox = false
+	try(ns.UI.Open, "settings")
+	check(#caught == 2, "the settings view opens once it builds")
+	stop()
+	skinCallback(nil)
+	env.EllesmereUI = nil
+	ns.UI.Window.Reset()
+	restore()
+end
+
+window_build_failure()
+window_page_failure()
 
 local function window_position()
 	print("scenario window_position")
