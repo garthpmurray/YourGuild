@@ -149,7 +149,7 @@ local function makeBox(parent)
 	box:SetSize(430, 24)
 	box:SetPoint("TOPLEFT", parent, "TOPLEFT", RIGHT_X + (skinned and 0 or 6), -8) -- Blizzard's art starts 5 to the left
 	box:SetAutoFocus(false)
-	box:SetMaxLetters(60)
+	box:SetMaxLetters(255) -- a full item link is longer than 60
 	box:SetScript("OnEscapePressed", box.ClearFocus)
 	box:SetScript("OnEnterPressed", box.ClearFocus)
 	UI.Skin("EditBox", box)
@@ -167,6 +167,18 @@ function Page.Refresh()
 		view.Refresh()
 	end
 end
+
+-- A shift-click on an item while the search box has focus searches for that item.
+function Page.OnInsertLink(text)
+	if not view or issecretvalue(text) or type(text) ~= "string" or not text:find("|Hitem:", 1, true) then
+		return
+	end
+	if view.Box():HasFocus() then
+		view.SetFilter({ query = text })
+	end
+end
+
+local hooked -- once per session: a rebuilt page is reached through view
 
 function Page.build(parent)
 	local state = { view = "recipes", query = "" } -- and skillLine (nil: all professions), recipeID
@@ -379,6 +391,10 @@ function Page.build(parent)
 	end
 
 	render()
+	if not hooked and ChatFrameUtil and ChatFrameUtil.InsertLink then
+		hooked = true
+		hooksecurefunc(ChatFrameUtil, "InsertLink", Page.OnInsertLink)
+	end
 	return view
 end
 

@@ -1061,9 +1061,23 @@ local function shownRows(list)
 	return n
 end
 
+-- The page hooks InsertLink once, on the first page built, which is before this file runs: on the fake's own stub.
+local pageChat
+
 local function professions_page()
 	print("scenario professions_page")
 	local P3, ALT = "Player-1-00000003", "Player-1-00000004"
+	pageChat = env.ChatFrameUtil
+	local tells, links = {}, {}
+	env.ChatFrameUtil = {
+		SendTell = function(name)
+			tells[#tells + 1] = name
+		end,
+		InsertLink = function(link)
+			links[#links + 1] = link
+			return true
+		end,
+	}
 	ns.Core:SetEnabled("pagestub", false)
 	ns.Core:SetEnabled("prof", false)
 	ns.Core:SetEnabled("professions", true)
@@ -1093,16 +1107,6 @@ local function professions_page()
 	helpers.fake(env.C_Spell, "GetSpellName", function(id)
 		return id == 1 and "Mithril Bracers" or nil
 	end)
-	local tells, links = {}, {}
-	env.ChatFrameUtil = {
-		SendTell = function(name)
-			tells[#tells + 1] = name
-		end,
-		InsertLink = function(link)
-			links[#links + 1] = link
-			return true
-		end,
-	}
 	local function record(r)
 		return {
 			ts = GetServerTime() - 7200,
@@ -1500,8 +1504,86 @@ local function prof_window_skin()
 	restore()
 end
 
+local function shift_click_link()
+	print("scenario shift_click_link")
+	local k, restore = peerRecipes(2)
+	k[1] = 100
+	rebuildProfessions()
+	ns.UI.Window.Reset()
+	ns.UI.Open("professions")
+	local view = ns.UI.BuildView("professions")
+	local box = view.Box()
+	local inBox, sets, shown = false, 0, nil
+	local function watchBox(b, hasFocus)
+		helpers.fake(b, "HasFocus", hasFocus)
+		local realSetText = b.SetText
+		helpers.fake(b, "SetText", function(self, text)
+			sets, shown = sets + 1, text
+			return realSetText(self, text)
+		end)
+	end
+	watchBox(box, function()
+		return inBox
+	end)
+	local link = "|cff1eff00|Hitem:100::::::::|h[Mithril Bracers]|h|r"
+	local function click(text)
+		pageChat.InsertLink(text)
+	end
+	local function untouched(what)
+		check(view.State().query == "" and sets == 0 and #view.main:Lines() == 2, what)
+	end
+
+	click(link)
+	untouched("an unfocused box ignores a shift-clicked item")
+	inBox = true
+	click("|cff71d5ff|Hspell:1|h[Mithril Bracers]|h|r")
+	untouched("a spell link is ignored")
+	local realSecret = env.issecretvalue
+	env.issecretvalue = function()
+		return true
+	end
+	click(link) -- a secret is still type "string"; only the guard tells it apart
+	env.issecretvalue = realSecret
+	untouched("a secret value is rejected before any string operation")
+	click(nil)
+	untouched("a non-string is ignored")
+	local row = rowOf(view.panel, "guid", PEER)
+	local button = row and row.button
+	check(button ~= nil, "the panel has a Whisper button")
+	if button then
+		button.__scripts.OnClick(button)
+	end
+	untouched("a Whisper click leaves the search alone")
+
+	click(link)
+	local found = view.main:Lines()
+	check(view.State().query == link and #found == 1 and found[1].entry.recipeID == 1, "a inBox box searches the link")
+	check(sets == 1 and shown == link, "and shows it in the box")
+
+	local installs, realHook = 0, env.hooksecurefunc
+	env.hooksecurefunc = function(...)
+		installs = installs + 1
+		return realHook(...)
+	end
+	ns.UI.Window.Reset()
+	ns.UI.Open("professions")
+	env.hooksecurefunc = realHook
+	check(installs == 0, "building the page again installs no second hook")
+	view = ns.UI.BuildView("professions")
+	box = view.Box()
+	sets = 0
+	watchBox(box, function()
+		return true
+	end)
+	click(link)
+	check(sets == 1 and view.State().query == link, "after a rebuild one click searches once, on the current page")
+	ns.UI.Window.Reset()
+	restore()
+end
+
 prof_window_refresh()
 prof_window_focus()
+shift_click_link()
 prof_window_skin()
 
 local function hooks()
