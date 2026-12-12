@@ -185,6 +185,52 @@ return {
 		t.eq(by.b.rank, nil)
 		t.eq(by.b.recipes, nil)
 	end,
+	test_rejects_malformed_records = function(t)
+		local env = base()
+		local Index, roster, alts = boot(t, env)
+		local store = {
+			good = rec({ [164] = { [1] = 100 } }),
+			strKey = rec({ [164] = { ["x"] = 100 }, [165] = { [2] = 0 } }),
+			strLine = rec({ ["164"] = { [3] = 0 } }),
+			tableVal = rec({ [164] = { [1] = {} } }),
+			badData = { ts = 1, data = "x" },
+			badK = { ts = 1, data = { p = {}, k = 5 } },
+			badP = { ts = 1, data = { p = "x", k = { [164] = { [1] = 100 } } } },
+			badRank = { ts = 1, data = { p = { [164] = { r = "high", m = {} } }, k = { [164] = { [1] = 100 } } } },
+		}
+		Index.Rebuild(store, roster, alts)
+		local by = {}
+		for _, e in ipairs(Index.ByProfession()[164]) do
+			by[e.guid] = e
+		end
+		t.ok(by.good and not by.strLine and not by.badData and not by.badK and not by.badP)
+		t.eq(by.good.recipes, 1)
+		t.eq(by.strKey.recipes, 0, "a string recipe key is skipped")
+		t.eq(by.tableVal.recipes, 0, "a table item value is skipped")
+		t.eq(by.badRank.rank, nil, "a non-number rank is dropped")
+		t.eq(ids(Index.Search("bracer")), "item100,recipe2")
+		t.eq(#Index.Search("cooking"), 0, "a string profession key is skipped")
+	end,
+	test_oversized_record_is_capped = function(t)
+		local env = base()
+		local Index, roster, alts = boot(t, env)
+		local k, big = {}, {}
+		for line = 1, 25 do
+			k[line] = { [line] = 0 }
+		end
+		for i = 1, 2005 do
+			big[i + 1000] = 0
+		end
+		Index.Rebuild({ a = rec(k), b = rec({ [164] = big }) }, roster, alts)
+		local lines = 0
+		for line, list in pairs(Index.ByProfession()) do
+			if line ~= 164 then
+				lines = lines + #list
+			end
+		end
+		t.eq(lines, 20, "only 20 professions are read")
+		t.eq(Index.ByProfession()[164][1].recipes, 2000, "only 2000 recipes per profession are read")
+	end,
 	test_result_cap_and_short_query = function(t)
 		local env = base()
 		local k = {}

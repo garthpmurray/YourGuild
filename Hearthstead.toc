@@ -29,3 +29,5 @@ UI\Window.lua
 UI\Launchers.lua
 Modules\Professions\Scan.lua
 Modules\Professions\Index.lua
+Modules\Professions\Page.lua
+Modules\Professions\Professions.lua

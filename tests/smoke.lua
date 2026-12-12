@@ -133,7 +133,7 @@ local function fakeGuild(name, members)
 	end
 	env.GetGuildRosterInfo = function(i)
 		local m = guild.members[i]
-		return m.name, nil, nil, nil, nil, nil, nil, nil, true, nil, nil, nil, nil, nil, nil, nil, m.guid
+		return m.name, nil, nil, nil, nil, nil, nil, nil, not m.offline, nil, nil, nil, nil, nil, nil, nil, m.guid
 	end
 end
 
@@ -169,6 +169,8 @@ local function countOf(outbox, kind)
 	return c
 end
 
+-- The stub "prof" module below owns the domain for the sync scenarios; professions_page turns the real module back on.
+ns.Core:SetEnabled("professions", false)
 local applied = {}
 local professions = { k = { [185] = { [2550] = 6238 } } }
 ns.Core:RegisterModule("prof", {
@@ -328,9 +330,9 @@ local function stubPage()
 		return
 	end
 	proStub = true
-	ns.Core:RegisterModule("professions", {
+	ns.Core:RegisterModule("pagestub", {
 		page = {
-			title = "Professions",
+			title = "Stub",
 			build = function(parent, host)
 				local view = { host = host, parent = parent, height = 300 }
 				function view.SetFilter(filter)
@@ -370,8 +372,11 @@ local function standalone_host()
 	for _, key in ipairs(ns.UI.Window.Tabs()) do
 		tabs[key] = true
 	end
-	check(tabs.professions and tabs.settings and not tabs.alts, "tabs exist for professions and settings only")
-	ns.UI.Open("professions", "bread")
+	check(
+		tabs.pagestub and tabs.settings and not tabs.alts and not tabs.professions,
+		"tabs exist for the stub page and settings only"
+	)
+	ns.UI.Open("pagestub", "bread")
 	check(viewFilters[#viewFilters] == "bread", "Open passes the filter to the page's view")
 	check(frame:IsShown(), "Open leaves the window shown")
 	ns.UI.Toggle()
@@ -386,7 +391,7 @@ local function standalone_host()
 		return true
 	end
 	ns.UI.Toggle()
-	ns.UI.Open("professions")
+	ns.UI.Open("pagestub")
 	env.print, env.InCombatLockdown = realPrint, realCombat
 	check(not frame:IsShown(), "nothing opens in combat")
 	check(#said == 2 and said[1] == ns.L.IN_COMBAT, "combat attempts print IN_COMBAT once each")
@@ -426,14 +431,14 @@ local function eui_host()
 	check(ns.UI.Host() == "eui", "EllesmereUI.RegisterPlugin selects the eui host")
 	check(#calls.registered == 1 and calls.registered[1].id == "Hearthstead", "RegisterPlugin called once")
 	local mods = calls.registered[1].spec.modules
-	check(#mods == 2 and mods[1].key == "professions" and mods[2].key == "settings", "modules: professions, settings")
+	check(#mods == 2 and mods[1].key == "pagestub" and mods[2].key == "settings", "modules: stub page, settings")
 	ns.UI.Init()
 	check(#calls.registered == 1, "a second Init does not register again")
 
 	local filterCount = #viewFilters
-	ns.UI.Open("professions", "iron")
+	ns.UI.Open("pagestub", "iron")
 	local o = calls.opened[#calls.opened]
-	check(o and o[1] == "Hearthstead" and o[2] == "professions", "Open calls OpenPlugin(Hearthstead, professions)")
+	check(o and o[1] == "Hearthstead" and o[2] == "pagestub", "Open calls OpenPlugin(Hearthstead, pagestub)")
 	check(#viewFilters == filterCount, "filter waits until the page exists")
 	local parent = env.CreateFrame("Frame")
 	prebuild = true
@@ -443,11 +448,11 @@ local function eui_host()
 	local h1 = mods[1].buildPage("Professions", parent, -10)
 	check(h1 == 310, "page height comes from view.height")
 	check(viewFilters[#viewFilters] == "iron", "pending filter reaches the view once built")
-	ns.UI.Open("professions", "copper")
+	ns.UI.Open("pagestub", "copper")
 	check(viewFilters[#viewFilters] == "copper", "filter goes straight to a built view")
 
 	-- EllesmereUI rebuilds a page: same view and holder, re-parented, no second frame
-	local view = ns.UI.BuildView("professions")
+	local view = ns.UI.BuildView("pagestub")
 	local holder, reparented = view.parent, nil
 	holder.SetParent = function(self, p)
 		self.__parent, reparented = p, p
@@ -460,18 +465,18 @@ local function eui_host()
 	local parent2 = realCreate("Frame")
 	local h2 = mods[1].buildPage("Professions", parent2, -20)
 	env.CreateFrame = realCreate
-	check(ns.UI.BuildView("professions") == view and made == 0, "rebuild creates no new view or holder frame")
+	check(ns.UI.BuildView("pagestub") == view and made == 0, "rebuild creates no new view or holder frame")
 	check(reparented == parent2 and holder.__parent == parent2, "holder is re-parented into the new parent")
 	check(h2 == 320, "rebuild returns height at the new offset")
 
 	mods[2].buildPage("Settings", parent, -10)
-	local t = toggles.Professions
-	check(t ~= nil, "settings page has a toggle for the professions module")
+	local t = toggles.Stub
+	check(t ~= nil, "settings page has a toggle for the stub module")
 	check(t.get() == true, "toggle reads enabled")
 	t.set(false)
-	check(not ns.Core:IsEnabled("professions"), "toggle disables the module")
+	check(not ns.Core:IsEnabled("pagestub"), "toggle disables the module")
 	t.set(true)
-	check(ns.Core:IsEnabled("professions"), "toggle re-enables the module")
+	check(ns.Core:IsEnabled("pagestub"), "toggle re-enables the module")
 	check(toggles.alts == nil and toggles[ns.L.SETTINGS] == nil, "core modules get no toggle")
 
 	local realCombat = env.InCombatLockdown
@@ -479,7 +484,7 @@ local function eui_host()
 		return true
 	end
 	local opened = #calls.opened
-	ns.UI.Open("professions")
+	ns.UI.Open("pagestub")
 	env.InCombatLockdown = realCombat
 	check(#calls.opened == opened, "no OpenPlugin in combat")
 	env.EllesmereUI = nil
@@ -578,3 +583,141 @@ local function launchers()
 end
 
 launchers()
+
+local function professions_page()
+	print("scenario professions_page")
+	local P3, ALT = "Player-1-00000003", "Player-1-00000004"
+	ns.Core:SetEnabled("pagestub", false)
+	ns.Core:SetEnabled("prof", false)
+	ns.Core:SetEnabled("professions", true)
+	check(ns.Core:IsEnabled("professions"), "the professions module is on")
+	wire()
+	fakeGuild("Hearthfolk", {
+		{ name = "Tester", guid = ME },
+		{ name = "Peer Two", guid = PEER },
+		{ name = "Third One", guid = P3, offline = true },
+		{ name = "Third Alt", guid = ALT },
+	})
+	refreshRoster()
+	fire("PLAYER_GUILD_UPDATE", "player")
+	flushTimers("professions login")
+	local store = ns.DB.Store("prof")
+	check(store and store[ME] ~= nil, "own professions record collected into the store")
+
+	helpers.fake(env.C_Item, "GetItemNameByID", function(id)
+		return id == 100 and "Mithril Bracers" or nil
+	end)
+	helpers.fake(env.C_Item, "GetItemInfo", function(id)
+		return "Mithril Bracers", "|cff1eff00|Hitem:" .. id .. "::::::::|h[Mithril Bracers]|h|r"
+	end)
+	helpers.fake(env.C_Spell, "GetSpellName", function(id)
+		return id == 1 and "Mithril Bracers" or nil
+	end)
+	local tells, links = {}, {}
+	env.ChatFrameUtil = {
+		SendTell = function(name)
+			tells[#tells + 1] = name
+		end,
+		InsertLink = function(link)
+			links[#links + 1] = link
+			return true
+		end,
+	}
+	local function record(r)
+		return {
+			ts = GetServerTime() - 7200,
+			h = "00000000",
+			data = { p = { [164] = { r = r, m = 300 } }, k = { [164] = { [1] = 100 } } },
+		}
+	end
+	store[PEER], store[P3] = record(250), record(300)
+	store[ALT] = { ts = 1, h = "00000000", data = { p = "hostile", k = { [164] = { ["x"] = {} } } } }
+	ns.DB.Store("alts")[P3] = { ts = 1, h = "00000000", data = { a = { ALT } } }
+	ns.DB.Store("alts")[ALT] = { ts = 1, h = "00000000", data = { a = { P3 } } }
+	refreshRoster() -- drops the alts index
+	fire("GUILD_ROSTER_UPDATE") -- a roster change rebuilds the professions index
+
+	ns.UI.Window.Reset()
+	ns.UI.Init()
+	ns.UI.Open("professions", { query = "bracer" })
+	check(env.HearthsteadFrame:IsShown(), "Open shows the window on the professions page")
+	local view = ns.UI.BuildView("professions")
+	local crafters = {}
+	for _, line in ipairs(view.Lines()) do
+		if line.kind == "crafter" then
+			crafters[line.guid] = line
+		end
+	end
+	check(crafters[PEER] and crafters[P3], "results list both crafters")
+	check(
+		crafters[PEER].status == "online" and crafters[P3].status == "alt",
+		"online crafter and offline crafter with an online alt"
+	)
+	check(crafters[ALT] == nil, "a hostile record is skipped")
+
+	local function whisperButton(guid)
+		for _, row in ipairs(view.rows) do
+			local l = row.button.line
+			if l and l.kind == "crafter" and l.guid == guid and row.button:IsShown() then
+				return row.button
+			end
+		end
+	end
+	local b = whisperButton(PEER)
+	check(b ~= nil, "an online crafter has a whisper button")
+	b.__scripts.OnClick(b)
+	check(tells[1] == "Peer Two", "whisper targets the crafter's name")
+	check(links[1] and links[1]:find("Hitem:100", 1, true), "whisper inserts the item link")
+	local ba = whisperButton(P3)
+	ba.__scripts.OnClick(ba)
+	check(tells[2] == "Third Alt", "whisper to an alt's offline owner targets the online character")
+
+	view.SetFilter({ skillLine = 164 })
+	local members = {}
+	for _, line in ipairs(view.Lines()) do
+		members[line.guid or line.kind] = line
+	end
+	check(members[PEER] and members[P3] and members.prof, "browse lists the profession and its members")
+	check(members[PEER].rank == 250 and members[PEER].recipes == 1, "browse rows carry rank and recipe count")
+	view.SetFilter({ query = "nothing like this" })
+	check(view.Lines()[1].kind == "note", "a search with no hits says so")
+	ns.UI.Window.Reset()
+
+	-- events: rescan on trade skill show; list updates debounce on a timer handle
+	local cancelled, pending = 0, {}
+	local realTimer = env.C_Timer.NewTimer
+	helpers.fake(env.C_Timer, "NewTimer", function(seconds, fn)
+		if seconds == 2 then
+			pending[#pending + 1] = fn
+			return {
+				Cancel = function()
+					cancelled = cancelled + 1
+				end,
+			}
+		end
+		return realTimer(seconds, fn)
+	end)
+	store[ME] = nil
+	fire("TRADE_SKILL_SHOW")
+	check(store[ME] ~= nil, "TRADE_SKILL_SHOW rescans")
+	store[ME] = nil
+	fire("TRADE_SKILL_LIST_UPDATE")
+	fire("TRADE_SKILL_LIST_UPDATE")
+	check(#pending == 2 and cancelled == 1, "list updates cancel the previous debounce timer")
+	check(store[ME] == nil, "nothing rescans before the debounce ends")
+	pending[2]()
+	check(store[ME] ~= nil, "the last debounce timer rescans")
+	helpers.fake(env.C_Timer, "NewTimer", realTimer)
+
+	local row
+	for _, r in ipairs(ns.UI.SettingRows()) do
+		row = row or (r[1] == ns.L.TOOLTIP_SETTING and r)
+	end
+	check(row and row[2]() == true, "tooltip setting row defaults on")
+	if row then
+		row[3](false)
+	end
+	check(ns.Core:ModuleDB("professions").tooltip == false, "tooltip setting row writes the module setting")
+end
+
+professions_page()

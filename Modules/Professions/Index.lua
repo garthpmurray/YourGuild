@@ -5,6 +5,7 @@ local Index = {}
 ns.Prof.Index = Index
 local L = ns.L
 local MAX_RESULTS, MIN_QUERY = 200, 2
+local MAX_PROFS, MAX_RECIPES = 20, 2000 -- per record: records come from any guildmate
 ---@type table, table
 local roster, alts = {}, {}
 local entries, byItem, byProf = {}, {}, {}
@@ -65,52 +66,64 @@ end
 local function nameOf(e)
 	return e.iname or e.rname or L.RECIPE_FMT:format(e.recipeID)
 end
+local function num(v)
+	return type(v) == "number" and not issecretvalue(v)
+end
 local function validRecord(rec)
-	return type(rec) == "table" and type(rec.data) == "table" and type(rec.data.k) == "table"
+	return type(rec) == "table"
+		and type(rec.data) == "table"
+		and type(rec.data.p) == "table"
+		and type(rec.data.k) == "table"
 end
 function Index.Rebuild(store, rosterApi, altsApi)
 	roster, alts = rosterApi, altsApi
 	entries, byItem, byProf = {}, {}, {}
 	local byRecipe, known = {}, {}
 	for owner, rec in pairs(store or {}) do
-		if validRecord(rec) then
-			local ranks = type(rec.data.p) == "table" and rec.data.p or {}
+		if type(owner) == "string" and validRecord(rec) then
+			local ranks, profs = rec.data.p, 0
 			for line, recipes in pairs(rec.data.k) do
-				if type(recipes) == "table" then
+				if profs < MAX_PROFS and num(line) and type(recipes) == "table" then
+					profs = profs + 1
 					local count = 0
 					for recipeID, itemID in pairs(recipes) do
-						count = count + 1
-						local e = byRecipe[recipeID]
-						if not e then
-							local raw = C_Spell.GetSpellName(recipeID)
-							local rname = usable(raw) and raw ~= "" and raw or nil
-							e = {
-								kind = itemID ~= 0 and "item" or "recipe",
-								id = itemID ~= 0 and itemID or recipeID,
-								recipeID = recipeID,
-								skillLine = line,
-								rname = rname,
-								rlower = lower(rname),
-								owners = {},
-							}
-							byRecipe[recipeID] = e
-							entries[#entries + 1] = e
-							if itemID ~= 0 then
-								byItem[itemID] = byItem[itemID] or {}
-								table.insert(byItem[itemID], e)
-								local name = itemName(itemID)
-								if name then
-									setItemName(e, name)
-								else
-									request(itemID)
+						if count >= MAX_RECIPES then
+							break
+						end
+						if num(recipeID) and num(itemID) then
+							count = count + 1
+							local e = byRecipe[recipeID]
+							if not e then
+								local raw = C_Spell.GetSpellName(recipeID)
+								local rname = usable(raw) and raw ~= "" and raw or nil
+								e = {
+									kind = itemID ~= 0 and "item" or "recipe",
+									id = itemID ~= 0 and itemID or recipeID,
+									recipeID = recipeID,
+									skillLine = line,
+									rname = rname,
+									rlower = lower(rname),
+									owners = {},
+								}
+								byRecipe[recipeID] = e
+								entries[#entries + 1] = e
+								if itemID ~= 0 then
+									byItem[itemID] = byItem[itemID] or {}
+									table.insert(byItem[itemID], e)
+									local name = itemName(itemID)
+									if name then
+										setItemName(e, name)
+									else
+										request(itemID)
+									end
 								end
 							end
+							e.owners[#e.owners + 1] = { owner, rec.ts }
 						end
-						e.owners[#e.owners + 1] = { owner, rec.ts }
 					end
 					local list = byProf[line] or {}
 					byProf[line] = list
-					local r = type(ranks[line]) == "table" and ranks[line].r or nil
+					local r = type(ranks[line]) == "table" and num(ranks[line].r) and ranks[line].r or nil
 					list[#list + 1] = { guid = owner, rank = r, recipes = count }
 					known[line] = known[line] or {}
 					known[line][owner] = true
