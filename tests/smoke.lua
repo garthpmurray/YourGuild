@@ -378,9 +378,9 @@ no_guild_no_sends()
 two_peers_sync()
 stale_purge()
 
--- UI hosts ---------------------------------------------------------------------------------
+-- UI window ---------------------------------------------------------------------------------
 
-local viewFilters, proStub = {}, nil
+local viewFilters, proStub, focused = {}, nil, 0
 
 local function stubPage()
 	if proStub then
@@ -390,55 +390,128 @@ local function stubPage()
 	ns.Core:RegisterModule("pagestub", {
 		page = {
 			title = "Stub",
-			header = function()
-				return 12
-			end,
-			build = function(parent, host)
-				local view = { host = host, parent = parent, height = 300 }
+			build = function(parent)
+				local view = { parent = parent }
 				function view.SetFilter(filter)
 					viewFilters[#viewFilters + 1] = filter
 				end
 				function view.Refresh() end
+				function view.Focus()
+					focused = focused + 1
+				end
 				return view
 			end,
 		},
 	})
 end
 
-local function standalone_host()
-	print("scenario standalone_host")
-	ns.UI.Window.Reset() -- the harness's own slash run already built the window
-	stubPage()
-	local templates, realCreate = {}, env.CreateFrame
+-- Enables exactly the named paged modules (the run registers several); returns a function that restores them.
+local function onlyEnabled(...)
+	local want, was = {}, {}
+	for _, name in ipairs({ ... }) do
+		want[name] = true
+	end
+	for _, m in ipairs(ns.Core:Modules()) do
+		if m.spec.page then
+			was[m.name] = ns.Core:IsEnabled(m.name)
+			ns.Core:SetEnabled(m.name, want[m.name] == true)
+		end
+	end
+	return function()
+		for name, on in pairs(was) do
+			ns.Core:SetEnabled(name, on)
+		end
+	end
+end
+
+-- Wraps CreateFrame so a scenario can see what the window makes. The fake's SetText, SetFrameLevel and GetText store nothing.
+local function watchWindow()
+	local seen = { templates = {}, strings = {}, gears = {} }
+	local realCreate = env.CreateFrame
 	env.CreateFrame = function(kind, name, parent, template)
-		templates[#templates + 1] = template
-		if template == "ButtonFrameTemplate" then
+		seen.templates[#seen.templates + 1] = template
+		if template == "ButtonFrameTemplate" and seen.noTemplate then
 			error("template unavailable")
 		end
-		return realCreate(kind, name, parent, template)
+		local f = realCreate(kind, name, parent, template)
+		local make = f.CreateFontString
+		f.CreateFontString = function(self, ...)
+			local fs = make(self, ...)
+			fs.SetText = function(_, text)
+				fs.__text = text
+			end
+			seen.strings[#seen.strings + 1] = fs
+			return fs
+		end
+		if kind == "Button" and not template then
+			f.SetFrameLevel = function(_, level)
+				f.__level = level
+			end
+			seen.gears[#seen.gears + 1] = f
+		end
+		return f
 	end
+	seen.stop = function()
+		env.CreateFrame = realCreate
+	end
+	return seen
+end
+
+local function textShown(seen, text)
+	for _, fs in ipairs(seen.strings) do
+		if fs.__text == text then
+			return fs:IsShown()
+		end
+	end
+end
+
+local function standalone_window()
+	print("scenario standalone_window")
+	ns.UI.Window.Reset() -- the harness's own slash run already built the window
+	stubPage()
+	local restore = onlyEnabled("pagestub")
+	local seen = watchWindow()
+	seen.noTemplate = true
+	focused = 0
 	ns.UI.Init()
-	check(ns.UI.Host() == "window", "no EllesmereUI selects the window host")
 	ns.UI.Toggle()
 	local frame = env.HearthsteadFrame
-	env.CreateFrame = realCreate
+	seen.noTemplate = nil
 	check(frame ~= nil and frame:IsShown(), "Toggle shows the window")
 	local closeBtn = false
-	for _, t in ipairs(templates) do
+	for _, t in ipairs(seen.templates) do
 		closeBtn = closeBtn or t == "UIPanelCloseButton"
 	end
 	check(closeBtn, "missing ButtonFrameTemplate falls back to a plain frame with a close button")
-	local tabs = {}
-	for _, key in ipairs(ns.UI.Window.Tabs()) do
-		tabs[key] = true
-	end
-	check(
-		tabs.pagestub and tabs.settings and not tabs.alts and not tabs.professions,
-		"tabs exist for the stub page and settings only"
-	)
+	local gear = seen.gears[1]
+	check(gear ~= nil and gear.__level > 500, "the gear sits above Blizzard's border art")
+	check(focused == 1, "Show focuses the page")
+	local before = focused
 	ns.UI.Open("pagestub", "bread")
 	check(viewFilters[#viewFilters] == "bread", "Open passes the filter to the page's view")
-	check(frame:IsShown(), "Open leaves the window shown")
+	check(frame:IsShown() and focused == before + 1, "Open leaves the window shown and focuses the page")
+	local view = ns.UI.BuildView("pagestub")
+	check(view.parent:IsShown(), "the page shows")
+
+	local checks = 0
+	for _, t in ipairs(seen.templates) do
+		checks = checks + (t == "UICheckButtonTemplate" and 1 or 0)
+	end
+	check(checks == 0, "settings are not built before they are asked for")
+	ns.UI.OpenSettings()
+	check(not view.parent:IsShown(), "OpenSettings hides the page")
+	for _, t in ipairs(seen.templates) do
+		checks = checks + (t == "UICheckButtonTemplate" and 1 or 0)
+	end
+	check(checks > 0, "OpenSettings shows the settings view")
+	ns.UI.OpenSettings()
+	check(view.parent:IsShown(), "a second OpenSettings returns to the page")
+	gear.__scripts.OnClick(gear)
+	check(not view.parent:IsShown(), "the gear opens the settings view")
+	ns.UI.Open("pagestub")
+	check(view.parent:IsShown(), "Open leaves the settings view")
+	seen.stop()
+
 	ns.UI.Toggle()
 	check(not frame:IsShown(), "second Toggle hides the window")
 
@@ -452,16 +525,19 @@ local function standalone_host()
 	end
 	ns.UI.Toggle()
 	ns.UI.Open("pagestub")
+	ns.UI.OpenSettings()
 	env.print, env.InCombatLockdown = realPrint, realCombat
 	check(not frame:IsShown(), "nothing opens in combat")
-	check(#said == 2 and said[1] == ns.L.IN_COMBAT, "combat attempts print IN_COMBAT once each")
+	check(#said == 3 and said[1] == ns.L.IN_COMBAT, "combat attempts print IN_COMBAT once each")
+	restore()
 end
 
-local function eui_host()
-	print("scenario eui_host")
+local function eui_settings_only()
+	print("scenario eui_settings_only")
 	stubPage()
-	local calls, toggles = { registered = {}, opened = {}, skins = 0 }, {}
-	local prebuild = false
+	ns.UI.Window.Reset()
+	local restore = onlyEnabled("pagestub")
+	local calls, toggles = { registered = {}, opened = {} }, {}
 	local W = {}
 	W.SectionHeader = function()
 		return {}, 20
@@ -479,63 +555,31 @@ local function eui_host()
 			calls.opened[#calls.opened + 1] = { id, key }
 			return true
 		end,
-		IsSearchPrebuild = function()
-			return prebuild
-		end,
-		RegisterSkin = function()
-			calls.skins = calls.skins + 1
-		end,
-		SetContentHeader = function(_, builder)
-			calls.header = builder
-		end,
+		RegisterSkin = function() end,
 		Widgets = W,
 	}
 	ns.UI.Init()
-	check(ns.UI.Host() == "eui", "EllesmereUI.RegisterPlugin selects the eui host")
-	check(#calls.registered == 1 and calls.registered[1].id == "Hearthstead", "RegisterPlugin called once")
-	local mods = calls.registered[1].spec.modules
-	check(#mods == 2 and mods[1].key == "pagestub" and mods[2].key == "settings", "modules: stub page, settings")
 	ns.UI.Init()
-	check(#calls.registered == 1, "a second Init does not register again")
+	check(
+		#calls.registered == 1 and calls.registered[1].id == "Hearthstead",
+		"RegisterPlugin called once over two Init calls"
+	)
+	local mods = calls.registered[1].spec.modules
+	check(#mods == 1 and mods[1].key == "settings", "the only EllesmereUI module is settings")
 
-	local filterCount = #viewFilters
 	ns.UI.Open("pagestub", "iron")
-	local o = calls.opened[#calls.opened]
-	check(o and o[1] == "Hearthstead" and o[2] == "pagestub", "Open calls OpenPlugin(Hearthstead, pagestub)")
-	check(#viewFilters == filterCount, "filter waits until the page exists")
+	check(env.HearthsteadFrame:IsShown(), "Open shows the window, not EllesmereUI")
+	check(#calls.opened == 0, "Open does not call OpenPlugin")
+	check(viewFilters[#viewFilters] == "iron", "the filter reaches the page's view")
+	ns.UI.OpenSettings()
+	local o = calls.opened[1]
+	check(
+		#calls.opened == 1 and o[1] == "Hearthstead" and o[2] == "settings",
+		"OpenSettings opens EllesmereUI's settings"
+	)
+
 	local parent = env.CreateFrame("Frame")
-	prebuild = true
-	mods[1].buildPage("Professions", parent, -10)
-	check(#viewFilters == filterCount, "search prebuild builds no page")
-	prebuild = false
-	local h1 = mods[1].buildPage("Professions", parent, -10)
-	check(h1 == 310, "page height comes from view.height")
-	check(viewFilters[#viewFilters] == "iron", "pending filter reaches the view once built")
-	check(calls.header ~= nil, "buildPage sets the page header in EllesmereUI")
-	check(calls.header(env.CreateFrame("Frame"), 400) == 12, "the header builder returns the page's header height")
-	check(mods[1].getHeaderBuilder("Professions") == calls.header, "getHeaderBuilder returns the same builder")
-	ns.UI.Open("pagestub", "copper")
-	check(viewFilters[#viewFilters] == "copper", "filter goes straight to a built view")
-
-	-- EllesmereUI rebuilds a page: same view and holder, re-parented, no second frame
-	local view = ns.UI.BuildView("pagestub")
-	local holder, reparented = view.parent, nil
-	holder.SetParent = function(self, p)
-		self.__parent, reparented = p, p
-	end
-	local made, realCreate = 0, env.CreateFrame
-	env.CreateFrame = function(...)
-		made = made + 1
-		return realCreate(...)
-	end
-	local parent2 = realCreate("Frame")
-	local h2 = mods[1].buildPage("Professions", parent2, -20)
-	env.CreateFrame = realCreate
-	check(ns.UI.BuildView("pagestub") == view and made == 0, "rebuild creates no new view or holder frame")
-	check(reparented == parent2 and holder.__parent == parent2, "holder is re-parented into the new parent")
-	check(h2 == 320, "rebuild returns height at the new offset")
-
-	mods[2].buildPage("Settings", parent, -10)
+	mods[1].buildPage("Settings", parent, -10)
 	local t = toggles.Stub
 	check(t ~= nil, "settings page has a toggle for the stub module")
 	check(t.get() == true, "toggle reads enabled")
@@ -549,15 +593,59 @@ local function eui_host()
 	env.InCombatLockdown = function()
 		return true
 	end
-	local opened = #calls.opened
-	ns.UI.Open("pagestub")
+	ns.UI.OpenSettings()
 	env.InCombatLockdown = realCombat
-	check(#calls.opened == opened, "no OpenPlugin in combat")
+	check(#calls.opened == 1, "no OpenPlugin in combat")
 	env.EllesmereUI = nil
+	restore()
 end
 
-eui_host()
-standalone_host()
+local function window_tabs()
+	print("scenario window_tabs")
+	stubPage()
+	ns.UI.Window.Reset()
+	local restore = onlyEnabled("pagestub")
+	check(#ns.UI.Window.Tabs() == 0, "one enabled page gets no tabs")
+	restore()
+	restore = onlyEnabled("pagestub", "professions")
+	local keys = ns.UI.Window.Tabs()
+	local settings = false
+	for _, key in ipairs(keys) do
+		settings = settings or key == "settings"
+	end
+	check(#keys == 2 and not settings, "two enabled pages get a tab each and settings is not one")
+	restore()
+end
+
+local function window_module_off()
+	print("scenario window_module_off")
+	stubPage()
+	ns.UI.Window.Reset()
+	local restore = onlyEnabled("pagestub")
+	local seen = watchWindow()
+	ns.UI.Open("pagestub")
+	local view = ns.UI.BuildView("pagestub")
+	local off = ns.L.MODULE_OFF_FMT:format("Stub")
+	check(view.parent:IsShown(), "the page shows")
+	ns.Core:SetEnabled("pagestub", false)
+	ns.UI.Window.Refresh()
+	check(textShown(seen, off) == true, "turning the module off shows the switched-off message")
+	check(not view.parent:IsShown(), "and hides the page")
+	local count = #viewFilters
+	ns.UI.Open("pagestub", "copper")
+	check(#viewFilters == count, "a filter for a switched-off page waits")
+	ns.Core:SetEnabled("pagestub", true)
+	ns.UI.Window.Refresh()
+	check(view.parent:IsShown() and textShown(seen, off) == false, "turning it on shows the page again")
+	check(viewFilters[#viewFilters] == "copper", "and delivers the waiting filter")
+	seen.stop()
+	restore()
+end
+
+eui_settings_only()
+standalone_window()
+window_tabs()
+window_module_off()
 
 local function launchers()
 	print("scenario launchers")
@@ -931,37 +1019,3 @@ local function hooks()
 end
 
 hooks()
-
--- Professions page under EllesmereUI: its skin is used, and the header search box shows again after EUI hides it.
-local function prof_page_eui()
-	print("scenario prof_page_eui")
-	local borders, accents = 0, 0
-	env.EllesmereUI = {
-		EXPRESSWAY = "font",
-		TEXT_DIM = { r = 0.5, g = 0.5, b = 0.5, a = 1 },
-		CONTENT_PAD = 20,
-		MakeRoundedBorder = function()
-			borders = borders + 1
-			return { SetColor = function() end }
-		end,
-		RegAccent = function()
-			accents = accents + 1
-		end,
-	}
-	local realCreate = env.CreateFrame
-	local Page = ns.Prof.Page
-	local view = Page.build(realCreate("Frame"), { kind = "eui" })
-	local header = realCreate("Frame")
-	check(Page.header(header) == 36, "header reserves 36 px")
-	check(view and view.height == 32 + 18 * 22 + 8, "page height includes the tab row")
-	check(accents == 2, "both tabs register an accent underline")
-	check(borders > 2, "box and whisper buttons get EllesmereUI borders")
-	local box = view.Box()
-	check(box ~= nil and box:IsShown(), "search box shows in the header")
-	box:Hide()
-	Page.header(header)
-	check(box:IsShown(), "search box shows again after EllesmereUI hid it")
-	env.EllesmereUI = nil
-end
-
-prof_page_eui()

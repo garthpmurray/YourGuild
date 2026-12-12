@@ -1,15 +1,14 @@
 local addonName, ns = ...
 local L = ns.L
 
--- Hosts: "eui" (EllesmereUI plugin, public API only) or "window" (UI/Window.lua).
--- Optional spec fields used here: page.header(headerFrame, width, host) -> height (EllesmereUI header, e.g. a search box),
--- page.build(parent, host) -> view: view.SetFilter(f), view.Refresh(), optional view.height (EllesmereUI page height, default 480).
+-- Views and settings. Pages live in UI/Window.lua; EllesmereUI holds only the settings module.
+-- page.build(parent) -> view: view.SetFilter(f), view.Refresh(), optional view.Focus().
 -- spec.settings = { { label, get(), set(on) }, ... } (extra toggles listed on the Settings page).
 local UI = {}
 ns.UI = UI
 
-local host, registered
-local views, pending, holders, heights = {}, {}, {}, {}
+local registered
+local views, pending = {}, {}
 
 -- Enabled modules that have a page, in registration order.
 function UI.PagedModules()
@@ -22,39 +21,39 @@ function UI.PagedModules()
 	return out
 end
 
-function UI.Host()
-	return host
-end
-
--- Builds a module's page once and applies a filter that arrived before it existed.
-function UI.BuildView(name, parent, hostInfo)
-	if views[name] then
-		return views[name]
-	end
-	local view
-	for _, m in ipairs(ns.Core:Modules()) do
-		if m.name == name and m.spec.page then
-			view = m.spec.page.build(parent, hostInfo)
+-- Builds a module's page once, then applies any filter that arrived before it could take it.
+function UI.BuildView(name, parent)
+	if not views[name] then
+		for _, m in ipairs(ns.Core:Modules()) do
+			if m.name == name and m.spec.page then
+				views[name] = m.spec.page.build(parent)
+			end
 		end
 	end
-	views[name] = view
-	UI.SetFilter(name, pending[name])
+	local filter = pending[name]
 	pending[name] = nil
-	return view
+	UI.SetFilter(name, filter)
+	return views[name]
 end
 
+-- Forgets built views; the window calls it when it drops the frames they live in.
+function UI.DropViews()
+	views = {}
+end
+
+-- A filter for a page that is not built or is switched off waits for it.
 function UI.SetFilter(name, filter)
-	local view = views[name]
-	if filter ~= nil then
-		if view then
-			view.SetFilter(filter)
-		else
-			pending[name] = filter
-		end
+	if filter == nil then
+		return
+	end
+	if views[name] and ns.Core:IsEnabled(name) then
+		views[name].SetFilter(filter)
+	else
+		pending[name] = filter
 	end
 end
 
--- Toggles shown on the Settings page, shared by both hosts: { label, get, set }.
+-- Toggles shown on the Settings page, in the window and in EllesmereUI: { label, get, set }.
 function UI.SettingRows()
 	local rows = {}
 	for _, m in ipairs(ns.Core:Modules()) do
@@ -77,54 +76,6 @@ function UI.SettingRows()
 	return rows
 end
 
-local function euiModule(m)
-	local page, name = m.spec.page, m.name
-	local header = page.header
-		and function(frame, width)
-			if EllesmereUI.IsSearchPrebuild() then
-				return 0
-			end
-			return page.header(frame, width, { kind = "eui", width = width }) or 0
-		end
-	local mod = {
-		key = name,
-		title = page.title,
-		pages = { page.title },
-		buildPage = function(_, parent, yOffset)
-			if EllesmereUI.IsSearchPrebuild() then
-				return math.abs(yOffset) -- no side effects during the search pass
-			end
-			-- EllesmereUI may call buildPage again for the same page: keep one holder and re-anchor it into the new parent.
-			local holder = holders[name]
-			if holder then
-				holder:SetParent(parent)
-				holder:ClearAllPoints()
-			else
-				holder = CreateFrame("Frame", nil, parent)
-				holders[name] = holder
-			end
-			holder:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, yOffset)
-			holder:SetPoint("RIGHT", parent, "RIGHT")
-			if not views[name] then
-				local view = UI.BuildView(name, holder, { kind = "eui", width = parent:GetWidth() })
-				heights[name] = view and type(view.height) == "number" and view.height or 480
-				holder:SetHeight(heights[name])
-			end
-			-- EllesmereUI shows a header only when the page sets it while building; getHeaderBuilder just restores it.
-			if header and EllesmereUI.SetContentHeader then
-				EllesmereUI:SetContentHeader(header)
-			end
-			return math.abs(yOffset) + heights[name]
-		end,
-	}
-	if header then
-		mod.getHeaderBuilder = function()
-			return header
-		end
-	end
-	return mod
-end
-
 local function euiSettings()
 	return {
 		key = "settings",
@@ -144,44 +95,40 @@ local function euiSettings()
 end
 
 function UI.Init()
-	if EllesmereUI and EllesmereUI.RegisterPlugin then
-		host = "eui"
-		if not registered then
-			local modules = {}
-			for _, m in ipairs(UI.PagedModules()) do
-				modules[#modules + 1] = euiModule(m)
-			end
-			modules[#modules + 1] = euiSettings()
-			registered = EllesmereUI.RegisterPlugin(addonName, { label = L.ADDON_TITLE, modules = modules })
-		end
-	else
-		host = "window"
-		ns.UI.Window.Init()
+	UI.Window.Init()
+	if not registered and EllesmereUI and EllesmereUI.RegisterPlugin then
+		registered = EllesmereUI.RegisterPlugin(addonName, { label = L.ADDON_TITLE, modules = { euiSettings() } })
 	end
 end
 
--- Opens the addon on a module's page; filter (optional) goes to that page's view.
-function UI.Open(name, filter)
+local function inCombat()
 	if InCombatLockdown() then
 		print(L.IN_COMBAT)
+		return true
+	end
+end
+
+-- Opens the window on a module's page; filter (optional) goes to that page's view.
+function UI.Open(name, filter)
+	if inCombat() then
 		return
 	end
 	UI.SetFilter(name, filter)
-	if host == "eui" then
-		EllesmereUI.OpenPlugin(addonName, name)
-	else
-		UI.Window.Show(name)
-	end
+	UI.Window.Show(name)
 end
 
 function UI.Toggle()
-	if InCombatLockdown() then
-		print(L.IN_COMBAT)
+	if not inCombat() then
+		UI.Window.Toggle()
+	end
+end
+
+-- EllesmereUI's settings page when it has one, else the window's own settings view.
+function UI.OpenSettings()
+	if inCombat() then
 		return
 	end
-	if host == "eui" then
-		EllesmereUI.OpenPlugin(addonName)
-	else
-		UI.Window.Toggle()
+	if not (registered and EllesmereUI and EllesmereUI.OpenPlugin(addonName, "settings")) then
+		UI.Window.ToggleSettings()
 	end
 end

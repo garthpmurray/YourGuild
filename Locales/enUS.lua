@@ -7,6 +7,7 @@ ns.L = setmetatable({
 	IN_COMBAT = TITLE .. " can't open during combat.",
 	SETTINGS = "Settings",
 	MODULES = "Modules",
+	MODULE_OFF_FMT = "%s is turned off. Use the gear to turn it on.", -- %s: the page title
 	HELP_FMT = "%s toggles the window. %s <text> searches the guild directory.", -- %s: the slash command
 	LAUNCHER_HINT = "Click to open or close.",
 	TAB_TOOLTIP = TITLE .. ": guild professions",

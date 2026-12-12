@@ -2,7 +2,7 @@ local addonName, ns = ...
 local L = ns.L
 local UI = ns.UI
 
--- Standalone host: one movable window, a tab per paged module plus Settings, pages built on first show.
+-- The one window: a page per enabled module, tabs below it when there are two or more, a gear for settings.
 local Window = {}
 UI.Window = Window
 local FRAME_NAME = "HearthsteadFrame" -- the one named global frame (Escape closes it through UISpecialFrames)
@@ -11,58 +11,119 @@ local FRAME_NAME = "HearthsteadFrame" -- the one named global frame (Escape clos
 local frame
 ---@type Frame
 local content
-local tabs, current, skin = {}, nil, nil
+local message ---@type FontString
+local tabs, current, origin, skin = {}, nil, nil, nil
 local pages = {} -- key -> container frame
+local syncSettings
 
 local function buildSettings(parent)
-	local y = -8
+	local checks, y = {}, -8
 	for _, row in ipairs(UI.SettingRows()) do
 		local check = CreateFrame("CheckButton", nil, parent, "UICheckButtonTemplate")
 		check:SetPoint("TOPLEFT", parent, "TOPLEFT", 8, y)
-		check:SetChecked(row[2]())
 		check:SetScript("OnClick", function(self)
 			row[3](self:GetChecked() and true or false)
 		end)
 		local label = parent:CreateFontString(nil, "ARTWORK", "GameFontNormal")
 		label:SetPoint("LEFT", check, "RIGHT", 4, 0)
 		label:SetText(row[1])
+		checks[#checks + 1] = { check, row[2] }
 		y = y - 28
+	end
+	return function()
+		for _, c in ipairs(checks) do
+			c[1]:SetChecked(c[2]())
+		end
 	end
 end
 
-local function showTab(key)
+local function moduleFor(key)
+	for _, m in ipairs(ns.Core:Modules()) do
+		if m.name == key and m.spec.page then
+			return m
+		end
+	end
+end
+
+local function showPage(key)
 	current = key
-	for k, container in pairs(pages) do
-		container:SetShown(k == key)
+	for _, container in pairs(pages) do
+		container:Hide()
+	end
+	message:Hide()
+	if key == "settings" then
+		if not pages.settings then
+			pages.settings = CreateFrame("Frame", nil, content)
+			pages.settings:SetAllPoints(content)
+			syncSettings = buildSettings(pages.settings)
+		end
+		syncSettings()
+		pages.settings:Show()
+		return
+	end
+	local m = moduleFor(key)
+	if not (m and ns.Core:IsEnabled(key)) then
+		message:SetText(L.MODULE_OFF_FMT:format(m and m.spec.page.title or key))
+		message:Show()
+		return
 	end
 	local container = pages[key]
 	if not container then
 		container = CreateFrame("Frame", nil, content)
 		container:SetAllPoints(content)
 		pages[key] = container
-		if key == "settings" then
-			buildSettings(container)
-		else
-			UI.BuildView(key, container, { kind = "window", width = content:GetWidth() })
-		end
 	end
 	container:Show()
-	for _, tab in ipairs(tabs) do
-		tab.button:SetEnabled(tab.key ~= key)
+	local view = UI.BuildView(key, container)
+	if view and view.Focus then
+		view.Focus()
+	end
+end
+
+-- Tabs only appear once there is more than one page to choose between.
+local function tabModules()
+	local list = UI.PagedModules()
+	return #list > 1 and list or {}
+end
+
+local function layoutTabs()
+	for _, button in pairs(tabs) do
+		button:Hide()
+	end
+	local previous
+	for _, m in ipairs(tabModules()) do
+		local key = m.name
+		local button = tabs[key]
+		if not button then
+			button = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
+			button:SetSize(110, 24)
+			button:SetText(m.spec.page.title)
+			button:SetScript("OnClick", function()
+				Window.Show(key)
+			end)
+			tabs[key] = button
+		end
+		button:ClearAllPoints()
+		button:SetPoint("TOPLEFT", previous or frame, previous and "TOPRIGHT" or "BOTTOMLEFT", previous and 4 or 12, 2)
+		button:Show()
+		previous = button
 	end
 end
 
 local function build()
 	local ok, created = pcall(CreateFrame, "Frame", FRAME_NAME, UIParent, "ButtonFrameTemplate")
+	local close
 	if ok then
 		frame = created
+		close = frame.CloseButton
 	else
 		-- Template unavailable: plain frame with its own title and close button.
 		frame = CreateFrame("Frame", FRAME_NAME, UIParent)
 		local title = frame:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
 		title:SetPoint("TOP", frame, "TOP", 0, -12)
 		title:SetText(L.ADDON_TITLE)
-		CreateFrame("Button", nil, frame, "UIPanelCloseButton"):SetPoint("TOPRIGHT", frame, "TOPRIGHT", -2, -2)
+		close = CreateFrame("Button", nil, frame, "UIPanelCloseButton")
+		close:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -2, -2)
 	end
 	frame:Hide()
 	frame:SetSize(720, 520)
@@ -80,40 +141,27 @@ local function build()
 		---@diagnostic disable-next-line: param-type-mismatch
 		frame:SetPortraitToAsset("Interface\\Icons\\INV_Misc_QuestionMark")
 	end
+	local gear = CreateFrame("Button", nil, frame)
+	gear:SetSize(18, 18)
+	gear:SetNormalAtlas("GM-icon-settings")
+	gear:SetHighlightAtlas("GM-icon-settings")
+	gear:SetPoint("RIGHT", close, "LEFT", -4, 0)
+	gear:SetFrameLevel(510) -- the border art sits at 500
+	gear:SetScript("OnClick", UI.OpenSettings)
 	content = CreateFrame("Frame", nil, frame)
-	content:SetPoint("TOPLEFT", frame, "TOPLEFT", 12, -64)
+	content:SetPoint("TOPLEFT", frame, "TOPLEFT", 12, -34)
 	content:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -12, 12)
-	local list = {}
-	for _, m in ipairs(UI.PagedModules()) do
-		list[#list + 1] = { key = m.name, text = m.spec.page.title }
-	end
-	list[#list + 1] = { key = "settings", text = L.SETTINGS }
-	local previous
-	for _, entry in ipairs(list) do
-		local button = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
-		button:SetSize(110, 24)
-		button:SetText(entry.text)
-		button:SetPoint(
-			"TOPLEFT",
-			previous or frame,
-			previous and "TOPRIGHT" or "TOPLEFT",
-			previous and 4 or 12,
-			previous and 0 or -34
-		)
-		local key = entry.key
-		button:SetScript("OnClick", function()
-			showTab(key)
-		end)
-		tabs[#tabs + 1] = { key = key, button = button }
-		previous = button
-	end
+	message = content:CreateFontString(nil, "ARTWORK", "GameFontNormal")
+	message:SetPoint("CENTER")
+	message:Hide()
+	layoutTabs()
 	table.insert(UISpecialFrames, FRAME_NAME)
 	if skin then
 		skin.Shell(frame)
 	end
 end
 
--- Window-host frames only; EllesmereUI's own pages are already skinned.
+-- The window's frames are painted through EllesmereUI's skin when it offers one.
 function Window.Init()
 	if EllesmereUI and EllesmereUI.RegisterSkin then
 		EllesmereUI.RegisterSkin(addonName, function(S)
@@ -130,8 +178,9 @@ function Window.Reset()
 	if frame then
 		frame:Hide()
 	end
+	UI.DropViews()
 	---@diagnostic disable-next-line: cast-local-type
-	frame, current, tabs, pages = nil, nil, {}, {}
+	frame, current, origin, tabs, pages = nil, nil, nil, {}, {}
 end
 
 function Window.Tabs()
@@ -139,10 +188,20 @@ function Window.Tabs()
 		build()
 	end
 	local keys = {}
-	for i, tab in ipairs(tabs) do
-		keys[i] = tab.key
+	for i, m in ipairs(tabModules()) do
+		keys[i] = m.name
 	end
 	return keys
+end
+
+-- Re-reads which modules are on: the tabs and the page being shown.
+function Window.Refresh()
+	if frame then
+		layoutTabs()
+		if current then
+			showPage(current)
+		end
+	end
 end
 
 function Window.Show(key)
@@ -150,7 +209,8 @@ function Window.Show(key)
 		build()
 	end
 	frame:Show()
-	showTab(key or current or tabs[1].key)
+	local first = UI.PagedModules()[1]
+	showPage(key or current or first and first.name or "settings")
 end
 
 function Window.Toggle()
@@ -158,5 +218,15 @@ function Window.Toggle()
 		frame:Hide()
 	else
 		Window.Show()
+	end
+end
+
+-- Flips between the settings view and the page it was opened from.
+function Window.ToggleSettings()
+	if frame and frame:IsShown() and current == "settings" then
+		Window.Show(origin)
+	else
+		origin = current ~= "settings" and current or origin
+		Window.Show("settings")
 	end
 end
