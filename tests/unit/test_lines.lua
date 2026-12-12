@@ -173,6 +173,21 @@ return {
 		t.eq(calls, 1)
 	end,
 
+	test_roster_walked_for_the_panel_only = function(t)
+		local Lines, ns = indexed(t, base())
+		local walks, real = 0, ns.Roster.All
+		ns.Roster.All = function()
+			walks = walks + 1
+			return real()
+		end
+		local line = Lines.Recipes("Bread", nil)[1]
+		t.eq(#Lines.CraftersOf(line), 3)
+		t.eq(walks, 0, "a recipe row")
+		local panel = Lines.Panel(line)
+		t.eq(walks, 1, "the panel")
+		t.eq(panel[4].text, ns.L.MAY_CRAFT_FMT:format("Rae"))
+	end,
+
 	test_members_sorted = function(t)
 		local env = base()
 		env.profs = { [164] = "Tailoring", [185] = "Cooking" }

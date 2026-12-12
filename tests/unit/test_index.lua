@@ -138,7 +138,8 @@ return {
 		env.groups = { crafter = { "crafter", "crafterAlt" } }
 		local Index, roster, alts = boot(t, env)
 		Index.Rebuild({ crafter = rec({ [164] = { [1] = 100 } }) }, roster, alts)
-		local _, m = Index.Crafters(Index.List("mithril")[1])
+		local entry = Index.List("mithril")[1]
+		local m = Index.MayCraft(entry, Index.Crafters(entry))
 		t.eq(#m, 1)
 		t.eq(m[1], "other")
 	end,
@@ -374,7 +375,10 @@ return {
 		env.items[101] = "Mithril Bracers II"
 		local Index, roster, alts = boot(t, env)
 		Index.Rebuild({ a = rec({ [164] = { [1] = 100, [4] = 101 } }) }, roster, alts)
-		t.eq(ids(Index.List("|cff|Hitem:100::::|h[x]|h|r")), "item100")
+		local link = "|cff|Hitem:100::::|h[x]|h|r"
+		t.eq(ids(Index.List(link)), "item100")
+		t.eq(ids(Index.List(link, 164)), "item100", "a link within its own profession")
+		t.eq(#Index.List(link, 333), 0, "a link within another profession")
 	end,
 	test_list_2000 = function(t)
 		local env = base()
@@ -406,7 +410,9 @@ return {
 		local Index, roster, alts = boot(t, env)
 		local k = { [164] = { [1] = 100 } }
 		Index.Rebuild({ off = rec(k), on = rec(k), alt = rec(k) }, roster, alts)
-		local crafters, may = Index.Crafters(Index.List("")[1])
+		local entry = Index.List("")[1]
+		local crafters = Index.Crafters(entry)
+		local may = Index.MayCraft(entry, crafters)
 		t.eq(crafters[1].guid .. " " .. crafters[2].guid .. " " .. crafters[3].guid, "on alt off")
 		t.eq(#may, 1)
 		t.eq(may[1], "other")

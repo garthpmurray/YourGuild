@@ -231,7 +231,8 @@ local function crafterList(owners)
 	end)
 	return out
 end
-local function mayCraft(e, crafters)
+-- Roster members with the recipe's profession who are none of its crafters' characters. Walks the whole roster.
+function Index.MayCraft(e, crafters)
 	local skip = {}
 	for _, c in ipairs(crafters) do
 		for _, g in ipairs(alts.PlayerOf(c.guid)) do -- shared read-only list
@@ -302,6 +303,5 @@ function Index.List(query, skillLine)
 	return hits
 end
 function Index.Crafters(e)
-	local crafters = crafterList(e.owners)
-	return crafters, mayCraft(e, crafters)
+	return crafterList(e.owners)
 end

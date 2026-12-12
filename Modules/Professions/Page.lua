@@ -181,7 +181,8 @@ end
 local hooked -- once per session: a rebuilt page is reached through view
 
 function Page.build(parent)
-	local state = { view = "recipes", query = "" } -- and skillLine (nil: all professions), recipeID
+	-- Also skillLine (nil: all professions), recipeID, and wanted: a skillLine asked for before anyone is known to have it.
+	local state = { view = "recipes", query = "" }
 	local professions, main, panel, render
 	local typing = 0
 
@@ -207,7 +208,7 @@ function Page.build(parent)
 		rows = UI.Skinned() and 18 or 17,
 		create = function(row)
 			baseRow(row, function(line)
-				state.skillLine, state.recipeID = line.skillLine, nil
+				state.skillLine, state.wanted, state.recipeID = line.skillLine, nil, nil
 				render(true)
 			end)
 			row.info:SetPoint("RIGHT", row, "RIGHT", -4, 0)
@@ -278,26 +279,30 @@ function Page.build(parent)
 	})
 	main.frame:SetWidth(RIGHT_W - SCROLLBAR)
 
-	-- Keeps the selected recipe if it is listed, else takes the first; returns its line, nil when none are.
+	-- Keeps the selected recipe if it is listed, else takes the first; returns its line and index, nil when none are.
 	local function selectRecipe(lines)
-		local selected = lines[1]
+		local selected, at = lines[1], 1
 		if selected.kind ~= "recipe" then
 			state.recipeID = nil
 			return nil
 		end
-		for _, line in ipairs(lines) do
+		for i, line in ipairs(lines) do
 			if line.entry.recipeID == state.recipeID then
-				selected = line
+				selected, at = line, i
 			end
 		end
 		state.recipeID = selected.entry.recipeID
-		return selected
+		return selected, at
 	end
 
-	-- resetScroll goes back to the top; without it (a refresh) the lists stay where they are.
+	-- resetScroll goes back to the top, or to the selected recipe; without it (a refresh) the lists stay where they are.
 	function render(resetScroll)
 		local list, known = Lines.Professions(), false
 		for _, line in ipairs(list) do
+			if state.wanted and line.skillLine == state.wanted then
+				state.skillLine, state.wanted, state.recipeID = state.wanted, nil, nil
+				resetScroll = true
+			end
 			known = known or line.skillLine == state.skillLine
 		end
 		if not known then
@@ -305,7 +310,7 @@ function Page.build(parent)
 		end
 		professions:SetLines(list)
 
-		local recipes = state.view == "recipes"
+		local recipes, selectedAt = state.view == "recipes", nil
 		for key, button in pairs(switch) do
 			button:SetEnabled(key ~= state.view)
 			UI.Skin("SetTabSelection", button, key == state.view)
@@ -316,13 +321,17 @@ function Page.build(parent)
 		if recipes then
 			local lines = Lines.Recipes(state.query, state.skillLine)
 			local before = state.recipeID
-			local selected = selectRecipe(lines) -- first: drawing the rows marks it
+			local selected
+			selected, selectedAt = selectRecipe(lines) -- first: drawing the rows marks it
 			main:SetLines(lines, resetScroll)
 			showPanel(selected, resetScroll or state.recipeID ~= before)
 		else
 			main:SetLines(Lines.Members(state.skillLine), resetScroll)
 		end
 		main:SetRows(recipes and RECIPE_ROWS or MEMBER_ROWS)
+		if resetScroll and selectedAt then
+			main:ShowLine(selectedAt)
+		end
 	end
 
 	box:SetScript("OnTextChanged", function(self, userInput)
@@ -331,7 +340,7 @@ function Page.build(parent)
 		if not userInput then
 			return
 		end
-		state.view, state.query, state.recipeID = "recipes", text, nil
+		state.view, state.query, state.wanted, state.recipeID = "recipes", text, nil, nil
 		typing = typing + 1
 		local mine = typing
 		C_Timer.After(TYPING_DELAY, function()
@@ -354,9 +363,9 @@ function Page.build(parent)
 			return
 		end
 		if type(filter.skillLine) == "number" then
-			state.skillLine, state.query = filter.skillLine, ""
+			state.skillLine, state.wanted, state.query = nil, filter.skillLine, "" -- render selects it once it is known
 		elseif type(filter.query) == "string" then
-			state.skillLine, state.query = nil, filter.query
+			state.skillLine, state.wanted, state.query = nil, nil, filter.query
 		else
 			return
 		end

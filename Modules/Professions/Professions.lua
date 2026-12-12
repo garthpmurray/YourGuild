@@ -6,7 +6,7 @@ local Scan, Index, Page = ns.Prof.Scan, ns.Prof.Index, ns.Prof.Page
 local NAME, DOMAIN = "professions", "prof"
 local REBUILD_DELAY, SCAN_DELAY = 0.5, 2
 
-local rebuildPending, rosterPending, scanTimer
+local rebuildPending, rosterPending, namesPending, scanTimer
 
 local function rebuild()
 	rebuildPending = false
@@ -68,7 +68,16 @@ ns.Roster.OnChange(function()
 	end
 end)
 ns.Roster.OnDeparted(scheduleRebuild) -- SyncWiring drops the departed owner's record
-Index.OnNamesLoaded(Page.Refresh)
+-- Names arrive over many frames: one refresh per burst.
+Index.OnNamesLoaded(function()
+	if not namesPending and Core:IsEnabled(NAME) then
+		namesPending = true
+		C_Timer.After(REBUILD_DELAY, function()
+			namesPending = false
+			Page.Refresh()
+		end)
+	end
+end)
 
 Core:RegisterModule(NAME, {
 	defaults = { tooltip = true },

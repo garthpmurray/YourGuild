@@ -140,13 +140,14 @@ end
 -- Worked out once per line: sorting crafters is the costly part, and a redraw asks again.
 function Lines.CraftersOf(line)
 	if not line.crafters then
-		line.crafters, line.mayCraft = Index.Crafters(line.entry)
+		line.crafters = Index.Crafters(line.entry)
 	end
-	return line.crafters, line.mayCraft
+	return line.crafters
 end
 
 function Lines.Panel(line)
-	local crafters, may = Lines.CraftersOf(line)
+	local crafters = Lines.CraftersOf(line)
+	local may = Index.MayCraft(line.entry, crafters)
 	local out = {}
 	for _, c in ipairs(crafters) do
 		out[#out + 1] = {

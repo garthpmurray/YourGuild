@@ -248,6 +248,15 @@ local function build()
 		close:SetFrameLevel(510)
 	end
 	gear:SetScript("OnClick", UI.OpenSettings)
+	gear:SetScript("OnEnter", function(self)
+		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+		---@diagnostic disable-next-line: missing-parameter
+		GameTooltip:SetText(L.SETTINGS)
+		GameTooltip:Show()
+	end)
+	gear:SetScript("OnLeave", function()
+		GameTooltip:Hide()
+	end)
 	content = CreateFrame("Frame", nil, frame)
 	content:SetPoint("TOPLEFT", frame, "TOPLEFT", 12, ok and -64 or -40) -- below the portrait, or the title strip
 	content:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -12, 12)

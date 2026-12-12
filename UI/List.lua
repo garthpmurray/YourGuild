@@ -73,6 +73,14 @@ function UI.List(parent, opts)
 		settle(scroll:GetVerticalScroll() or 0)
 	end
 
+	-- Scrolls just far enough to bring line i into view.
+	function list:ShowLine(i)
+		-- The bar sends the frame back to the end of the range it knows, which may still be a shorter list's [speculation].
+		scroll:UpdateScrollChildRect()
+		local offset = scroll:GetVerticalScroll() or 0
+		settle(math.max(math.min(offset, (i - 1) * rowHeight), (i - count) * rowHeight))
+	end
+
 	scroll:HookScript("OnVerticalScroll", function(_, offset)
 		draw(offset)
 	end)

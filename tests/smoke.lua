@@ -538,6 +538,30 @@ local function standalone_window()
 	ns.UI.Open("pagestub")
 	check(view.parent:IsShown(), "Open leaves the settings view")
 	seen.stop()
+	local tip = {}
+	helpers.fake(env, "GameTooltip", {
+		SetOwner = function(_, owner)
+			tip.owner = owner
+		end,
+		SetText = function(_, text)
+			tip.text = text
+		end,
+		Show = function()
+			tip.shown = true
+		end,
+		Hide = function()
+			tip.shown = false
+		end,
+	})
+	if gear.__scripts.OnEnter then
+		gear.__scripts.OnEnter(gear)
+	end
+	check(tip.owner == gear and tip.text == ns.L.SETTINGS and tip.shown == true, "the gear's tooltip says Settings")
+	if gear.__scripts.OnLeave then
+		gear.__scripts.OnLeave(gear)
+	end
+	check(tip.shown == false, "and hides when the mouse leaves")
+	helpers.fake(env, "GameTooltip", nil)
 
 	ns.UI.Toggle()
 	check(not frame:IsShown(), "second Toggle hides the window")
@@ -628,6 +652,15 @@ local function eui_settings_only()
 	ns.UI.OpenSettings()
 	env.InCombatLockdown = realCombat
 	check(#calls.opened == 1, "no OpenPlugin in combat")
+
+	ns.UI.Open("pagestub")
+	local page = ns.UI.BuildView("pagestub").parent
+	env.EllesmereUI.OpenPlugin = function(id, key)
+		calls.opened[#calls.opened + 1] = { id, key }
+		return false
+	end
+	ns.UI.OpenSettings()
+	check(#calls.opened == 2 and not page:IsShown(), "OpenPlugin refuses: the window shows its own settings")
 	env.EllesmereUI = nil
 	restore()
 end
@@ -1374,9 +1407,15 @@ local function professions_page()
 
 	check(#view.main.rows == 10 and #view.panel.rows == 4, "Recipes: 10 rows above a panel of 4")
 	local panelFrame = view.panel.frame.__parent
+	local columns
+	for _, fs in ipairs(seen.strings) do
+		columns = fs.__text == ns.L.CRAFTERS and fs.__parent or columns
+	end
+	check(columns:IsShown(), "Recipes has column headings")
 	switch[ns.L.CRAFTERS].__scripts.OnClick(switch[ns.L.CRAFTERS])
 	check(view.State().view == "crafters" and #view.main.rows == 16, "the switch shows Crafters with 16 rows")
 	check(not panelFrame:IsShown(), "Crafters hides the panel")
+	check(not columns:IsShown(), "and the column headings")
 	check(
 		switch[ns.L.CRAFTERS].__enabled == false and switch[ns.L.RECIPES].__enabled == true,
 		"the current view's button is the disabled one"
@@ -1391,6 +1430,7 @@ local function professions_page()
 	check(peer.info.__text == "Rank 250 - 1 recipes" and peer.button:IsShown(), "a member row shows both, and Whisper")
 	view.SetFilter({ skillLine = 164 })
 	check(view.State().view == "recipes" and panelFrame:IsShown(), "a profession filter leaves Crafters")
+	check(columns:IsShown(), "and brings the column headings back")
 
 	switch[ns.L.CRAFTERS].__scripts.OnClick(switch[ns.L.CRAFTERS])
 	typed = "zzz"
@@ -1544,6 +1584,206 @@ local function prof_window_refresh()
 	rebuildProfessions()
 	state = view.State()
 	check(state.skillLine == nil and state.recipeID == nil, "the selected profession is gone: back to All")
+	ns.UI.Window.Reset()
+	restore()
+end
+
+-- Makes a list's scroll offset real; returns a function that reads it.
+local function fakeScroll(list)
+	local frame, offset = list.frame, 0
+	frame.GetVerticalScroll = function()
+		return offset
+	end
+	frame.SetVerticalScroll = function(_, to)
+		offset = to
+		frame.__scripts.OnVerticalScroll(frame, to)
+	end
+	return function()
+		return offset
+	end
+end
+
+local function clickRow(row)
+	row.__scripts.OnMouseDown(row, "LeftButton")
+end
+
+local ENGINEERING = 333 -- any profession the test guild does not have yet
+
+-- PEER learns it, with more recipes (101 to 115) than the list has rows, or forgets it.
+local function peerEngineering(known)
+	local data = ns.DB.Store("prof")[PEER].data
+	data.p[ENGINEERING] = known and { r = 1, m = 300 } or nil
+	local recipes = {}
+	for i = 101, 115 do
+		recipes[i] = 0
+	end
+	data.k[ENGINEERING] = known and recipes or nil
+	rebuildProfessions()
+end
+
+local function prof_window_wanted()
+	print("scenario prof_window_wanted")
+	local _, restore = peerRecipes(20)
+	ns.UI.Window.Reset()
+	ns.UI.Open("professions", { skillLine = ENGINEERING })
+	local view = ns.UI.BuildView("professions")
+	local offset = fakeScroll(view.main)
+	check(view.State().skillLine == nil and #view.main:Lines() == 20, "a profession nobody has yet shows All")
+	view.Refresh()
+	check(view.State().skillLine == nil, "and still does after a refresh without it")
+	view.main.frame:SetVerticalScroll(52)
+	peerEngineering(true)
+	local state = view.State()
+	check(
+		state.skillLine == ENGINEERING and #view.main:Lines() == 15 and state.recipeID == 101,
+		"it is selected when it appears, with its first recipe"
+	)
+	check(offset() == 0, "and the list starts at the top")
+	peerEngineering(false)
+	check(view.State().skillLine == nil, "once it is gone again the page is back to All")
+	peerEngineering(true)
+	check(view.State().skillLine == nil, "and stays there when it comes back")
+	peerEngineering(false)
+
+	local box = view.Box()
+	box.GetText = function()
+		return "R"
+	end
+	for what, choose in pairs({
+		["a click on All"] = function()
+			clickRow(view.professions.rows[1])
+		end,
+		["a click on another profession"] = function()
+			clickRow(rowOf(view.professions, "skillLine", 164))
+		end,
+		["typing"] = function()
+			box.__scripts.OnTextChanged(box, true)
+		end,
+		["a text filter"] = function()
+			view.SetFilter("R")
+		end,
+		["another profession filter"] = function()
+			view.SetFilter({ skillLine = 164 })
+		end,
+	}) do
+		view.SetFilter({ skillLine = ENGINEERING })
+		choose()
+		local chosen = view.State().skillLine
+		peerEngineering(true)
+		flushTimers("typing")
+		check(chosen ~= ENGINEERING and view.State().skillLine == chosen, what .. " drops the wanted profession")
+		peerEngineering(false)
+	end
+	ns.UI.Window.Reset()
+	restore()
+end
+
+local function prof_window_selection()
+	print("scenario prof_window_selection")
+	local _, restore = peerRecipes(20)
+	ns.UI.Window.Reset()
+	local seen = watchWindow()
+	ns.UI.Open("professions")
+	seen.stop()
+	local view, switch = ns.UI.BuildView("professions"), tabsByText(seen)
+	local main, offset = view.main, fakeScroll(view.main)
+	local function click(label)
+		switch[label].__scripts.OnClick(switch[label])
+	end
+	local function markedRow()
+		for i, row in ipairs(main.rows) do
+			if row:IsShown() and row.line.kind == "recipe" and row.selected:IsShown() then
+				return i, row.line.entry.recipeID
+			end
+		end
+	end
+
+	main.frame:SetVerticalScroll(260)
+	clickRow(main.rows[5])
+	check(view.State().recipeID == 15, "recipe 15 is selected")
+	click(ns.L.CRAFTERS)
+	check(offset() == 0, "Crafters starts at the top")
+	click(ns.L.RECIPES)
+	local _, marked = markedRow()
+	check(marked == 15 and view.State().recipeID == 15, "back in Recipes the selected recipe is in view")
+	main.frame:SetVerticalScroll(0)
+	view.Refresh()
+	check(offset() == 0, "a refresh does not scroll back to it")
+
+	clickRow(main.rows[3])
+	check(view.State().recipeID == 3, "recipe 3 is selected")
+	clickRow(rowOf(view.professions, "skillLine", 164))
+	check(view.State().recipeID == 1 and markedRow() == 1, "a profession click selects the first recipe")
+	clickRow(main.rows[3])
+	local box = view.Box()
+	box.GetText = function()
+		return "R"
+	end
+	box.__scripts.OnTextChanged(box, true)
+	flushTimers("typing")
+	check(view.State().recipeID == 1 and markedRow() == 1, "typing selects the first recipe")
+	ns.UI.Window.Reset()
+	restore()
+end
+
+-- Item names arrive one by one, over several frames.
+local function prof_window_names()
+	print("scenario prof_window_names")
+	local k, restore = peerRecipes(3)
+	local realName, realAfter = env.C_Item.GetItemNameByID, env.C_Timer.After
+	local names, waiting = {}, {}
+	helpers.fake(env.C_Item, "GetItemNameByID", function(id)
+		return names[id]
+	end)
+	for i = 1, 3 do
+		k[i] = 200 + i
+	end
+	rebuildProfessions()
+	ns.UI.Window.Reset()
+	ns.UI.Open("professions")
+	flushTimers("names page")
+	local view, refreshes = ns.UI.BuildView("professions"), 0
+	local realRefresh = view.Refresh
+	view.Refresh = function()
+		refreshes = refreshes + 1
+		realRefresh()
+	end
+	helpers.fake(env.C_Timer, "After", function(seconds, fn)
+		waiting[#waiting + 1] = { seconds, fn }
+	end)
+	-- Runs the timers due within a frame; the longer ones keep waiting.
+	local function frame()
+		local due = waiting
+		waiting = {}
+		for _, timer in ipairs(due) do
+			if timer[1] == 0 then
+				timer[2]()
+			else
+				waiting[#waiting + 1] = timer
+			end
+		end
+	end
+	local function burst()
+		for i = 1, 3 do
+			names[200 + i] = "Named " .. i
+			fire("ITEM_DATA_LOAD_RESULT", 200 + i, true)
+			frame()
+		end
+	end
+	burst()
+	check(refreshes == 0 and #waiting == 1, "names arriving over several frames wait for one refresh")
+	for _, timer in ipairs(waiting) do
+		timer[2]()
+	end
+	waiting = {}
+	check(refreshes == 1 and view.main:Lines()[1].text == "Named 1", "one refresh shows them")
+	burst()
+	check(#waiting == 1, "a later burst gets its own refresh")
+	helpers.fake(env.C_Timer, "After", realAfter)
+	for _, timer in ipairs(waiting) do
+		timer[2]()
+	end
+	helpers.fake(env.C_Item, "GetItemNameByID", realName)
 	ns.UI.Window.Reset()
 	restore()
 end
@@ -1770,6 +2010,9 @@ local function shift_click_link()
 end
 
 prof_window_refresh()
+prof_window_wanted()
+prof_window_selection()
+prof_window_names()
 prof_window_focus()
 shift_click_link()
 prof_window_skin()
@@ -1975,6 +2218,26 @@ local function virtual_list()
 	list:SetLines(lines(100))
 	check(set == 90 * H, "a shorter list clamps the scroll to its end")
 	check(shown()[1] == 91, "the clamped view shows the last page")
+
+	local range = 0
+	frame.UpdateScrollChildRect = function()
+		range = (#list:Lines() - 10) * H
+	end
+	-- Like the real bar, which sends the frame back to the end of the range it knows.
+	helpers.fake(frame, "SetVerticalScroll", function(_, to)
+		offset = math.min(to, range)
+		set = offset
+	end)
+	offset, set = 0, nil
+	list:ShowLine(10)
+	check(set == nil, "ShowLine leaves the scroll alone for a line in view")
+	list:ShowLine(11)
+	check(set == H and shown()[10] == 11, "a line below the view scrolls just into it")
+	list:ShowLine(100)
+	check(set == 90 * H and shown()[10] == 100, "the last line too")
+	list:ShowLine(50)
+	check(set == 49 * H and shown()[1] == 50, "a line above the view becomes the first row")
+	list:ShowLine(100)
 
 	list:SetRows(16)
 	check(
