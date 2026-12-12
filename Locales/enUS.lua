@@ -10,6 +10,7 @@ ns.L = setmetatable({
 	LAUNCHER_HINT = "Click to open or close.",
 	TAB_TOOLTIP = "Hearthstead: guild professions",
 	BINDING_TOGGLE = "Toggle Hearthstead",
+	RECIPE_FMT = "Recipe %d",
 	NEWER_VERSION = "A guildmate runs a newer Hearthstead. Update the addon to keep syncing with them.",
 }, {
 	__index = function(_, key)
