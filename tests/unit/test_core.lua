@@ -152,4 +152,51 @@ return {
 		})
 		t.eq(n, 1)
 	end,
+
+	test_migrate_failure_retries = function(t)
+		local db = { modules = { one = { _schema = 1 } } }
+		local ns, fire, _, errors = boot(t, { HearthsteadDB = db })
+		local fail, calls = true, 0
+		ns.Core:RegisterModule("one", {
+			schema = 2,
+			migrate = function()
+				calls = calls + 1
+				if fail then
+					error("boom")
+				end
+			end,
+		})
+		fire("ADDON_LOADED", "Hearthstead")
+		ns.Core:ModuleDB("one")
+		t.eq(#errors, 1)
+		t.eq(db.modules.one._schema, 1, "failed migrate keeps the old schema")
+		-- next load: a fresh Core retries against the same saved data
+		fail = false
+		local ns2, fire2 = boot(t, { HearthsteadDB = db })
+		ns2.Core:RegisterModule("one", {
+			schema = 2,
+			migrate = function()
+				calls = calls + 1
+			end,
+		})
+		fire2("ADDON_LOADED", "Hearthstead")
+		ns2.Core:ModuleDB("one")
+		t.eq(calls, 2)
+		t.eq(db.modules.one._schema, 2)
+	end,
+
+	test_lifecycle_events_not_module_events = function(t)
+		local ns, fire, frame = boot(t)
+		local hits = 0
+		local function hit()
+			hits = hits + 1
+		end
+		ns.Core:RegisterModule("one", { events = { PLAYER_LOGIN = hit, ADDON_LOADED = hit, FOO = hit } })
+		fire("ADDON_LOADED", "Hearthstead")
+		fire("PLAYER_LOGIN")
+		t.eq(hits, 0, "lifecycle events never reach modules")
+		t.ok(frame.events.FOO)
+		t.eq(frame.events.PLAYER_LOGIN, nil, "not re-registered for the module")
+		t.eq(frame.events.ADDON_LOADED, nil)
+	end,
 }

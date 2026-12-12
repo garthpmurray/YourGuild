@@ -40,7 +40,9 @@ local function syncEvents()
 	local wanted = {}
 	for name in pairs(active) do
 		for event in pairs(byName[name].events or {}) do
-			wanted[event] = true
+			if event ~= "PLAYER_LOGIN" and event ~= "ADDON_LOADED" then
+				wanted[event] = true
+			end
 		end
 	end
 	for event in pairs(registered) do
@@ -60,6 +62,7 @@ end
 -- Spec fields: defaults (table), schema (number, default 1), migrate(db, fromSchema),
 -- sync = { domain, collect(), apply(owner, data, ts) }, page = { title, build(parent, host) },
 -- events = { [EVENT] = fn(...) }, onEnable(), onDisable(),
+-- PLAYER_LOGIN and ADDON_LOADED are Core's own: they are skipped as module events (use onEnable),
 -- core = true: internal module, always enabled; SetEnabled refuses to disable it.
 function Core:RegisterModule(name, spec)
 	assert(not byName[name], "module registered twice: " .. tostring(name))
@@ -145,10 +148,10 @@ function Core:ModuleDB(name)
 		end
 		local from, to = db._schema or 1, spec.schema or 1
 		if from < to then
-			if spec.migrate then
-				safe(spec.migrate, db, from)
+			-- A failed migrate keeps the old schema so it retries next load.
+			if not spec.migrate or safe(spec.migrate, db, from) then
+				db._schema = to
 			end
-			db._schema = to
 		end
 	end
 	return db
