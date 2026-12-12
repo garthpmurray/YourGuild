@@ -1,0 +1,19 @@
+## Interface: 16001
+## AllowLoadGameType: camelot
+## Title: Hearthstead
+## Notes: Guild profession lookup and shared guild tools.
+## Version: 0.1.0
+## SavedVariables: HearthsteadDB
+## OptionalDeps: EllesmereUI
+## AddonCompartmentFunc: Hearthstead_OnAddonCompartmentClick
+## IconTexture: Interface\Icons\INV_Misc_QuestionMark
+
+Libs\LibStub\LibStub.lua
+Libs\CallbackHandler-1.0\CallbackHandler-1.0.lua
+Libs\ChatThrottleLib\ChatThrottleLib.lua
+Libs\LibSerialize\LibSerialize.lua
+Libs\LibDeflate\LibDeflate.lua
+Libs\LibDataBroker-1.1\LibDataBroker-1.1.lua
+
+Locales\enUS.lua
+Core.lua
