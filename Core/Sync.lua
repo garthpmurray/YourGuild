@@ -149,6 +149,7 @@ function Sync.New(opts)
 		after = opts.after,
 		domains = {},
 		queue = {},
+		deferred = {}, -- timer callbacks that came due while paused
 	}, Engine)
 end
 
@@ -164,6 +165,7 @@ function Engine:AddDomain(name, spec)
 		recs = {}, -- [owner] = cancel, pending REC
 		bkts = {}, -- [bucket] = cancel, pending BKT
 		dropped = {},
+		retried = {}, -- [owner] = want ts already retried once
 	}
 	for k = 1, BUCKETS do
 		D.members[k] = {}
@@ -174,9 +176,45 @@ function Engine:AddDomain(name, spec)
 	self.domains[name] = D
 end
 
+-- Every engine timer goes through here. One that comes due while paused waits for Resume, then runs
+-- after a fresh jitter (fixed delays get the default window), so queued messages can still suppress it.
 function Engine:jitter(fn, lo, hi)
 	lo, hi = lo or JITTER_MIN, hi or JITTER_MAX
-	return self.after(lo + (hi - lo) * self.random(), fn)
+	local live = true
+	local function run()
+		if not live then
+			return
+		elseif self.paused then
+			if lo == hi then
+				lo, hi = JITTER_MIN, JITTER_MAX
+			end
+			self.deferred[#self.deferred + 1] = function()
+				self.after(lo + (hi - lo) * self.random(), run)
+			end
+		else
+			live = false
+			fn()
+		end
+	end
+	local cancelTimer = self.after(lo + (hi - lo) * self.random(), run)
+	return function()
+		live = false
+		cancelTimer()
+	end
+end
+
+-- One retry per wanted ts: if a pulled record still hasn't come once every relay has had its turn, pull again.
+function Engine:recheck(D, owners)
+	local wait = RELAY_REC_MAX + self.onlineCount() * RELAY_PER_ONLINE + 2
+	self:jitter(function()
+		for _, o in ipairs(owners) do
+			local w = D.want[o]
+			if w and w > held(D, o) and D.retried[o] ~= w then
+				D.retried[o] = w
+				self:want(D, o, w)
+			end
+		end
+	end, wait, wait)
 end
 
 function Engine:announce(D)
@@ -196,11 +234,12 @@ function Engine:want(D, o, ts)
 	D.pullTimer = D.pullTimer
 		or self:jitter(function()
 			D.pullTimer = nil
-			local list = {}
+			local list, sent = {}, {}
 			for _, p in ipairs(sortedKeys(D.pulls)) do
 				D.pulls[p] = nil
 				if (D.want[p] or NONE) > held(D, p) then
 					list[#list + 1] = p
+					sent[#sent + 1] = p
 				end
 				if #list == MAX_LIST then
 					self.send({ t = "PULL", d = D.name, o = list })
@@ -210,6 +249,7 @@ function Engine:want(D, o, ts)
 			if #list > 0 then
 				self.send({ t = "PULL", d = D.name, o = list })
 			end
+			self:recheck(D, sent)
 		end)
 end
 
@@ -287,9 +327,16 @@ function handle.PULL(E, D, _, m)
 	if not listOk(m.o, numStr) then
 		return
 	end
+	local suppressed = {}
 	for _, o in ipairs(m.o) do
-		D.pulls[o] = nil -- someone else asked first
+		if D.pulls[o] then
+			D.pulls[o] = nil -- someone else asked first
+			suppressed[#suppressed + 1] = o
+		end
 		E:offer(D, o)
+	end
+	if #suppressed > 0 then
+		E:recheck(D, suppressed)
 	end
 end
 
@@ -353,19 +400,19 @@ function Engine:SetOwn(domain, data)
 	-- max() keeps ts rising past a stored ts from a skewed clock, and past a second change in the same second
 	put(D, self.me, { ts = math.max(self.now(), r and r.ts + 1 or NONE), h = h, data = data })
 	cancel(D, "annTimer")
-	D.annTimer = self.after(ANN_DEBOUNCE, function()
+	D.annTimer = self:jitter(function()
 		D.annTimer = nil
 		self:announce(D)
-	end)
+	end, ANN_DEBOUNCE, ANN_DEBOUNCE)
 end
 
 function Engine:Login()
-	self.after(LOGIN_ANN, function()
+	self:jitter(function()
 		for _, D in pairs(self.domains) do
 			self:announce(D)
 		end
-	end)
-	self.after(LOGIN_DIG, function()
+	end, LOGIN_ANN, LOGIN_ANN)
+	self:jitter(function()
 		for _, D in pairs(self.domains) do
 			local b = {}
 			for k = 1, BUCKETS do
@@ -373,7 +420,7 @@ function Engine:Login()
 			end
 			self.send({ t = "DIG", d = D.name, b = b })
 		end
-	end)
+	end, LOGIN_DIG, LOGIN_DIG)
 end
 
 function Engine:Drop(owner)
@@ -397,5 +444,11 @@ function Engine:Resume()
 	self.queue = {}
 	for _, e in ipairs(q) do
 		self:Receive(e[1], e[2])
+	end
+	-- after the queue, so the messages in it can still cancel these
+	local deferred = self.deferred
+	self.deferred = {}
+	for _, fn in ipairs(deferred) do
+		fn()
 	end
 end

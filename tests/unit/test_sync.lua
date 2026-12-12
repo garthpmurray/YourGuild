@@ -181,6 +181,46 @@ return {
 		t.eq(w.sent[1].from, "O", "owner's REC goes first")
 	end,
 
+	test_pause_holds_timers = function(t)
+		local w = world(t)
+		local a = w.node("A")
+		a.e:Receive("B", w.rec("X", 5))
+		a.e:SetOwn(D, { mine = 1 })
+		a.e:Login()
+		a.e:Receive("B", { t = "PULL", d = D, o = { "X" } })
+		a.e:Pause()
+		w.run(60)
+		t.eq(#w.sent, 0, "nothing sent while paused")
+		a.e:Resume()
+		w.run(60)
+		t.eq(w.count("REC"), 1)
+		t.eq(w.count("DIG"), 1)
+		t.ok(w.count("ANN") >= 1, "ANN sent after Resume")
+	end,
+
+	test_pause_queue_suppresses_deferred = function(t)
+		local w = world(t)
+		local a = w.node("A")
+		a.e:Receive("B", w.rec("X", 5))
+		a.e:Receive("B", { t = "PULL", d = D, o = { "X" } })
+		a.e:Pause()
+		w.run(60)
+		a.e:Receive("C", w.rec("X", 5)) -- someone else answered while we were paused
+		a.e:Resume()
+		w.run(60)
+		t.eq(#w.sent, 0, "queued REC cancels the deferred one")
+	end,
+
+	test_pull_retried_once = function(t)
+		local w = world(t)
+		local a = w.node("A")
+		a.e:Receive("O", { t = "ANN", d = D, o = "O", ts = 5, h = "00000000" })
+		a.e:Receive("N", { t = "PULL", d = D, o = { "O" } }) -- suppresses ours; no REC ever comes
+		w.run(300)
+		t.eq(w.count("PULL"), 1, "one retry PULL")
+		t.eq(w.sent[1].o[1], "O")
+	end,
+
 	test_pause_queues = function(t)
 		local w = world(t)
 		local a = w.node("A")
@@ -204,9 +244,15 @@ return {
 		t.eq(a.store.X, nil)
 		a.e:Receive("B", { t = "PULL", d = D, o = { "X" } })
 		a.e:Receive("B", w.rec("X", 6))
+		a.e:Receive("B", { t = "ANN", d = D, o = "X", ts = 9, h = "00000000" })
+		a.e:Receive("B", { t = "BKT", d = D, k = 1, l = { X = 9 } })
 		w.run(60)
-		t.eq(#w.sent, 0, "dropped owner is not relayed")
+		t.eq(#w.sent, 0, "dropped owner is not relayed or pulled")
 		t.eq(a.store.X, nil, "a relayed copy is not taken back")
+		a.e:Receive("X", { t = "ANN", d = D, o = "X", ts = 9, h = "00000000" })
+		w.run(60)
+		t.eq(w.sent[1].t, "PULL", "the owner's own ANN re-enables it")
+		t.eq(w.sent[1].o[1], "X")
 	end,
 
 	test_login_learns_from_relay = function(t)
