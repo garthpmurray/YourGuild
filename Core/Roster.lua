@@ -1,0 +1,163 @@
+local addonName, ns = ... -- luacheck: ignore 211
+
+-- Guild roster cache keyed by GUID, with departure detection. Core infrastructure (not a module).
+local Roster = {}
+ns.Roster = Roster
+
+local REBUILD_DELAY, REQUEST_EVERY = 2, 60
+local members, byName, missed = {}, {}, {}
+local ready, pending, lastRequest = false, false, nil
+local onChange, onDeparted = {}, {}
+local frame = CreateFrame("Frame")
+
+local function fire(list, ...)
+	for _, fn in ipairs(list) do
+		local ok, err = pcall(fn, ...)
+		if not ok and geterrorhandler then
+			geterrorhandler()(err)
+		end
+	end
+end
+
+local function usable(v)
+	return v ~= nil and not issecretvalue(v)
+end
+
+-- "First-Surname", "First Surname" and either with "-Realm" all become "First Surname".
+local function key(name)
+	if not name:find(" ", 1, true) then
+		name = name:gsub("-", " ", 1)
+	end
+	return (name:gsub("%-.*$", ""))
+end
+
+-- Roster professions by GUID (skillLineIDs); secret or missing fields are skipped.
+local function readProfs()
+	local out = {}
+	local clubId = C_Club and C_Club.GetGuildClubId and C_Club.GetGuildClubId()
+	if not clubId or issecretvalue(clubId) then
+		return out
+	end
+	for _, id in ipairs(C_Club.GetClubMembers(clubId) or {}) do
+		local info = C_Club.GetMemberInfo(clubId, id)
+		if info and usable(info.guid) then
+			local profs = {}
+			for _, p in ipairs({ info.profession1ID, info.profession2ID }) do
+				if usable(p) then
+					profs[#profs + 1] = p
+				end
+			end
+			out[info.guid] = profs
+		end
+	end
+	return out
+end
+
+-- Seconds since the member was last online (approximate: 30-day months, 365-day years).
+local function offlineSeconds(i)
+	local y, m, d, h = GetGuildRosterLastOnline(i)
+	if usable(y) and usable(m) and usable(d) and usable(h) then
+		return (((y * 365 + m * 30 + d) * 24) + h) * 3600
+	end
+end
+
+local function rebuild()
+	-- An unloaded roster must never read as "everyone left".
+	if not IsInGuild() then
+		return
+	end
+	local n = GetNumGuildMembers()
+	if not usable(n) or n == 0 then
+		return
+	end
+	local profsByGuid = readProfs()
+	local seen = {}
+	for i = 1, n do
+		local name, _, _, _, _, _, _, _, online, _, _, _, _, _, _, _, guid = GetGuildRosterInfo(i)
+		if usable(name) and usable(guid) and usable(online) then
+			seen[guid] = true
+			missed[guid] = nil
+			members[guid] = {
+				name = name,
+				online = online and true or false,
+				lastOnline = not online and offlineSeconds(i) or nil,
+				profs = profsByGuid[guid] or {},
+			}
+		end
+	end
+	local departed = {}
+	for guid in pairs(members) do
+		if not seen[guid] then
+			missed[guid] = (missed[guid] or 0) + 1
+			if missed[guid] >= 2 then
+				departed[#departed + 1] = guid
+			end
+		end
+	end
+	for _, guid in ipairs(departed) do
+		members[guid], missed[guid] = nil, nil
+	end
+	wipe(byName)
+	for guid, rec in pairs(members) do
+		byName[key(rec.name)] = guid
+	end
+	ready = true
+	fire(onChange)
+	for _, guid in ipairs(departed) do
+		fire(onDeparted, guid)
+	end
+end
+
+local function request()
+	lastRequest = GetTime()
+	C_GuildInfo.GuildRoster()
+end
+
+local function schedule()
+	if pending then
+		return
+	end
+	pending = true
+	C_Timer.After(REBUILD_DELAY, function()
+		pending = false
+		rebuild()
+	end)
+end
+
+function Roster.Init()
+	frame:RegisterEvent("GUILD_ROSTER_UPDATE")
+	frame:SetScript("OnEvent", function()
+		if not lastRequest or GetTime() - lastRequest >= REQUEST_EVERY then
+			request()
+		end
+		schedule()
+	end)
+	request()
+	schedule()
+end
+
+-- { name, online, lastOnline = seconds since last seen | nil, profs = { skillLineID } } | nil
+function Roster.Get(guid)
+	return members[guid]
+end
+
+function Roster.GuidByName(sender)
+	return type(sender) == "string" and byName[key(sender)] or nil
+end
+
+function Roster.All()
+	return pairs(members)
+end
+
+function Roster.IsReady()
+	return ready
+end
+
+function Roster.OnChange(fn)
+	onChange[#onChange + 1] = fn
+end
+
+-- fn(guid) once per GUID absent from two consecutive non-empty refreshes.
+function Roster.OnDeparted(fn)
+	onDeparted[#onDeparted + 1] = fn
+end

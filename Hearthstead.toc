@@ -19,4 +19,5 @@ Locales\enUS.lua
 Core\Codec.lua
 Core\Comm.lua
 Core\DB.lua
+Core\Roster.lua
 Core\Core.lua
