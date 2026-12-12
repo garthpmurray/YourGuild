@@ -1330,6 +1330,20 @@ local function virtual_list()
 	print("scenario virtual_list")
 	local H, nilLine = 20, false
 	local parent = env.CreateFrame("Frame")
+	local barSeen, template
+	local realCreate = env.CreateFrame
+	env.CreateFrame = function(kind, name, p, tpl)
+		local f = realCreate(kind, name, p, tpl)
+		if kind == "ScrollFrame" then
+			template, f.ScrollBar = tpl, { bar = true }
+		end
+		return f
+	end
+	skinCallback({
+		ScrollBar = function(bar)
+			barSeen = bar
+		end,
+	})
 	local list = ns.UI.List(parent, {
 		rowHeight = H,
 		rows = 10,
@@ -1341,6 +1355,12 @@ local function virtual_list()
 			row.shown = line
 		end,
 	})
+	env.CreateFrame = realCreate
+	skinCallback({})
+	local frame = list.frame
+	check(template == "ScrollFrameTemplate", "the list uses Blizzard's ScrollFrameTemplate")
+	check(barSeen ~= nil and barSeen == frame.ScrollBar, "the skin's ScrollBar receives the scroll frame's bar")
+	check(list.rows[1].__parent == frame, "rows sit on the scroll frame, so hiding it hides them")
 	local function shown()
 		local out = {}
 		for i, row in ipairs(list.rows) do
@@ -1359,16 +1379,22 @@ local function virtual_list()
 	list:SetLines(lines(2000), true)
 	check(#list.rows == 10 and #list:Lines() == 2000, "the list keeps all the lines")
 	check(shown()[1] == 1 and shown()[10] == 10, "the first rows show the first lines")
-	local frame, offset, set = list.frame, 500 * H, nil
+	local offset, set = 500 * H, nil
 	frame.GetVerticalScroll = function()
 		return offset
 	end
 	frame.SetVerticalScroll = function(_, to)
-		set = to
+		offset, set = to, to
 	end
 	frame.__scripts.OnVerticalScroll(frame, offset)
 	check(shown()[1] == 501 and shown()[10] == 510, "at offset 500 rows, row 1 shows line 501")
+	frame.__scripts.OnVerticalScroll(frame, 1990 * H - 1)
+	check(shown()[10] == 2000, "an offset one pixel short of the end still shows the last line")
+	frame.__scripts.OnVerticalScroll(frame, offset)
 
+	list:SetLines(lines(2000), true)
+	check(set == 0 and offset == 0, "resetScroll goes back to the top from a scrolled offset")
+	offset, set = 500 * H, nil
 	list:SetLines(lines(3))
 	check(set == 0, "fewer lines than rows bring the scroll back to the top")
 	local got = shown()
@@ -1381,9 +1407,11 @@ local function virtual_list()
 	check(set == 90 * H, "a shorter list clamps the scroll to its end")
 	check(shown()[1] == 91, "the clamped view shows the last page")
 
-	offset = 0
-	list:SetLines(lines(2000), true)
 	list:SetRows(16)
+	check(
+		set == 84 * H and shown()[1] == 85 and shown()[16] == 100,
+		"growing the view at the end pulls the scroll back"
+	)
 	local n = 0
 	for _, v in ipairs(shown()) do
 		n = n + (v and 1 or 0)

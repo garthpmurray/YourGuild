@@ -1,12 +1,16 @@
 local addonName, ns = ... -- luacheck: ignore 211
+-- luacheck: ignore 212/self
 -- Virtual scrolling list: a fixed pool of rows redrawn from a flat table of lines as it scrolls.
 -- It knows nothing of what a line is; opts.create(row) builds a row once and opts.draw(row, line) fills it.
 local UI = ns.UI
+local WHEEL_ROWS = 3
 
 -- opts = { rowHeight, rows, create(row), draw(row, line) }; the caller positions list.frame.
 function UI.List(parent, opts)
 	local rowHeight = opts.rowHeight
-	local scroll = CreateFrame("ScrollFrame", nil, parent, "UIPanelScrollFrameTemplate")
+	-- Blizzard's current scroll frame: its bar is the new kind, which the skin can style, and sits right of the frame.
+	local scroll = CreateFrame("ScrollFrame", nil, parent, "ScrollFrameTemplate")
+	scroll:SetPanExtent(rowHeight * WHEEL_ROWS) -- the wheel moves whole rows
 	local spacer = CreateFrame("Frame", nil, scroll)
 	spacer:SetSize(10, 1)
 	scroll:SetScrollChild(spacer)
@@ -19,7 +23,8 @@ function UI.List(parent, opts)
 	local lines, count = {}, 0
 
 	local function draw(offset)
-		local first = math.floor(offset / rowHeight)
+		-- Rounded: at fractional UI scales the scroll range can end a hair short of a whole row.
+		local first = math.floor(offset / rowHeight + 0.5)
 		for i, row in ipairs(list.rows) do
 			local line = i <= count and lines[first + i] or nil
 			row:SetShown(line ~= nil)
@@ -29,29 +34,33 @@ function UI.List(parent, opts)
 		end
 	end
 
-	function list.Lines()
-		return lines
-	end
-
-	function list.Redraw()
-		draw(scroll:GetVerticalScroll() or 0)
-	end
-
-	-- Without resetScroll the offset stays, clamped so a shorter list never leaves an empty view.
-	function list.SetLines(_, new, resetScroll)
-		lines = new
-		spacer:SetHeight(math.max(#lines * rowHeight, 1))
-		local offset = resetScroll and 0
-			or math.min(scroll:GetVerticalScroll() or 0, math.max(#lines - count, 0) * rowHeight)
-		if resetScroll or offset ~= (scroll:GetVerticalScroll() or 0) then
+	-- Moves to offset, clamped to the content so a shorter list or a taller view never leaves empty rows.
+	local function settle(offset)
+		offset = math.max(math.min(offset, math.max(#lines - count, 0) * rowHeight), 0)
+		if offset ~= (scroll:GetVerticalScroll() or 0) then
 			scroll:SetVerticalScroll(offset)
 		end
 		draw(offset)
 	end
 
+	function list:Lines()
+		return lines
+	end
+
+	function list:Redraw()
+		draw(scroll:GetVerticalScroll() or 0)
+	end
+
+	-- Without resetScroll the offset stays, as far as the new content allows.
+	function list:SetLines(new, resetScroll)
+		lines = new
+		spacer:SetHeight(math.max(#lines * rowHeight, 1))
+		settle(resetScroll and 0 or scroll:GetVerticalScroll() or 0)
+	end
+
 	function list:SetRows(n)
 		for i = #self.rows + 1, n do
-			local row = CreateFrame("Frame", nil, parent)
+			local row = CreateFrame("Frame", nil, scroll) -- not the scroll child, so scrolling doesn't move it
 			row:SetHeight(rowHeight)
 			row:SetPoint("TOPLEFT", scroll, "TOPLEFT", 0, -(i - 1) * rowHeight)
 			row:SetPoint("RIGHT", scroll, "RIGHT", 0, 0)
@@ -60,7 +69,7 @@ function UI.List(parent, opts)
 		end
 		count = n
 		scroll:SetHeight(n * rowHeight)
-		self:Redraw()
+		settle(scroll:GetVerticalScroll() or 0)
 	end
 
 	scroll:HookScript("OnVerticalScroll", function(_, offset)
