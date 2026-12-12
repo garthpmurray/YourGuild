@@ -166,6 +166,47 @@ return {
 		t.eq(err, "newer")
 	end,
 
+	test_chunk_rejects_bad_ids = function(t)
+		local C = codec(t)
+		local big = bigPayload(1000)
+		t.ok(not pcall(C.Chunk, big, "a:b"), "colon in id")
+		t.ok(not pcall(C.Chunk, big, string.rep("x", 17)), "id over 16 bytes")
+		t.ok(pcall(C.Chunk, big, string.rep("x", 16)), "16-byte id is fine")
+	end,
+
+	test_reassembler_caps = function(t)
+		local C = codec(t)
+		local r = C.NewReassembler()
+		-- declared n > 64 is ignored outright
+		t.eq(r:Add("A", "Mbig:1:65:x", 0), nil)
+		t.eq(r:Add("A", "Mbig:65:65:x", 0), nil)
+		t.eq(r:Add("A", "Mbig:1:64:x", 0), nil) -- 64 is allowed (pending)
+		-- at most 8 pending ids per sender: the oldest is dropped
+		local r2 = C.NewReassembler()
+		for i = 1, 9 do
+			r2:Add("A", "Mid" .. i .. ":1:2:a", i)
+		end
+		t.eq(r2:Add("A", "Mid1:2:2:b", 10), nil, "oldest id was evicted, so its tail cannot complete it")
+		t.eq(r2:Add("A", "Mid9:2:2:b", 10), "ab", "newest id survives")
+	end,
+
+	test_decode_rejects_oversized_and_wrong_shape = function(t)
+		local C = codec(t)
+		local LD, LS = t.lib("LibDeflate"), t.lib("Hearthstead-LibSerialize")
+		local function enc(value)
+			return LD:EncodeForWoWAddonChannel(LD:CompressDeflate(LS:Serialize(value)))
+		end
+		local msg, err = C.Decode(enc({ v = 1, pad = string.rep("a", 70000) }))
+		t.eq(msg, nil)
+		t.eq(err, "corrupt")
+		msg, err = C.Decode(enc("just a string"))
+		t.eq(msg, nil)
+		t.eq(err, "corrupt")
+		msg, err = C.Decode(enc({ t = "ANN" }))
+		t.eq(msg, nil)
+		t.eq(err, "corrupt")
+	end,
+
 	test_garbage = function(t)
 		local C = codec(t)
 		local msg, err = C.Decode("xyz")

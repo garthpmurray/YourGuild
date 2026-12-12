@@ -5,6 +5,10 @@ local Codec = { PROTOCOL = 1 }
 ns.Codec = Codec
 
 local MAX = 255
+local MAX_ID = 16 -- chunk id bytes
+local MAX_PARTS = 64 -- declared chunks per message a receiver accepts
+local MAX_PENDING = 8 -- unfinished messages kept per sender
+local MAX_RAW = 65536 -- decompressed bytes a receiver accepts
 local LS = LibStub("Hearthstead-LibSerialize")
 local LD = LibStub("LibDeflate")
 
@@ -21,7 +25,7 @@ function Codec.Decode(s)
 	local ok, msg = pcall(function()
 		local packed = LD:DecodeForWoWAddonChannel(s)
 		local raw = packed and LD:DecompressDeflate(packed)
-		if not raw then
+		if not raw or #raw > MAX_RAW then
 			return nil
 		end
 		local good, value = LS:Deserialize(raw)
@@ -38,6 +42,7 @@ end
 
 -- Single chunk: "S"..enc. Otherwise "M"<id>":"<i>":"<n>":"<part>, header counted at its widest (n's digit count).
 function Codec.Chunk(encoded, id)
+	assert(not id:find(":", 1, true) and #id <= MAX_ID, "bad chunk id")
 	if #encoded + 1 <= MAX then
 		return { "S" .. encoded }
 	end
@@ -59,7 +64,8 @@ end
 -- Pending messages are keyed by sender, then id, so two senders reusing an id never mix.
 function Codec.NewReassembler(timeout)
 	timeout = timeout or 30
-	local pending = {} -- [sender][id] = { n, got, parts, t }
+	local pending = {} -- [sender][id] = { n, got, parts, t, seq }
+	local seq = 0
 	local r = {}
 
 	function r.Add(_, sender, chunk, now)
@@ -81,15 +87,26 @@ function Codec.NewReassembler(timeout)
 		end
 		local id, i, n, part = chunk:match("^M([^:]+):(%d+):(%d+):(.*)$")
 		i, n = tonumber(i), tonumber(n)
-		if not (id and i and n and n >= 1 and i >= 1 and i <= n) then
+		if not (id and i and n and n >= 1 and n <= MAX_PARTS and i >= 1 and i <= n) then
 			return nil
 		end
 		local ids = pending[sender] or {}
 		pending[sender] = ids
 		local e = ids[id]
 		if not e or e.n ~= n then
-			e = { n = n, got = 0, parts = {}, t = now }
+			seq = seq + 1
+			e = { n = n, got = 0, parts = {}, t = now, seq = seq }
 			ids[id] = e
+			local count, oldest = 0, nil
+			for k, o in pairs(ids) do
+				count = count + 1
+				if not oldest or o.seq < ids[oldest].seq then
+					oldest = k
+				end
+			end
+			if count > MAX_PENDING then
+				ids[oldest] = nil
+			end
 		end
 		if not e.parts[i] then
 			e.got = e.got + 1
