@@ -24,6 +24,7 @@ local THROTTLE = enumValue("AddonMessageThrottle", 3)
 local queue = {} -- FIFO of { text, msg, tries }; the head stays until it is sent so order survives holds
 local busy = false -- a send, or a retry wait, is outstanding
 local token = 0 -- bumps to cancel a pending retry timer
+local waiting = false -- a retry timer is pending (as opposed to a send in flight)
 local counter = 0
 local handler
 local reassembler
@@ -55,11 +56,12 @@ local pump
 
 local function retryLater(seconds)
 	busy = true
+	waiting = true
 	token = token + 1
 	local mine = token
 	C_Timer.After(seconds, function()
 		if token == mine then
-			busy = false
+			busy, waiting = false, false
 			pump()
 		end
 	end)
@@ -145,9 +147,9 @@ function Comm.Init()
 	frame:SetScript("OnEvent", function(_, event, ...)
 		if event == "CHAT_MSG_ADDON" then
 			onAddon(...)
-		elseif busy and queue[1] then -- restriction changed: retry now instead of waiting out the timer
+		elseif waiting then -- restriction changed: retry now instead of waiting out the timer
 			token = token + 1
-			busy = false
+			busy, waiting = false, false
 			pump()
 		end
 	end)

@@ -86,5 +86,36 @@ local function newer_nudge()
 	check(n == 1, "newer-version nudge printed exactly once")
 end
 
+-- A restriction event while a send is queued inside ChatThrottleLib (callback not yet fired) must not resend it.
+local function async_restriction_event()
+	print("scenario async_restriction_event")
+	local pendingCallbacks, attempts = {}, {}
+	env.ChatThrottleLib.SendAddonMessage = function(_, _, _, text, _, _, _, callback, arg)
+		attempts[#attempts + 1] = text
+		pendingCallbacks[#pendingCallbacks + 1] = function()
+			callback(arg, true, 0)
+		end
+	end
+	ns.Comm.Send({ t = "REC", d = "prof", blob = bigPayload(1500) })
+	check(#attempts == 1, "first chunk handed to the throttle library")
+	fire("ADDON_RESTRICTION_STATE_CHANGED")
+	check(#attempts == 1, "restriction event does not resend the in-flight chunk")
+	while #pendingCallbacks > 0 do
+		table.remove(pendingCallbacks, 1)()
+	end
+	local seen, ordered = {}, true
+	for i, text in ipairs(attempts) do
+		seen[text] = (seen[text] or 0) + 1
+		ordered = ordered and text:match("^M[^:]+:(%d+):") == tostring(i)
+	end
+	local dup = false
+	for _, n in pairs(seen) do
+		dup = dup or n > 1
+	end
+	check(#attempts > 1 and not dup, "each chunk sent exactly once")
+	check(ordered, "chunks sent in order, one at a time")
+end
+
 lockdown_retry()
+async_restriction_event()
 newer_nudge()
