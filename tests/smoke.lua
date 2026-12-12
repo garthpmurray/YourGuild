@@ -331,8 +331,8 @@ local function stubPage()
 	ns.Core:RegisterModule("professions", {
 		page = {
 			title = "Professions",
-			build = function(_, host)
-				local view = { host = host }
+			build = function(parent, host)
+				local view = { host = host, parent = parent, height = 300 }
 				function view.SetFilter(filter)
 					viewFilters[#viewFilters + 1] = filter
 				end
@@ -346,11 +346,25 @@ end
 local function standalone_host()
 	print("scenario standalone_host")
 	stubPage()
+	local templates, realCreate = {}, env.CreateFrame
+	env.CreateFrame = function(kind, name, parent, template)
+		templates[#templates + 1] = template
+		if template == "ButtonFrameTemplate" then
+			error("template unavailable")
+		end
+		return realCreate(kind, name, parent, template)
+	end
 	ns.UI.Init()
 	check(ns.UI.Host() == "window", "no EllesmereUI selects the window host")
 	ns.UI.Toggle()
 	local frame = env.HearthsteadFrame
+	env.CreateFrame = realCreate
 	check(frame ~= nil and frame:IsShown(), "Toggle shows the window")
+	local closeBtn = false
+	for _, t in ipairs(templates) do
+		closeBtn = closeBtn or t == "UIPanelCloseButton"
+	end
+	check(closeBtn, "missing ButtonFrameTemplate falls back to a plain frame with a close button")
 	local tabs = {}
 	for _, key in ipairs(ns.UI.Window.Tabs()) do
 		tabs[key] = true
@@ -425,10 +439,29 @@ local function eui_host()
 	mods[1].buildPage("Professions", parent, -10)
 	check(#viewFilters == filterCount, "search prebuild builds no page")
 	prebuild = false
-	mods[1].buildPage("Professions", parent, -10)
+	local h1 = mods[1].buildPage("Professions", parent, -10)
+	check(h1 == 310, "page height comes from view.height")
 	check(viewFilters[#viewFilters] == "iron", "pending filter reaches the view once built")
 	ns.UI.Open("professions", "copper")
 	check(viewFilters[#viewFilters] == "copper", "filter goes straight to a built view")
+
+	-- EllesmereUI rebuilds a page: same view and holder, re-parented, no second frame
+	local view = ns.UI.BuildView("professions")
+	local holder, reparented = view.parent, nil
+	holder.SetParent = function(self, p)
+		self.__parent, reparented = p, p
+	end
+	local made, realCreate = 0, env.CreateFrame
+	env.CreateFrame = function(...)
+		made = made + 1
+		return realCreate(...)
+	end
+	local parent2 = realCreate("Frame")
+	local h2 = mods[1].buildPage("Professions", parent2, -20)
+	env.CreateFrame = realCreate
+	check(ns.UI.BuildView("professions") == view and made == 0, "rebuild creates no new view or holder frame")
+	check(reparented == parent2 and holder.__parent == parent2, "holder is re-parented into the new parent")
+	check(h2 == 320, "rebuild returns height at the new offset")
 
 	mods[2].buildPage("Settings", parent, -10)
 	local t = toggles.Professions

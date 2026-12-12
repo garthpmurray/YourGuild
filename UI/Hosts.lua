@@ -3,12 +3,13 @@ local L = ns.L
 
 -- Hosts: "eui" (EllesmereUI plugin, public API only) or "window" (UI/Window.lua).
 -- Optional spec fields used here: page.header(headerFrame, width, host) -> height (EllesmereUI header, e.g. a search box),
+-- page.build(parent, host) -> view: view.SetFilter(f), view.Refresh(), optional view.height (EllesmereUI page height, default 480).
 -- spec.settings = { { label, get(), set(on) }, ... } (extra toggles listed on the Settings page).
 local UI = {}
 ns.UI = UI
 
 local host, registered
-local views, pending = {}, {}
+local views, pending, holders, heights = {}, {}, {}, {}
 
 -- Enabled modules that have a page, in registration order.
 function UI.PagedModules()
@@ -86,12 +87,23 @@ local function euiModule(m)
 			if EllesmereUI.IsSearchPrebuild() then
 				return math.abs(yOffset) -- no side effects during the search pass
 			end
-			local holder = CreateFrame("Frame", nil, parent)
+			-- EllesmereUI may call buildPage again for the same page: keep one holder and re-anchor it into the new parent.
+			local holder = holders[name]
+			if holder then
+				holder:SetParent(parent)
+				holder:ClearAllPoints()
+			else
+				holder = CreateFrame("Frame", nil, parent)
+				holders[name] = holder
+			end
 			holder:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, yOffset)
 			holder:SetPoint("RIGHT", parent, "RIGHT")
-			holder:SetHeight(480)
-			UI.BuildView(name, holder, { kind = "eui", width = parent:GetWidth() })
-			return math.abs(yOffset) + (holder:GetHeight() or 0)
+			if not views[name] then
+				local view = UI.BuildView(name, holder, { kind = "eui", width = parent:GetWidth() })
+				heights[name] = view and type(view.height) == "number" and view.height or 480
+				holder:SetHeight(heights[name])
+			end
+			return math.abs(yOffset) + heights[name]
 		end,
 	}
 	if page.header then

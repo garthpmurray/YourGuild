@@ -52,7 +52,17 @@ local function showTab(key)
 end
 
 local function build()
-	frame = CreateFrame("Frame", "HearthsteadFrame", UIParent, "ButtonFrameTemplate")
+	local ok, created = pcall(CreateFrame, "Frame", "HearthsteadFrame", UIParent, "ButtonFrameTemplate")
+	if ok then
+		frame = created
+	else
+		-- Template unavailable: plain frame with its own title and close button.
+		frame = CreateFrame("Frame", "HearthsteadFrame", UIParent)
+		local title = frame:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+		title:SetPoint("TOP", frame, "TOP", 0, -12)
+		title:SetText(L.ADDON_TITLE)
+		CreateFrame("Button", nil, frame, "UIPanelCloseButton"):SetPoint("TOPRIGHT", frame, "TOPRIGHT", -2, -2)
+	end
 	frame:Hide()
 	frame:SetSize(720, 520)
 	frame:SetPoint("CENTER")
@@ -61,9 +71,11 @@ local function build()
 	frame:RegisterForDrag("LeftButton")
 	frame:SetScript("OnDragStart", frame.StartMoving)
 	frame:SetScript("OnDragStop", frame.StopMovingOrSizing)
-	---@diagnostic disable-next-line: param-type-mismatch
-	frame:SetTitle(L.ADDON_TITLE)
-	if frame.SetPortraitToAsset then
+	if ok then
+		---@diagnostic disable-next-line: param-type-mismatch
+		frame:SetTitle(L.ADDON_TITLE)
+	end
+	if ok and frame.SetPortraitToAsset then
 		---@diagnostic disable-next-line: param-type-mismatch
 		frame:SetPortraitToAsset("Interface\\Icons\\INV_Misc_QuestionMark")
 	end
