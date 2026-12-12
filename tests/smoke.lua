@@ -833,6 +833,108 @@ end
 
 window_skin()
 
+local function window_position()
+	print("scenario window_position")
+	stubPage()
+	local restore = onlyEnabled("pagestub")
+	local points, userPlaced = {}, {}
+	local realCreate = env.CreateFrame
+	env.CreateFrame = function(kind, name, ...)
+		local f = realCreate(kind, name, ...)
+		if name == "HearthsteadFrame" then
+			f.SetPoint = function(_, ...)
+				points[#points + 1] = { ... }
+			end
+			f.SetUserPlaced = function(_, on)
+				userPlaced[#userPlaced + 1] = on
+			end
+		end
+		return f
+	end
+	local settings = ns.DB.Root().settings
+	settings.window = nil
+	ns.UI.Window.Reset()
+	ns.UI.Window.Show()
+	local frame = env.HearthsteadFrame
+	check(points[#points][1] == "CENTER", "no saved position: the window opens centred")
+	frame.GetPoint = function()
+		return "TOPLEFT", nil, "TOPLEFT", 40, -60
+	end
+	frame.__scripts.OnDragStop(frame)
+	local w = settings.window
+	check(
+		w and w.point == "TOPLEFT" and w.relPoint == "TOPLEFT" and w.x == 40 and w.y == -60,
+		"a drag stop saves the four values"
+	)
+	check(userPlaced[#userPlaced] == false, "a drag stop clears the client's own placement")
+	ns.UI.Window.Reset()
+	points = {}
+	ns.UI.Window.Show()
+	local p = points[#points]
+	check(
+		p[1] == "TOPLEFT" and p[3] == "TOPLEFT" and p[4] == 40 and p[5] == -60,
+		"the next build uses the saved position"
+	)
+	for _, bad in ipairs({
+		{ 5, {}, "x" },
+		{ point = "NOWHERE", relPoint = "CENTER", x = 1, y = 1 },
+		{ point = "TOP", relPoint = "TOP", x = 0 / 0, y = 1 },
+	}) do
+		settings.window = bad
+		ns.UI.Window.Reset()
+		points = {}
+		ns.UI.Window.Show()
+		check(
+			#points == 1 and points[1][1] == "CENTER" and points[1][2] == nil,
+			"an invalid saved position opens centred"
+		)
+	end
+	settings.window = nil
+	env.CreateFrame = realCreate
+	ns.UI.Window.Reset()
+	restore()
+end
+
+local function window_combat()
+	print("scenario window_combat")
+	stubPage()
+	local restore = onlyEnabled("pagestub")
+	ns.UI.Window.Reset()
+	ns.UI.Open("pagestub")
+	local frame = env.HearthsteadFrame
+	check(frame:IsShown(), "open before combat")
+	fire("PLAYER_REGEN_DISABLED")
+	check(not frame:IsShown(), "combat hides the window")
+	local said, realPrint, realCombat = {}, env.print, env.InCombatLockdown
+	env.print = function(...)
+		said[#said + 1] = tostring((...))
+	end
+	env.InCombatLockdown = function()
+		return true
+	end
+	ns.UI.Open("pagestub", "iron")
+	env.print, env.InCombatLockdown = realPrint, realCombat
+	check(said[1] == ns.L.IN_COMBAT and not frame:IsShown(), "Open in combat prints IN_COMBAT and stays hidden")
+	local filters, foci = #viewFilters, focused
+	fire("PLAYER_REGEN_ENABLED")
+	check(frame:IsShown(), "leaving combat shows the window again")
+	check(#viewFilters == filters and focused == foci, "it comes back with no new filter and no Focus")
+	fire("PLAYER_REGEN_ENABLED")
+	frame:Hide()
+	fire("PLAYER_REGEN_DISABLED")
+	fire("PLAYER_REGEN_ENABLED")
+	check(not frame:IsShown(), "closed before combat stays closed after it")
+	ns.UI.Window.Show()
+	fire("PLAYER_REGEN_DISABLED")
+	ns.UI.Window.Reset()
+	fire("PLAYER_REGEN_ENABLED")
+	check(not (env.HearthsteadFrame and env.HearthsteadFrame:IsShown()), "Reset clears the reopen memory")
+	restore()
+end
+
+window_position()
+window_combat()
+
 local function launchers()
 	print("scenario launchers")
 	local calls = {}

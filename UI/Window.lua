@@ -15,6 +15,49 @@ local message ---@type FontString
 local tabs, current, origin = {}, nil, nil
 local pages = {} -- key -> container frame
 local syncSettings
+local hiddenByCombat = false -- the window was shown when combat began, so it comes back after
+local ANCHORS = {}
+for _, a in ipairs({ "TOPLEFT", "TOP", "TOPRIGHT", "LEFT", "CENTER", "RIGHT", "BOTTOMLEFT", "BOTTOM", "BOTTOMRIGHT" }) do
+	ANCHORS[a] = true
+end
+
+local function finite(n)
+	return type(n) == "number" and n == n and n ~= math.huge and n ~= -math.huge
+end
+
+-- An unknown anchor name would make the real SetPoint raise, so anything else is ignored.
+local function validPosition(p)
+	return type(p) == "table" and ANCHORS[p.point] and ANCHORS[p.relPoint] and finite(p.x) and finite(p.y)
+end
+
+local function savedPosition()
+	local settings = HearthsteadDB and HearthsteadDB.settings
+	local p = settings and settings.window
+	return validPosition(p) and p or nil
+end
+
+local function onDragStop(self)
+	self:StopMovingOrSizing()
+	self:SetUserPlaced(false) -- our own saved place is the only one
+	local point, _, relPoint, x, y = self:GetPoint()
+	local p = { point = point, relPoint = relPoint, x = x, y = y }
+	if validPosition(p) and HearthsteadDB and HearthsteadDB.settings then
+		HearthsteadDB.settings.window = p
+	end
+end
+
+local function onEvent(self, event)
+	if self ~= frame then
+		return -- a window dropped by Reset
+	end
+	if event == "PLAYER_REGEN_DISABLED" then
+		hiddenByCombat = self:IsShown() and true or false
+		self:Hide()
+	elseif hiddenByCombat then
+		hiddenByCombat = false
+		self:Show()
+	end
+end
 
 local function buildSettings(parent)
 	local checks, y = {}, -8
@@ -163,12 +206,21 @@ local function build()
 	end
 	frame:Hide()
 	frame:SetSize(860, 540)
-	frame:SetPoint("CENTER")
+	local saved = savedPosition()
+	if saved then
+		frame:SetPoint(saved.point, UIParent, saved.relPoint, saved.x, saved.y)
+	else
+		frame:SetPoint("CENTER")
+	end
+	frame:SetClampedToScreen(true)
 	frame:SetMovable(true)
 	frame:EnableMouse(true)
 	frame:RegisterForDrag("LeftButton")
 	frame:SetScript("OnDragStart", frame.StartMoving)
-	frame:SetScript("OnDragStop", frame.StopMovingOrSizing)
+	frame:SetScript("OnDragStop", onDragStop)
+	frame:RegisterEvent("PLAYER_REGEN_DISABLED")
+	frame:RegisterEvent("PLAYER_REGEN_ENABLED")
+	frame:SetScript("OnEvent", onEvent)
 	if ok then
 		---@diagnostic disable-next-line: param-type-mismatch
 		frame:SetTitle(L.ADDON_TITLE)
@@ -205,6 +257,7 @@ function Window.Reset()
 		frame:Hide()
 	end
 	UI.DropViews()
+	hiddenByCombat = false
 	---@diagnostic disable-next-line: cast-local-type
 	frame, current, origin, tabs, pages = nil, nil, nil, {}, {}
 end
