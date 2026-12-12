@@ -18,4 +18,5 @@ Libs\LibDataBroker-1.1\LibDataBroker-1.1.lua
 Locales\enUS.lua
 Core\Codec.lua
 Core\Comm.lua
-Core.lua
+Core\DB.lua
+Core\Core.lua

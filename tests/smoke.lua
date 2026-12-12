@@ -28,7 +28,6 @@ end
 
 local function lockdown_retry()
 	print("scenario lockdown_retry")
-	ns.Comm.Init()
 	local got = {}
 	ns.Comm.OnMessage(function(sender, msg)
 		got[#got + 1] = { sender = sender, msg = msg }
