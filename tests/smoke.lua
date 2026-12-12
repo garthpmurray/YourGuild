@@ -1062,12 +1062,11 @@ local function shownRows(list)
 end
 
 -- The page hooks InsertLink once, on the first page built, which is before this file runs: on the fake's own stub.
-local pageChat
+local pageChat = env.ChatFrameUtil
 
 local function professions_page()
 	print("scenario professions_page")
 	local P3, ALT = "Player-1-00000003", "Player-1-00000004"
-	pageChat = env.ChatFrameUtil
 	local tells, links = {}, {}
 	env.ChatFrameUtil = {
 		SendTell = function(name)
@@ -1302,6 +1301,7 @@ local function professions_page()
 		row[3](false)
 	end
 	check(ns.Core:ModuleDB("professions").tooltip == false, "tooltip setting row writes the module setting")
+	env.ChatFrameUtil = pageChat
 end
 
 professions_page()
@@ -1506,6 +1506,20 @@ end
 
 local function shift_click_link()
 	print("scenario shift_click_link")
+	ns.Core:SetEnabled("pagestub", false)
+	ns.Core:SetEnabled("prof", false)
+	ns.Core:SetEnabled("professions", true)
+	wire()
+	-- The roster professions_page uses: a smaller one would purge the records of guildmates it leaves out.
+	fakeGuild("Hearthfolk", {
+		{ name = "Tester", guid = ME },
+		{ name = "Peer Two", guid = PEER },
+		{ name = "Third One", guid = "Player-1-00000003", offline = true },
+		{ name = "Third Alt", guid = "Player-1-00000004" },
+	})
+	refreshRoster()
+	fire("PLAYER_GUILD_UPDATE", "player")
+	flushTimers("shift click login")
 	local k, restore = peerRecipes(2)
 	k[1] = 100
 	rebuildProfessions()
@@ -1524,6 +1538,10 @@ local function shift_click_link()
 	end
 	watchBox(box, function()
 		return inBox
+	end)
+	local cleared = 0
+	helpers.fake(box, "ClearFocus", function()
+		cleared = cleared + 1
 	end)
 	local link = "|cff1eff00|Hitem:100::::::::|h[Mithril Bracers]|h|r"
 	local function click(text)
@@ -1550,15 +1568,26 @@ local function shift_click_link()
 	local row = rowOf(view.panel, "guid", PEER)
 	local button = row and row.button
 	check(button ~= nil, "the panel has a Whisper button")
+	-- Whisper inserts the item link too; in the game SendTell has already moved the focus to the chat box.
+	local realTell = pageChat.SendTell
+	helpers.fake(pageChat, "SendTell", function()
+		inBox = false
+	end)
 	if button then
 		button.__scripts.OnClick(button)
 	end
+	helpers.fake(pageChat, "SendTell", realTell)
+	inBox = true
 	untouched("a Whisper click leaves the search alone")
 
 	click(link)
 	local found = view.main:Lines()
-	check(view.State().query == link and #found == 1 and found[1].entry.recipeID == 1, "a inBox box searches the link")
+	check(
+		view.State().query == link and #found == 1 and found[1].entry.recipeID == 1,
+		"a focused box searches the link"
+	)
 	check(sets == 1 and shown == link, "and shows it in the box")
+	check(cleared == 0, "the box keeps its focus, ready for the next shift-click")
 
 	local installs, realHook = 0, env.hooksecurefunc
 	env.hooksecurefunc = function(...)
