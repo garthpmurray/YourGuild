@@ -10,7 +10,8 @@ local POLL = 5 -- seconds between lockdown checks after combat ends
 local engine, guildKey, me
 local added = {} -- [domain] = true for domains of the current engine
 local online = 1
-local inCombat, polling = false, false
+local inCombat = false
+local polling -- pending lockdown poll timer
 local frame
 
 local function report(err)
@@ -41,9 +42,8 @@ local function evaluate()
 	if inCombat or locked then
 		engine:Pause()
 		if locked and not inCombat and not polling then
-			polling = true
-			C_Timer.After(POLL, function()
-				polling = false
+			polling = C_Timer.NewTimer(POLL, function()
+				polling = nil
 				evaluate()
 			end)
 		end
@@ -73,6 +73,10 @@ local function collect(m)
 end
 
 local function stop()
+	if polling then
+		polling:Cancel()
+		polling = nil
+	end
 	engine, guildKey = nil, nil
 	added = {}
 end
@@ -93,7 +97,11 @@ local function start()
 			return
 		end
 	end
-	me, guildKey = UnitGUID("player"), key
+	me = UnitGUID("player")
+	if not me then
+		return -- the next roster change or PLAYER_GUILD_UPDATE retries
+	end
+	guildKey = key
 	onlineCount()
 	local e
 	e = ns.Sync.New({
@@ -140,6 +148,13 @@ end
 local function checkGuild()
 	local key = IsInGuild() and ns.DB.GuildKey() or nil
 	if key ~= guildKey or (key and not engine) then
+		start()
+	end
+end
+
+-- Rebuilds the engine, e.g. after a module with a sync spec was enabled or disabled.
+function SyncWiring.Restart()
+	if frame then
 		start()
 	end
 end

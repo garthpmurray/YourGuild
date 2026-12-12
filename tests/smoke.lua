@@ -263,6 +263,22 @@ local function two_peers_sync()
 	fire("ADDON_RESTRICTION_STATE_CHANGED") -- the harness fires poll timers at once, so end it by event
 	check(countOf(outbox, "ANN") > annAt, "sync resumes once lockdown ends")
 
+	-- disabling the module at runtime stops its domain; enabling brings it back
+	ns.Core:SetEnabled("prof", false)
+	flushTimers("disabled")
+	local off = #outbox
+	local appliedBefore = #applied
+	professions = { k = { [197] = { [1] = 0 } } }
+	ns.SyncWiring.Refresh("prof")
+	deliver("Peer-Two", peerRec)
+	flushTimers("disabled refresh")
+	check(#outbox == off, "disabled module sends nothing")
+	check(#applied == appliedBefore, "disabled module applies nothing")
+	ns.Core:SetEnabled("prof", true)
+	flushTimers("enabled")
+	check(countOf(outbox, "ANN") > 0 and #outbox > off, "re-enabled module syncs again")
+	check(ns.DB.Store("prof")[ME].data == professions, "re-enabled module collected its record")
+
 	-- departure: the peer leaves the roster for two refreshes
 	fakeGuild("Hearthfolk", { roster[1] })
 	refreshRoster()
@@ -282,6 +298,19 @@ local function two_peers_sync()
 	ns.SyncWiring.Refresh("prof")
 	flushTimers("left guild")
 	check(#outbox == n, "no sends after leaving the guild")
+
+	-- no player GUID yet: no engine is built, so nothing is sent; it starts once the GUID is known
+	local realGuid = env.UnitGUID
+	helpers.fake(env, "UnitGUID", function() end)
+	fakeGuild("Hearthfolk", { roster[1] })
+	fire("PLAYER_GUILD_UPDATE", "player")
+	ns.SyncWiring.Refresh("prof")
+	flushTimers("no guid")
+	check(#outbox == n, "no engine while the player GUID is unknown")
+	helpers.fake(env, "UnitGUID", realGuid)
+	fire("PLAYER_GUILD_UPDATE", "player")
+	flushTimers("guid known")
+	check(#outbox > n, "engine starts once the GUID is known")
 end
 
 lockdown_retry()

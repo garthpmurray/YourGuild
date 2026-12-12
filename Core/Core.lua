@@ -120,6 +120,9 @@ function Core:SetEnabled(name, on)
 		return false
 	end
 	ns.DB.Root().settings.modules[name] = on and true or false
+	if byName[name].sync and ns.SyncWiring then
+		ns.SyncWiring.Restart()
+	end
 	if loggedIn then
 		if on then
 			self:Enable(name)
