@@ -5,8 +5,9 @@ ns.Prof = ns.Prof or {}
 local Scan = {}
 ns.Prof.Scan = Scan
 
--- Records travel the guild channel, so one profession never stores more than this many recipes.
-local MAX_RECIPES = 2000
+-- Recipes across all professions. Records travel the guild channel: at this count a record of random 31-bit ids
+-- is about 59 chunks, under Codec.MAX_PARTS (tests/unit/test_scan.lua checks the round trip).
+local MAX_TOTAL = 1500
 
 local function usable(v)
 	return type(v) == "number" and not issecretvalue(v)
@@ -55,6 +56,13 @@ function Scan.Recipes(prev)
 	local ids = T.GetFilteredRecipeIDs()
 	local old = type(prev) == "table" and prev[line] or {}
 	local recipes, total, n = {}, 0, 0
+	for l, r in pairs(type(prev) == "table" and prev or {}) do
+		if l ~= line then
+			for _ in pairs(r) do
+				total = total + 1
+			end
+		end
+	end
 	for id, item in pairs(old) do
 		recipes[id], total = item, total + 1
 	end
@@ -63,7 +71,7 @@ function Scan.Recipes(prev)
 			local info = T.GetRecipeInfo(id)
 			if info and info.learned == true then -- == true also skips secret values
 				if recipes[id] == nil then
-					if total >= MAX_RECIPES then
+					if total >= MAX_TOTAL then
 						break
 					end
 					total = total + 1

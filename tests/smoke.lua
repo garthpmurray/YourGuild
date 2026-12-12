@@ -350,9 +350,30 @@ local function stale_purge()
 	ns.Core:SetEnabled("purgestub", false)
 end
 
+-- A message no receiver would accept (more than Codec.MAX_PARTS chunks) is refused, not sent.
+local function oversize_refused()
+	print("scenario oversize_refused")
+	local sent = fakeSend(0)
+	ns.Comm.lastError = nil
+	local seed, ids = 1, {}
+	for i = 1, 4000 do
+		seed = (seed * 1103515245 + 12345) % 2147483648
+		ids[i] = seed -- whole 31-bit values: barely compress
+	end
+	ns.Comm.Send({ t = "REC", d = "prof", blob = ids })
+	flushTimers("oversize")
+	check(#sent == 0, "nothing goes out for a message over MAX_PARTS chunks")
+	check(ns.Comm.lastError == "too large", "Comm.lastError says why")
+	ns.Comm.Send({ t = "ANN", d = "prof" })
+	flushTimers("after oversize")
+	check(#sent == 1, "the next message still goes out")
+	ns.Comm.lastError = nil
+end
+
 lockdown_retry()
 async_restriction_event()
 newer_nudge()
+oversize_refused()
 no_guild_no_sends()
 two_peers_sync()
 stale_purge()

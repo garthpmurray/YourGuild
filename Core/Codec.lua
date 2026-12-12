@@ -1,12 +1,12 @@
 local addonName, ns = ... -- luacheck: ignore 211
 
 -- Wire codec: table -> LibSerialize -> LibDeflate -> addon-channel-safe string, split into <= 255-byte chunks.
-local Codec = { PROTOCOL = 1 }
+local Codec = { PROTOCOL = 1, MAX_PARTS = 64 } -- MAX_PARTS: declared chunks per message a receiver accepts
 ns.Codec = Codec
 
 local MAX = 255
 local MAX_ID = 16 -- chunk id bytes
-local MAX_PARTS = 64 -- declared chunks per message a receiver accepts
+local MAX_PARTS = Codec.MAX_PARTS
 local MAX_PENDING = 8 -- unfinished messages kept per sender
 local MAX_RAW = 65536 -- decompressed bytes a receiver accepts
 local LS = LibStub("Hearthstead-LibSerialize")

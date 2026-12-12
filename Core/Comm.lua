@@ -99,6 +99,10 @@ end
 
 function Comm.Send(msg)
 	local chunks = ns.Codec.Chunk(ns.Codec.Encode(msg), nextId())
+	if #chunks > ns.Codec.MAX_PARTS then -- every receiver would drop it
+		Comm.lastError = "too large"
+		return
+	end
 	local m = {}
 	for _, text in ipairs(chunks) do
 		queue[#queue + 1] = { text = text, msg = m, tries = 0 }

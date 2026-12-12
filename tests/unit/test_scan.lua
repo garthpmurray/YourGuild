@@ -1,5 +1,5 @@
 -- Professions scan against fake game APIs.
-local function boot(t, env)
+local function boot(t, env, files)
 	local api = {
 		GetBaseProfessionInfo = function()
 			return env.base
@@ -27,7 +27,7 @@ local function boot(t, env)
 			return { outputItemID = env.recipes[id].item }
 		end,
 	}
-	return t.load({ "Modules/Professions/Scan.lua" }, {
+	return t.load(files or { "Modules/Professions/Scan.lua" }, {
 		C_TradeSkillUI = api,
 		GetProfessions = function()
 			return unpack(env.profs or {}, 1, 5)
@@ -137,7 +137,7 @@ return {
 		for _ in pairs(boot(t, env).Prof.Scan.Recipes({})[197]) do
 			n = n + 1
 		end
-		t.eq(n, 2000)
+		t.eq(n, 1500)
 		env.ids = { 5, 6 }
 		env.recipes[6] = { learned = true, item = 1 }
 		local k = boot(t, env).Prof.Scan.Recipes({})
@@ -179,5 +179,45 @@ return {
 		local prev = { p = { [197] = { r = 1, m = 75 } }, k = { [197] = { [1] = 10 } } }
 		t.eq(boot(t, env).Prof.Scan.Record(prev), prev)
 		t.eq(boot(t, env).Prof.Scan.Record(nil), nil)
+	end,
+
+	-- The largest record Scan can produce, with worst-case ids (random 31-bit), still crosses the wire whole.
+	test_largest_record_round_trip = function(t)
+		local seed = 7
+		local function id()
+			seed = (seed * 1103515245 + 12345) % 2147483648
+			return seed
+		end
+		local env = { profs = { 1, 2, 3, 4, 5 }, info = {}, recipes = {} }
+		local files = { "Core/Codec.lua", "Core/Sync.lua", "Modules/Professions/Scan.lua" }
+		local ns = boot(t, env, files)
+		local record
+		for i = 1, 5 do
+			env.info[i] = { name = "P" .. i, rank = 300, max = 300, line = id() }
+		end
+		for i = 1, 5 do
+			env.base, env.ids = { professionID = env.info[i].line }, {}
+			for j = 1, 1000 do
+				local r = id()
+				env.ids[j], env.recipes[r] = r, { learned = true, item = id() }
+			end
+			record = ns.Prof.Scan.Record(record)
+		end
+		local total = 0
+		for _, recipes in pairs(record.k) do
+			for _ in pairs(recipes) do
+				total = total + 1
+			end
+		end
+		t.ok(total > 1000 and total < 5000, "the total across professions is capped: " .. total)
+		local msg = { t = "REC", d = "prof", o = "Player-4444-0ABCDEF0", ts = 2 ^ 31 - 1, h = "ffffffff", data = record }
+		local chunks = ns.Codec.Chunk(ns.Codec.Encode(msg), string.rep("z", 16))
+		t.ok(#chunks <= ns.Codec.MAX_PARTS, #chunks .. " chunks")
+		local rx, out = ns.Codec.NewReassembler(), nil
+		for _, c in ipairs(chunks) do
+			out = rx:Add("S", c, 0) or out
+		end
+		local got = assert(ns.Codec.Decode(out))
+		t.eq(ns.Sync.Hash(got.data), ns.Sync.Hash(record), "decoded record matches")
 	end,
 }
