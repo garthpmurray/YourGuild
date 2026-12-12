@@ -59,8 +59,13 @@ local function boot(t, env)
 	}
 	return ns.Prof.Index, roster, alts
 end
+-- A record whose p lists every profession in k (as Scan writes it).
 local function rec(k)
-	return { ts = 1, data = { p = {}, k = k } }
+	local p = {}
+	for line in pairs(k) do
+		p[line] = { r = 1, m = 300 }
+	end
+	return { ts = 1, data = { p = p, k = k } }
 end
 local function ids(res)
 	local out = {}
@@ -197,6 +202,19 @@ return {
 		t.eq(by.a.recipes, 2)
 		t.eq(by.b.rank, nil)
 		t.eq(by.b.recipes, nil)
+	end,
+	test_browse_ranks_from_p = function(t)
+		local env = base()
+		local Index, roster, alts = boot(t, env)
+		local data = { p = { [164] = { r = 200, m = 300 }, [356] = { r = 75, m = 150 } }, k = { [164] = { [1] = 100 } } }
+		Index.Rebuild({ a = { ts = 1, data = data } }, roster, alts)
+		local by = Index.ByProfession()
+		t.eq(by[164][1].rank, 200)
+		t.eq(by[164][1].recipes, 1)
+		t.ok(by[356], "a profession without recipes (fishing, unopened window) is listed")
+		t.eq(by[356][1].guid, "a")
+		t.eq(by[356][1].rank, 75)
+		t.eq(by[356][1].recipes, 0)
 	end,
 	test_rejects_malformed_records = function(t)
 		local env = base()

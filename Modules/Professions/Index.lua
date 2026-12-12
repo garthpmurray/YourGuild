@@ -84,12 +84,13 @@ function Index.Rebuild(store, rosterApi, altsApi)
 	local byRecipe, known = {}, {}
 	for owner, rec in pairs(store or {}) do
 		if type(owner) == "string" and validRecord(rec) then
-			local ranks, profs = rec.data.p, 0
-			for line, recipes in pairs(rec.data.k) do
-				if profs < MAX_PROFS and num(line) and type(recipes) == "table" then
+			local profs = 0
+			-- p lists every profession, k only those whose window has been opened: browse rows come from p.
+			for line, rank in pairs(rec.data.p) do
+				if profs < MAX_PROFS and num(line) then
 					profs = profs + 1
-					local count = 0
-					for recipeID, itemID in pairs(recipes) do
+					local recipes, count = rec.data.k[line], 0
+					for recipeID, itemID in pairs(type(recipes) == "table" and recipes or {}) do
 						if count >= MAX_RECIPES then
 							break
 						end
@@ -126,7 +127,7 @@ function Index.Rebuild(store, rosterApi, altsApi)
 					end
 					local list = newByProf[line] or {}
 					newByProf[line] = list
-					local r = type(ranks[line]) == "table" and num(ranks[line].r) and ranks[line].r or nil
+					local r = type(rank) == "table" and num(rank.r) and rank.r or nil
 					list[#list + 1] = { guid = owner, rank = r, recipes = count }
 					known[line] = known[line] or {}
 					known[line][owner] = true
