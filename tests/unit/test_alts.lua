@@ -187,4 +187,24 @@ return {
 		handler("PLAYER_GUILD_UPDATE")
 		t.eq(env.refreshed, 2)
 	end,
+
+	test_sync_validate = function(t)
+		local ns = boot(t, {})
+		local validate
+		for _, m in ipairs(ns.Core:Modules()) do
+			if m.name == "alts" then
+				validate = m.spec.sync.validate
+			end
+		end
+		t.ok(validate, "alts declares spec.sync.validate")
+		t.ok(validate({ a = { "P-1", "P-2" } }))
+		t.ok(not validate({ a = { 5 } }), "non-string guid")
+		t.ok(not validate({ a = "P-1" }), "a is not a list")
+		t.ok(not validate({}), "no list")
+		local long = {}
+		for i = 1, 51 do
+			long[i] = "P-" .. i
+		end
+		t.ok(not validate({ a = long }), "too many links")
+	end,
 }

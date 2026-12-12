@@ -293,4 +293,28 @@ return {
 		t.eq(#Index.Search("widget"), 200)
 		t.eq(#Index.Search("w"), 0)
 	end,
+
+	test_valid_record = function(t)
+		local Index = boot(t, base())
+		local ok = { p = { [164] = { r = 200, m = 300 }, [356] = { r = 1, m = 75 } }, k = { [164] = { [1] = 100, [2] = 0 } } }
+		t.ok(Index.Valid(ok), "a Scan-shaped record passes")
+		local bad = {
+			nan = { p = { [164] = { r = 0 / 0, m = 300 } }, k = {} },
+			frac = { p = { [164] = { r = 1, m = 300 } }, k = { [164] = { [1.5] = 0 } } },
+			strLine = { p = { ["164"] = { r = 1, m = 300 } }, k = {} },
+			strItem = { p = { [164] = { r = 1, m = 300 } }, k = { [164] = { [1] = "x" } } },
+			noP = { k = { [164] = { [1] = 0 } } },
+			kWithoutP = { p = {}, k = { [164] = { [1] = 0 } } },
+			extra = { p = {}, k = {}, pad = string.rep("x", 100) },
+			rankNotTable = { p = { [164] = 5 }, k = {} },
+		}
+		for name, data in pairs(bad) do
+			t.ok(not Index.Valid(data), name)
+		end
+		local many = { p = {}, k = {} }
+		for line = 1, 21 do
+			many.p[line] = { r = 1, m = 75 }
+		end
+		t.ok(not Index.Valid(many), "more than 20 professions")
+	end,
 }

@@ -36,7 +36,7 @@ local function world(t)
 		end
 		w.now = stop
 	end
-	function w.node(guid, accept)
+	function w.node(guid, accept, validate)
 		local n = { store = {} }
 		n.e = w.Sync.New({
 			self = guid,
@@ -56,7 +56,7 @@ local function world(t)
 				end
 			end,
 		})
-		n.e:AddDomain(D, { store = n.store })
+		n.e:AddDomain(D, { store = n.store, validate = validate })
 		w.nodes[guid] = n
 		return n
 	end
@@ -362,5 +362,22 @@ return {
 		t.ok(pulled.KEPT, "still pulls accepted owners from the same BKT")
 		a.e:Receive("B", w.rec("OK", 5))
 		t.eq(a.store.OK.ts, 5, "accepted owner applies")
+	end,
+
+	test_validate_and_size_cap = function(t)
+		local w = world(t)
+		local a = w.node("A", nil, function(data)
+			return data.bad == nil
+		end)
+		a.e:Receive("B", w.rec("B", 5, { bad = true }))
+		t.eq(a.store.B, nil, "a record the domain's validate rejects is not stored")
+		a.e:Receive("N", { t = "PULL", d = D, o = { "B" } })
+		w.run(30)
+		t.eq(w.count("REC"), 0, "nor relayed")
+		local pad = { pad = string.rep("x", w.Sync.MAX_RECORD) }
+		a.e:Receive("B", w.rec("C", 5, pad))
+		t.eq(a.store.C, nil, "a record over MAX_RECORD serialized bytes is dropped")
+		a.e:Receive("B", w.rec("B", 6))
+		t.eq(a.store.B.ts, 6, "a valid record still applies")
 	end,
 }

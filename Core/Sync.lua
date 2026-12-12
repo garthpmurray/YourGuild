@@ -3,7 +3,9 @@ local addonName, ns = ... -- luacheck: ignore 211
 -- Generic sync engine. Pure: the bus, clock, random and timers come in through opts.
 -- Each owner's record spreads by ANN/DIG, hash-then-pull and relay; the newest owner ts wins.
 -- Replies are jittered and suppressed when someone else sends the equivalent first.
-local Sync = {}
+-- MAX_RECORD: serialized bytes of a received record's data; past it the record is neither stored nor relayed.
+-- The largest record Professions' Scan can produce is about 15 KB (tests/unit/test_scan.lua checks).
+local Sync = { MAX_RECORD = 16384 }
 ns.Sync = Sync
 
 local BUCKETS = 16
@@ -162,6 +164,7 @@ function Engine:AddDomain(name, spec)
 		name = name,
 		store = spec.store,
 		onApply = spec.onApply,
+		validate = spec.validate, -- optional fn(data) -> bool, run before a received record is stored or relayed
 		members = {}, -- [bucket] = { [owner] = true }
 		bh = {}, -- [bucket] = cached hash
 		want = {}, -- [owner] = newest ts heard of that we don't hold
@@ -400,8 +403,8 @@ function handle.REC(E, D, _, m)
 	if D.dropped[o] then
 		return
 	end
-	local ok, actual = pcall(Sync.Hash, data) -- a crafted payload could still fail to serialize
-	if not ok or actual ~= h then
+	local ok, s = pcall(LS.SerializeEx, LS, STABLE, data) -- a crafted payload could still fail to serialize
+	if not ok or #s > Sync.MAX_RECORD or hex(s) ~= h or (D.validate and not D.validate(data)) then
 		return
 	end
 	cancel(D.recs, o)

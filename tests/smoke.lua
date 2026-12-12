@@ -648,7 +648,7 @@ local function professions_page()
 	ns.Core:SetEnabled("prof", false)
 	ns.Core:SetEnabled("professions", true)
 	check(ns.Core:IsEnabled("professions"), "the professions module is on")
-	wire()
+	local _, deliver = wire()
 	fakeGuild("Hearthfolk", {
 		{ name = "Tester", guid = ME },
 		{ name = "Peer Two", guid = PEER },
@@ -660,6 +660,9 @@ local function professions_page()
 	flushTimers("professions login")
 	local store = ns.DB.Store("prof")
 	check(store and store[ME] ~= nil, "own professions record collected into the store")
+	local junk = { p = "hostile", k = {} }
+	deliver("Peer-Two", { t = "REC", d = "prof", o = PEER, ts = GetServerTime(), h = ns.Sync.Hash(junk), data = junk })
+	check(store[PEER] == nil, "a received professions record that fails validate is not stored")
 
 	helpers.fake(env.C_Item, "GetItemNameByID", function(id)
 		return id == 100 and "Mithril Bracers" or nil

@@ -157,7 +157,8 @@ local function start()
 	engine = e
 	for _, m in ipairs(mods) do
 		local domain = m.spec.sync.domain
-		e:AddDomain(domain, { store = stores[m.name], onApply = m.spec.sync.apply })
+		local sync = m.spec.sync
+		e:AddDomain(domain, { store = stores[m.name], onApply = sync.apply, validate = sync.validate })
 		added[domain] = true
 	end
 	for _, m in ipairs(mods) do

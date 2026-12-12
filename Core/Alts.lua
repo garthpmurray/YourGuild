@@ -131,5 +131,8 @@ ns.Core:RegisterModule("alts", {
 		collect = collect,
 		-- Records are validated when the index is built; a new record just drops the index.
 		apply = invalidate,
+		validate = function(data)
+			return validList(data.a)
+		end,
 	},
 })

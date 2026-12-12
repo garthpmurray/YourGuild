@@ -213,6 +213,8 @@ return {
 		local msg = { t = "REC", d = "prof", o = "Player-4444-0ABCDEF0", ts = 2 ^ 31 - 1, h = "ffffffff", data = record }
 		local chunks = ns.Codec.Chunk(ns.Codec.Encode(msg), string.rep("z", 16))
 		t.ok(#chunks <= ns.Codec.MAX_PARTS, #chunks .. " chunks")
+		local size = #t.lib("Hearthstead-LibSerialize"):SerializeEx({ stable = true }, record)
+		t.ok(size <= ns.Sync.MAX_RECORD, size .. " serialized bytes fit Sync.MAX_RECORD")
 		local rx, out = ns.Codec.NewReassembler(), nil
 		for _, c in ipairs(chunks) do
 			out = rx:Add("S", c, 0) or out
