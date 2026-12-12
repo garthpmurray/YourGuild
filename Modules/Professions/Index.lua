@@ -271,27 +271,29 @@ function Index.CraftersFor(itemID)
 	end
 	return crafterList(owners)
 end
-function Index.Search(query)
+-- Entries matching query (and skillLine when given), sorted by name. A short query matches all when wide is set.
+local function find(query, skillLine, wide)
 	local q = type(query) == "string" and query:match("^%s*(.-)%s*$") or ""
 	local link = q:match("|Hitem:(%d+)")
 	local hits = {}
-	if link then
-		link = tonumber(link)
-		for _, e in ipairs(entries) do
-			if e.kind == "item" and e.id == link then
+	link = tonumber(link)
+	local short = not link and #q < MIN_QUERY
+	q = q:lower()
+	for _, e in ipairs(entries) do
+		if skillLine == nil or e.skillLine == skillLine then
+			local hit
+			if link then
+				hit = e.kind == "item" and e.id == link
+			elseif short then
+				hit = wide
+			else
+				hit = (e.ilower and e.ilower:find(q, 1, true)) or (e.rlower and e.rlower:find(q, 1, true))
+			end
+			if hit then
+				e.name = nameOf(e)
 				hits[#hits + 1] = e
 			end
 		end
-	elseif #q >= MIN_QUERY then
-		q = q:lower()
-		for _, e in ipairs(entries) do
-			if (e.ilower and e.ilower:find(q, 1, true)) or (e.rlower and e.rlower:find(q, 1, true)) then
-				hits[#hits + 1] = e
-			end
-		end
-	end
-	for _, e in ipairs(hits) do
-		e.name = nameOf(e)
 	end
 	table.sort(hits, function(a, b)
 		if a.name ~= b.name then
@@ -299,11 +301,23 @@ function Index.Search(query)
 		end
 		return a.recipeID < b.recipeID
 	end)
+	return hits
+end
+-- Shared entries (callers must not change them); crafters are worked out on request by Crafters.
+function Index.List(query, skillLine)
+	return find(query, skillLine, true)
+end
+function Index.Crafters(e)
+	local crafters = crafterList(e.owners)
+	return crafters, mayCraft(e, crafters)
+end
+function Index.Search(query)
+	local hits = find(query)
 	local out = {}
 	-- Capped: more is a too-broad query, and each result costs a crafter sort. #hits lets the page say so.
 	for i = 1, math.min(#hits, Index.MAX_RESULTS) do
 		local e = hits[i]
-		local crafters = crafterList(e.owners)
+		local crafters, may = Index.Crafters(e)
 		out[i] = {
 			kind = e.kind,
 			id = e.id,
@@ -311,7 +325,7 @@ function Index.Search(query)
 			skillLine = e.skillLine,
 			name = e.name,
 			crafters = crafters,
-			mayCraft = mayCraft(e, crafters),
+			mayCraft = may,
 		}
 	end
 	return out, #hits

@@ -375,4 +375,62 @@ return {
 			t.eq(#Index.CraftersFor(100), 2)
 		end
 	end,
+	test_list_all = function(t)
+		local Index, roster, alts = boot(t, base())
+		Index.Rebuild({ a = rec({ [164] = { [1] = 100 }, [333] = { [2] = 0 } }) }, roster, alts)
+		t.eq(#Index.List(""), 2)
+		t.eq(#Index.List("b"), 2)
+		t.eq(Index.List("")[1].name, "Enchant Bracer - Strength")
+		t.eq(Index.List("")[2].name, "Mithril Bracers")
+	end,
+	test_list_by_profession = function(t)
+		local Index, roster, alts = boot(t, base())
+		Index.Rebuild({ a = rec({ [164] = { [1] = 100 }, [333] = { [2] = 0 } }) }, roster, alts)
+		local res = Index.List("", 164)
+		t.eq(#res, 1)
+		t.eq(res[1].recipeID, 1)
+		t.eq(#Index.List("strength", 164), 0)
+	end,
+	test_list_link = function(t)
+		local env = base()
+		env.items[101] = "Mithril Bracers II"
+		local Index, roster, alts = boot(t, env)
+		Index.Rebuild({ a = rec({ [164] = { [1] = 100, [4] = 101 } }) }, roster, alts)
+		t.eq(ids(Index.List("|cff|Hitem:100::::|h[x]|h|r")), "item100")
+	end,
+	test_list_2000 = function(t)
+		local env = base()
+		local Index, roster, alts = boot(t, env)
+		local k = { [164] = {}, [333] = {} }
+		for i = 1, 2000 do
+			k[i % 2 == 0 and 164 or 333][i] = 0
+		end
+		Index.Rebuild({ a = rec(k) }, roster, alts)
+		local gets = 0
+		roster.Get = function()
+			gets = gets + 1
+		end
+		t.eq(#Index.List(""), 2000)
+		t.eq(#Index.List("", 164), 1000)
+		t.eq(gets, 0)
+	end,
+	test_crafters = function(t)
+		local env = base()
+		env.members = {
+			on = { name = "On", online = true, profs = { 164 } },
+			off = { name = "Off", online = false, lastOnline = 9000, profs = { 164 } },
+			alt = { name = "Alt", online = false, profs = { 164 } },
+			crafterAlt = { name = "CA", online = true, profs = { 164 } },
+			other = { name = "O", online = true, profs = { 164 } },
+		}
+		env.groups = { off = { "off", "crafterAlt" } }
+		env.onlineAs = { alt = "on" }
+		local Index, roster, alts = boot(t, env)
+		local k = { [164] = { [1] = 100 } }
+		Index.Rebuild({ off = rec(k), on = rec(k), alt = rec(k) }, roster, alts)
+		local crafters, may = Index.Crafters(Index.List("")[1])
+		t.eq(crafters[1].guid .. " " .. crafters[2].guid .. " " .. crafters[3].guid, "on alt off")
+		t.eq(#may, 1)
+		t.eq(may[1], "other")
+	end,
 }
