@@ -22,9 +22,13 @@ local function usable(v)
 	return v ~= nil and not issecretvalue(v)
 end
 
-local function memberName(guid)
+local function rosterName(guid)
 	local m = ns.Roster.Get(guid)
-	return m and usable(m.name) and m.name or L.UNKNOWN_MEMBER
+	return m and usable(m.name) and m.name or nil
+end
+
+local function memberName(guid)
+	return rosterName(guid) or L.UNKNOWN_MEMBER
 end
 
 local function profName(line)
@@ -57,7 +61,7 @@ end
 
 -- The character to whisper right now: the crafter, or the online character of the same player.
 local function whisperTarget(line)
-	return memberName(line.status == "alt" and line.via or line.guid)
+	return rosterName(line.status == "alt" and line.via or line.guid)
 end
 
 -- Item link for item results, spell link for item-less recipes; nil when the client has none (yet).
@@ -75,7 +79,7 @@ end
 
 local function whisper(line)
 	local name = whisperTarget(line)
-	if not (ChatFrameUtil and ChatFrameUtil.SendTell) then
+	if not (name and ChatFrameUtil and ChatFrameUtil.SendTell) then
 		return
 	end
 	ChatFrameUtil.SendTell(name)
@@ -246,7 +250,7 @@ local function setRow(row, line)
 			row.name:SetTextColor(1, 1, 1)
 		end
 	end
-	row.button:SetShown(person and line.status ~= "offline")
+	row.button:SetShown(person and line.status ~= "offline" and whisperTarget(line) ~= nil)
 end
 
 local function draw(offset)
@@ -256,9 +260,12 @@ local function draw(offset)
 	end
 end
 
-local function render()
+local function render(resetScroll)
 	if not view then
 		return
+	end
+	if resetScroll then
+		scroll:SetVerticalScroll(0)
 	end
 	local out = {}
 	if state.tab == "search" then
@@ -332,7 +339,7 @@ local function makeBox(parent)
 		local mine = typing
 		C_Timer.After(TYPING_DELAY, function()
 			if mine == typing then
-				render()
+				render(true)
 			end
 		end)
 	end)
@@ -366,7 +373,7 @@ local function setFilter(filter)
 		state.tab, state.skillLine = "search", nil
 		setQuery(filter.query)
 	end
-	render()
+	render(true)
 end
 
 function Page.Refresh()
@@ -386,7 +393,7 @@ function Page.build(parent, host)
 		button:SetPoint("TOPLEFT", previous or parent, previous and "TOPRIGHT" or "TOPLEFT", previous and 4 or 0, 0)
 		button:SetScript("OnClick", function()
 			state.tab, state.skillLine = key, nil
-			render()
+			render(true)
 		end)
 		tabButtons[key], previous = button, button
 	end

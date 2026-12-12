@@ -67,7 +67,8 @@ local function nameOf(e)
 	return e.iname or e.rname or L.RECIPE_FMT:format(e.recipeID)
 end
 local function num(v)
-	return type(v) == "number" and not issecretvalue(v)
+	-- NaN fails >= 0; ids are whole numbers in the 31-bit range
+	return type(v) == "number" and not issecretvalue(v) and v >= 0 and v < 2 ^ 31 and v % 1 == 0
 end
 local function validRecord(rec)
 	return type(rec) == "table"
@@ -75,9 +76,11 @@ local function validRecord(rec)
 		and type(rec.data.p) == "table"
 		and type(rec.data.k) == "table"
 end
+local function setIndex(e, i, p)
+	entries, byItem, byProf = e, i, p
+end
 function Index.Rebuild(store, rosterApi, altsApi)
-	roster, alts = rosterApi, altsApi
-	entries, byItem, byProf = {}, {}, {}
+	local newEntries, newByItem, newByProf = {}, {}, {} -- swapped in at the end, so an error keeps the old index
 	local byRecipe, known = {}, {}
 	for owner, rec in pairs(store or {}) do
 		if type(owner) == "string" and validRecord(rec) then
@@ -106,10 +109,10 @@ function Index.Rebuild(store, rosterApi, altsApi)
 									owners = {},
 								}
 								byRecipe[recipeID] = e
-								entries[#entries + 1] = e
+								newEntries[#newEntries + 1] = e
 								if itemID ~= 0 then
-									byItem[itemID] = byItem[itemID] or {}
-									table.insert(byItem[itemID], e)
+									newByItem[itemID] = newByItem[itemID] or {}
+									table.insert(newByItem[itemID], e)
 									local name = itemName(itemID)
 									if name then
 										setItemName(e, name)
@@ -121,8 +124,8 @@ function Index.Rebuild(store, rosterApi, altsApi)
 							e.owners[#e.owners + 1] = { owner, rec.ts }
 						end
 					end
-					local list = byProf[line] or {}
-					byProf[line] = list
+					local list = newByProf[line] or {}
+					newByProf[line] = list
 					local r = type(ranks[line]) == "table" and num(ranks[line].r) and ranks[line].r or nil
 					list[#list + 1] = { guid = owner, rank = r, recipes = count }
 					known[line] = known[line] or {}
@@ -131,14 +134,16 @@ function Index.Rebuild(store, rosterApi, altsApi)
 			end
 		end
 	end
-	for guid, m in roster.All() do
+	for guid, m in rosterApi.All() do
 		for _, line in ipairs(m.profs or {}) do
 			if not (known[line] and known[line][guid]) then
-				byProf[line] = byProf[line] or {}
-				table.insert(byProf[line], { guid = guid })
+				newByProf[line] = newByProf[line] or {}
+				table.insert(newByProf[line], { guid = guid })
 			end
 		end
 	end
+	roster, alts = rosterApi, altsApi
+	setIndex(newEntries, newByItem, newByProf)
 end
 function Index.ByProfession()
 	return byProf

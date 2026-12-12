@@ -80,6 +80,11 @@ end
 
 function Scan.Record(prev)
 	local p = Scan.Professions()
+	-- shortcut: an empty read is treated as "skills not loaded yet", so a player who really drops every profession
+	-- keeps the old record until they learn one; upgrade if that matters.
+	if next(p) == nil then
+		return prev
+	end
 	local k = {}
 	for line, recipes in pairs(Scan.Recipes(prev and prev.k or {})) do
 		if p[line] then -- a dropped profession loses its recipes with its p entry

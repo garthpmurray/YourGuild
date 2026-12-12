@@ -194,6 +194,9 @@ return {
 			strLine = rec({ ["164"] = { [3] = 0 } }),
 			tableVal = rec({ [164] = { [1] = {} } }),
 			badData = { ts = 1, data = "x" },
+			nan = rec({ [164] = { [1] = 0 / 0, [5] = -math.huge } }),
+			inf = rec({ [164] = { [2] = math.huge, [math.huge] = 0 } }),
+			frac = rec({ [164] = { [1.5] = 0, [4] = 1.5 } }),
 			badK = { ts = 1, data = { p = {}, k = 5 } },
 			badP = { ts = 1, data = { p = "x", k = { [164] = { [1] = 100 } } } },
 			badRank = { ts = 1, data = { p = { [164] = { r = "high", m = {} } }, k = { [164] = { [1] = 100 } } } },
@@ -205,11 +208,27 @@ return {
 		end
 		t.ok(by.good and not by.strLine and not by.badData and not by.badK and not by.badP)
 		t.eq(by.good.recipes, 1)
+		t.eq(by.nan.recipes, 0, "NaN is skipped")
+		t.eq(by.inf.recipes, 0, "infinity is skipped")
+		t.eq(by.frac.recipes, 0, "fractions are skipped")
 		t.eq(by.strKey.recipes, 0, "a string recipe key is skipped")
 		t.eq(by.tableVal.recipes, 0, "a table item value is skipped")
 		t.eq(by.badRank.rank, nil, "a non-number rank is dropped")
 		t.eq(ids(Index.Search("bracer")), "item100,recipe2")
 		t.eq(#Index.Search("cooking"), 0, "a string profession key is skipped")
+	end,
+	test_failed_rebuild_keeps_old_index = function(t)
+		local env = base()
+		local Index, roster, alts = boot(t, env)
+		Index.Rebuild({ a = rec({ [164] = { [1] = 100 } }) }, roster, alts)
+		env.spells = setmetatable({}, {
+			__index = function()
+				error("boom")
+			end,
+		})
+		local ok = pcall(Index.Rebuild, { b = rec({ [164] = { [2] = 0 } }) }, roster, alts)
+		t.ok(not ok)
+		t.eq(ids(Index.Search("mithril")), "item100", "the previous index survives")
 	end,
 	test_oversized_record_is_capped = function(t)
 		local env = base()

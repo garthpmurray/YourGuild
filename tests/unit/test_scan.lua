@@ -168,10 +168,16 @@ return {
 	end,
 
 	test_record = function(t)
-		local env = { profs = {}, info = {}, base = nil }
-		local prev = { p = {}, k = {} }
-		local r = boot(t, env).Prof.Scan.Record(prev)
+		local env = { profs = { 1 }, info = { { name = "Cooking", rank = 50, max = 75, line = 185 } }, base = nil }
+		local r = boot(t, env).Prof.Scan.Record({ p = {}, k = {} })
 		t.ok(r.k)
-		t.ok(r.p)
+		t.eq(r.p[185].r, 50)
+	end,
+
+	test_empty_read_keeps_stored_record = function(t)
+		local env = { profs = {}, info = {}, base = nil }
+		local prev = { p = { [197] = { r = 1, m = 75 } }, k = { [197] = { [1] = 10 } } }
+		t.eq(boot(t, env).Prof.Scan.Record(prev), prev)
+		t.eq(boot(t, env).Prof.Scan.Record(nil), nil)
 	end,
 }

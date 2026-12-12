@@ -10,7 +10,15 @@ local rebuildPending, scanTimer
 
 local function rebuild()
 	rebuildPending = false
-	Index.Rebuild(ns.DB.Store(DOMAIN), ns.Roster, ns.Alts)
+	-- A failed rebuild must not leave a half-built index: Index.Rebuild swaps its tables in only on success.
+	local ok, err = pcall(Index.Rebuild, ns.DB.Store(DOMAIN), ns.Roster, ns.Alts)
+	if not ok then
+		local handler = geterrorhandler and geterrorhandler()
+		if handler then
+			handler(err)
+		end
+		return
+	end
 	Page.Refresh()
 end
 

@@ -697,6 +697,12 @@ local function professions_page()
 		end
 		return realTimer(seconds, fn)
 	end)
+	helpers.fake(env, "GetProfessions", function()
+		return 1
+	end)
+	helpers.fake(env, "GetProfessionInfo", function()
+		return "Blacksmithing", 0, 250, 300, 0, 0, 164
+	end)
 	store[ME] = nil
 	fire("TRADE_SKILL_SHOW")
 	check(store[ME] ~= nil, "TRADE_SKILL_SHOW rescans")
