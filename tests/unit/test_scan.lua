@@ -134,11 +134,33 @@ return {
 		t.eq(k[197][6], 1)
 	end,
 
+	test_filtered_scan_keeps_earlier = function(t)
+		local env = {
+			base = { professionID = 197 },
+			ids = { 2 },
+			recipes = { [2] = { learned = true, item = 20 } },
+		}
+		local k = boot(t, env).Prof.Scan.Recipes({ [197] = { [1] = 10 } })
+		t.eq(k[197][1], 10)
+		t.eq(k[197][2], 20)
+	end,
+
+	test_dropped_profession_loses_recipes = function(t)
+		local env = {
+			profs = { 1 },
+			info = { { name = "Tailoring", rank = 1, max = 75, line = 197 } },
+			base = nil,
+		}
+		local r = boot(t, env).Prof.Scan.Record({ p = {}, k = { [197] = { [1] = 10 }, [333] = { [7] = 0 } } })
+		t.eq(r.k[197][1], 10)
+		t.eq(r.k[333], nil)
+	end,
+
 	test_record = function(t)
 		local env = { profs = {}, info = {}, base = nil }
-		local prev = { p = {}, k = { [1] = { [2] = 3 } } }
+		local prev = { p = {}, k = {} }
 		local r = boot(t, env).Prof.Scan.Record(prev)
-		t.eq(r.k[1][2], 3)
+		t.ok(r.k)
 		t.ok(r.p)
 	end,
 }

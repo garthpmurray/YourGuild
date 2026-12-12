@@ -36,14 +36,21 @@ function Scan.Recipes(prev)
 		return prev
 	end
 	local ids = (rawget(T, "GetAllRecipeIDs") or T.GetFilteredRecipeIDs)() -- GetAllRecipeIDs is not in the API docs; probed only
-	local recipes, n = {}, 0
+	local old = type(prev) == "table" and prev[line] or {}
+	local recipes, total, n = {}, 0, 0
+	for id, item in pairs(old) do
+		recipes[id], total = item, total + 1
+	end
 	for _, id in ipairs(ids or {}) do
-		if n >= MAX_RECIPES then
-			break
-		end
 		if usable(id) then
 			local info = T.GetRecipeInfo(id)
-			if info and info.learned == true then -- `learned` can't be secret-compared safely; == true skips secrets
+			if info and info.learned == true then -- == true also skips secret values
+				if recipes[id] == nil then
+					if total >= MAX_RECIPES then
+						break
+					end
+					total = total + 1
+				end
 				local item = T.GetRecipeSchematic(id, false).outputItemID
 				recipes[id] = usable(item) and item or 0
 				n = n + 1
@@ -53,6 +60,7 @@ function Scan.Recipes(prev)
 	if n == 0 then -- list still loading, or nothing learned: keep what we stored
 		return prev
 	end
+	-- shortcut: a filtered or searched window may show only some recipes, so scans merge and never remove; an unlearned recipe lingers until the profession is dropped. Upgrade if a reliable unfiltered full list becomes available.
 	local k = {}
 	for l, r in pairs(prev or {}) do
 		k[l] = r
@@ -62,5 +70,12 @@ function Scan.Recipes(prev)
 end
 
 function Scan.Record(prev)
-	return { p = Scan.Professions(), k = Scan.Recipes(prev and prev.k or {}) }
+	local p = Scan.Professions()
+	local k = {}
+	for line, recipes in pairs(Scan.Recipes(prev and prev.k or {})) do
+		if p[line] then -- a dropped profession loses its recipes with its p entry
+			k[line] = recipes
+		end
+	end
+	return { p = p, k = k }
 end
