@@ -30,12 +30,19 @@ end
 -- prev with the open profession's learned recipes replaced; prev itself when nothing usable was read.
 function Scan.Recipes(prev)
 	local T = C_TradeSkillUI
+	-- Linked, guild and NPC-crafting views show recipes that aren't ours (none of these are in the generated API docs).
+	for _, name in ipairs({ "IsTradeSkillLinked", "IsTradeSkillGuild", "IsNPCCrafting" }) do
+		if T[name] and T[name]() then
+			return prev
+		end
+	end
 	local base = T.GetBaseProfessionInfo()
 	local line = type(base) == "table" and base.professionID
 	if type(line) ~= "number" or issecretvalue(line) then
 		return prev
 	end
-	local ids = (rawget(T, "GetAllRecipeIDs") or T.GetFilteredRecipeIDs)() -- GetAllRecipeIDs is not in the API docs; probed only
+	-- The call Blizzard itself makes (Blizzard_ProfessionsTemplates/Blizzard_Professions.lua:847).
+	local ids = T.GetFilteredRecipeIDs()
 	local old = type(prev) == "table" and prev[line] or {}
 	local recipes, total, n = {}, 0, 0
 	for id, item in pairs(old) do
@@ -51,7 +58,8 @@ function Scan.Recipes(prev)
 					end
 					total = total + 1
 				end
-				local item = T.GetRecipeSchematic(id, false).outputItemID
+				local schematic = T.GetRecipeSchematic(id, false)
+				local item = schematic and schematic.outputItemID
 				recipes[id] = usable(item) and item or 0
 				n = n + 1
 			end
@@ -60,7 +68,8 @@ function Scan.Recipes(prev)
 	if n == 0 then -- list still loading, or nothing learned: keep what we stored
 		return prev
 	end
-	-- shortcut: a filtered or searched window may show only some recipes, so scans merge and never remove; an unlearned recipe lingers until the profession is dropped. Upgrade if a reliable unfiltered full list becomes available.
+	-- shortcut: a filtered or searched window may show only some recipes, so scans merge and never remove;
+	-- an unlearned recipe lingers until the profession is dropped. Upgrade if a reliable unfiltered full list appears.
 	local k = {}
 	for l, r in pairs(prev or {}) do
 		k[l] = r

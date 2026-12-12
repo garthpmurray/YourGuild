@@ -7,14 +7,23 @@ local function boot(t, env)
 		GetFilteredRecipeIDs = function()
 			return env.ids or {}
 		end,
-		GetAllRecipeIDs = env.useAll and function()
-			return env.allIds or {}
+		IsTradeSkillLinked = env.flag == "linked" and function()
+			return true
+		end or nil,
+		IsTradeSkillGuild = env.flag == "guild" and function()
+			return true
+		end or nil,
+		IsNPCCrafting = env.flag == "npc" and function()
+			return true
 		end or nil,
 		GetRecipeInfo = function(id)
 			local r = env.recipes[id]
 			return r and { learned = r.learned }
 		end,
 		GetRecipeSchematic = function(id)
+			if env.noSchematic then
+				return nil
+			end
 			return { outputItemID = env.recipes[id].item }
 		end,
 	}
@@ -82,21 +91,23 @@ return {
 		t.eq(k[197][1], 10)
 	end,
 
-	test_fallback_filtered_ids = function(t)
-		local env = {
-			base = { professionID = 197 },
-			ids = { 1 },
-			allIds = { 2 },
-			recipes = {
-				[1] = { learned = true, item = 10 },
-				[2] = { learned = true, item = 20 },
-			},
-		}
-		t.eq(boot(t, env).Prof.Scan.Recipes({})[197][1], 10)
-		env.useAll = true
-		local k = boot(t, env).Prof.Scan.Recipes({})
-		t.eq(k[197][2], 20)
-		t.eq(k[197][1], nil)
+	test_foreign_views_return_prev = function(t)
+		for _, flag in ipairs({ "linked", "guild", "npc" }) do
+			local env = {
+				flag = flag,
+				base = { professionID = 197 },
+				ids = { 1 },
+				recipes = { [1] = { learned = true, item = 10 } },
+			}
+			local prev = { [197] = { [2] = 20 } }
+			t.eq(boot(t, env).Prof.Scan.Recipes(prev), prev, flag)
+		end
+	end,
+
+	test_missing_schematic_is_zero = function(t)
+		local env = { base = { professionID = 197 }, ids = { 1 }, recipes = { [1] = { learned = true } } }
+		env.noSchematic = true
+		t.eq(boot(t, env).Prof.Scan.Recipes({})[197][1], 0)
 	end,
 
 	test_empty_read_keeps_entry = function(t)
