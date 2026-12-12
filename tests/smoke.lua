@@ -318,3 +318,138 @@ async_restriction_event()
 newer_nudge()
 no_guild_no_sends()
 two_peers_sync()
+
+-- UI hosts ---------------------------------------------------------------------------------
+
+local viewFilters, proStub = {}, nil
+
+local function stubPage()
+	if proStub then
+		return
+	end
+	proStub = true
+	ns.Core:RegisterModule("professions", {
+		page = {
+			title = "Professions",
+			build = function(_, host)
+				local view = { host = host }
+				function view.SetFilter(filter)
+					viewFilters[#viewFilters + 1] = filter
+				end
+				function view.Refresh() end
+				return view
+			end,
+		},
+	})
+end
+
+local function standalone_host()
+	print("scenario standalone_host")
+	stubPage()
+	ns.UI.Init()
+	check(ns.UI.Host() == "window", "no EllesmereUI selects the window host")
+	ns.UI.Toggle()
+	local frame = env.HearthsteadFrame
+	check(frame ~= nil and frame:IsShown(), "Toggle shows the window")
+	local tabs = {}
+	for _, key in ipairs(ns.UI.Window.Tabs()) do
+		tabs[key] = true
+	end
+	check(tabs.professions and tabs.settings and not tabs.alts, "tabs exist for professions and settings only")
+	ns.UI.Open("professions", "bread")
+	check(viewFilters[#viewFilters] == "bread", "Open passes the filter to the page's view")
+	check(frame:IsShown(), "Open leaves the window shown")
+	ns.UI.Toggle()
+	check(not frame:IsShown(), "second Toggle hides the window")
+
+	local said = {}
+	local realPrint, realCombat = env.print, env.InCombatLockdown
+	env.print = function(...)
+		said[#said + 1] = tostring((...))
+	end
+	env.InCombatLockdown = function()
+		return true
+	end
+	ns.UI.Toggle()
+	ns.UI.Open("professions")
+	env.print, env.InCombatLockdown = realPrint, realCombat
+	check(not frame:IsShown(), "nothing opens in combat")
+	check(#said == 2 and said[1] == ns.L.IN_COMBAT, "combat attempts print IN_COMBAT once each")
+end
+
+local function eui_host()
+	print("scenario eui_host")
+	stubPage()
+	local calls, toggles = { registered = {}, opened = {}, skins = 0 }, {}
+	local prebuild = false
+	local W = {}
+	W.SectionHeader = function()
+		return {}, 20
+	end
+	W.Toggle = function(_, _, label, _, get, set)
+		toggles[label] = { get = get, set = set }
+		return {}, 30
+	end
+	env.EllesmereUI = {
+		RegisterPlugin = function(id, spec)
+			calls.registered[#calls.registered + 1] = { id = id, spec = spec }
+			return true
+		end,
+		OpenPlugin = function(id, key)
+			calls.opened[#calls.opened + 1] = { id, key }
+			return true
+		end,
+		IsSearchPrebuild = function()
+			return prebuild
+		end,
+		RegisterSkin = function()
+			calls.skins = calls.skins + 1
+		end,
+		Widgets = W,
+	}
+	ns.UI.Init()
+	check(ns.UI.Host() == "eui", "EllesmereUI.RegisterPlugin selects the eui host")
+	check(#calls.registered == 1 and calls.registered[1].id == "Hearthstead", "RegisterPlugin called once")
+	local mods = calls.registered[1].spec.modules
+	check(#mods == 2 and mods[1].key == "professions" and mods[2].key == "settings", "modules: professions, settings")
+	ns.UI.Init()
+	check(#calls.registered == 1, "a second Init does not register again")
+
+	local filterCount = #viewFilters
+	ns.UI.Open("professions", "iron")
+	local o = calls.opened[#calls.opened]
+	check(o and o[1] == "Hearthstead" and o[2] == "professions", "Open calls OpenPlugin(Hearthstead, professions)")
+	check(#viewFilters == filterCount, "filter waits until the page exists")
+	local parent = env.CreateFrame("Frame")
+	prebuild = true
+	mods[1].buildPage("Professions", parent, -10)
+	check(#viewFilters == filterCount, "search prebuild builds no page")
+	prebuild = false
+	mods[1].buildPage("Professions", parent, -10)
+	check(viewFilters[#viewFilters] == "iron", "pending filter reaches the view once built")
+	ns.UI.Open("professions", "copper")
+	check(viewFilters[#viewFilters] == "copper", "filter goes straight to a built view")
+
+	mods[2].buildPage("Settings", parent, -10)
+	local t = toggles.Professions
+	check(t ~= nil, "settings page has a toggle for the professions module")
+	check(t.get() == true, "toggle reads enabled")
+	t.set(false)
+	check(not ns.Core:IsEnabled("professions"), "toggle disables the module")
+	t.set(true)
+	check(ns.Core:IsEnabled("professions"), "toggle re-enables the module")
+	check(toggles.alts == nil and toggles[ns.L.SETTINGS] == nil, "core modules get no toggle")
+
+	local realCombat = env.InCombatLockdown
+	env.InCombatLockdown = function()
+		return true
+	end
+	local opened = #calls.opened
+	ns.UI.Open("professions")
+	env.InCombatLockdown = realCombat
+	check(#calls.opened == opened, "no OpenPlugin in combat")
+	env.EllesmereUI = nil
+end
+
+eui_host()
+standalone_host()
