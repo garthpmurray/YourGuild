@@ -14,7 +14,7 @@ local UNKNOWN_ICON = 134400
 local DOT = { online = { 0.2, 0.9, 0.2 }, alt = { 0.95, 0.8, 0.2 }, offline = { 0.5, 0.5, 0.5 } }
 
 local state = { tab = "search", query = "", skillLine = nil }
-local view, box, hint, scroll, spacer, tabButtons
+local view, box, hint, scroll, spacer, tabButtons, skin
 local rows, lines = {}, {}
 local typing = 0
 
@@ -245,7 +245,8 @@ local function setRow(row, line)
 		if kind == "may" or kind == "note" then
 			row.name:SetTextColor(0.5, 0.5, 0.5)
 		elseif kind == "prof" then
-			row.name:SetTextColor(1, 0.82, 0)
+			local c = skin and skin.TEXT_SECTION
+			row.name:SetTextColor(c and c.r or 1, c and c.g or 0.82, c and c.b or 0)
 		else
 			row.name:SetTextColor(1, 1, 1)
 		end
@@ -277,8 +278,100 @@ local function render(resetScroll)
 	spacer:SetHeight(math.max(#out * ROWH, 1))
 	draw()
 	for key, button in pairs(tabButtons) do
-		button:SetEnabled(key ~= state.tab)
+		button:Paint(key == state.tab)
 	end
+end
+
+-- EllesmereUI look (its public constants and helpers): font, input colours, rounded borders, accent underline.
+local function euiSkin()
+	local E = EllesmereUI
+	return E and E.MakeRoundedBorder and E.RegAccent and E.EXPRESSWAY and E.TEXT_DIM and E or nil
+end
+
+local function skinFont(fs, size, dim)
+	fs:SetFont(skin.EXPRESSWAY, size, "")
+	local c = dim and skin.TEXT_DIM or { r = 1, g = 1, b = 1, a = 1 }
+	fs:SetTextColor(c.r, c.g, c.b, c.a)
+end
+
+-- Input-style background and rounded border; returns the border (it has SetColor).
+local function skinPlate(frame, alpha)
+	local bg = frame:CreateTexture(nil, "BACKGROUND")
+	bg:SetAllPoints()
+	bg:SetColorTexture(
+		skin.SL_INPUT_R or 0.05,
+		skin.SL_INPUT_G or 0.05,
+		skin.SL_INPUT_B or 0.05,
+		(skin.SL_INPUT_A or 0.5) + 0.1
+	)
+	return skin.MakeRoundedBorder(frame, skin.BORDER_R or 1, skin.BORDER_G or 1, skin.BORDER_B or 1, alpha, bg)
+end
+
+local function makeButton(parent, text, w, h)
+	if not skin then
+		local button = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
+		button:SetSize(w, h)
+		button:SetText(text)
+		return button
+	end
+	local button = CreateFrame("Button", nil, parent)
+	button:SetSize(w, h)
+	local border = skinPlate(button, 0.15)
+	local label = button:CreateFontString(nil, "OVERLAY")
+	skinFont(label, 12)
+	label:SetPoint("CENTER")
+	label:SetText(text)
+	button:SetScript("OnEnter", function()
+		border:SetColor(1, 1, 1, 0.45)
+	end)
+	button:SetScript("OnLeave", function()
+		border:SetColor(skin.BORDER_R or 1, skin.BORDER_G or 1, skin.BORDER_B or 1, 0.15)
+	end)
+	return button
+end
+
+-- Search/Browse switch: Blizzard buttons, or text tabs with the accent underline EllesmereUI's own tab bar uses.
+local function makeTab(parent, text)
+	if not skin then
+		local button = makeButton(parent, text, 90, 22)
+		button.Paint = function(self, on)
+			self:SetEnabled(not on)
+		end
+		return button
+	end
+	local button = CreateFrame("Button", nil, parent)
+	local label = button:CreateFontString(nil, "OVERLAY")
+	skinFont(label, 14, true)
+	label:SetPoint("CENTER")
+	label:SetText(text)
+	local w = label:GetStringWidth() or 50
+	button:SetSize(w + 30, 26)
+	local accent = skin.ELLESMERE_GREEN or { r = 1, g = 1, b = 1 }
+	local line = button:CreateTexture(nil, "ARTWORK")
+	line:SetColorTexture(accent.r, accent.g, accent.b, 1)
+	line:SetSize(w + 14, 2)
+	line:SetPoint("BOTTOM")
+	skin.RegAccent({ type = "solid", obj = line, a = 1 })
+	local function dim(self)
+		if not self.on then
+			skinFont(label, 14, true)
+		end
+	end
+	button.Paint = function(self, on)
+		self.on = on
+		line:SetShown(on)
+		if on then
+			skinFont(label, 14)
+		end
+		dim(self)
+	end
+	button:SetScript("OnEnter", function(self)
+		if not self.on then
+			label:SetTextColor(1, 1, 1, 0.86)
+		end
+	end)
+	button:SetScript("OnLeave", dim)
+	return button
 end
 
 local function makeRow(parent, i)
@@ -293,9 +386,7 @@ local function makeRow(parent, i)
 	row.name = row:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
 	row.name:SetJustifyH("LEFT")
 	row.name:SetWordWrap(false)
-	row.button = CreateFrame("Button", nil, row, "UIPanelButtonTemplate")
-	row.button:SetSize(72, ROWH - 2)
-	row.button:SetText(L.WHISPER)
+	row.button = makeButton(row, L.WHISPER, 72, ROWH - 2)
 	row.button:SetPoint("RIGHT", row, "RIGHT", 0, 0)
 	row.button:SetScript("OnClick", function(self)
 		if self.line then
@@ -306,6 +397,10 @@ local function makeRow(parent, i)
 	row.info:SetWidth(320)
 	row.info:SetJustifyH("RIGHT")
 	row.info:SetPoint("RIGHT", row.button, "LEFT", -6, 0)
+	if skin then
+		skinFont(row.name, 13)
+		skinFont(row.info, 11, true)
+	end
 	return row
 end
 
@@ -320,9 +415,19 @@ local function setQuery(text)
 end
 
 local function makeBox(parent)
-	local edit = CreateFrame("EditBox", nil, parent, "InputBoxTemplate")
+	local edit
+	if skin then
+		edit = CreateFrame("EditBox", nil, parent)
+		edit:SetSize(260, 28)
+		skinPlate(edit, 0.10)
+		edit:SetFont(skin.EXPRESSWAY, 13, "")
+		edit:SetTextColor(1, 1, 1, 1)
+		edit:SetTextInsets(10, 10, 0, 0)
+	else
+		edit = CreateFrame("EditBox", nil, parent, "InputBoxTemplate")
+		edit:SetSize(240, 20)
+	end
 	edit:SetAutoFocus(false)
-	edit:SetSize(240, 20)
 	edit:SetMaxLetters(60)
 	edit:SetScript("OnEscapePressed", edit.ClearFocus)
 	edit:SetScript("OnEnterPressed", edit.ClearFocus)
@@ -345,17 +450,22 @@ local function makeBox(parent)
 	end)
 	hint = edit:CreateFontString(nil, "ARTWORK", "GameFontDisable")
 	hint:SetText(L.SEARCH_HINT)
-	hint:SetPoint("LEFT", edit, "LEFT", 2, 0)
+	hint:SetPoint("LEFT", edit, "LEFT", skin and 10 or 2, 0)
+	if skin then
+		skinFont(hint, 12, true)
+	end
 	box = edit
 	return edit
 end
 
 -- EllesmereUI host: the search box lives in the page header.
 function Page.header(frame, _, _)
+	skin = skin or euiSkin()
 	local edit = box or makeBox(frame)
 	edit:SetParent(frame)
 	edit:ClearAllPoints()
-	edit:SetPoint("LEFT", frame, "LEFT", 16, 0)
+	edit:SetPoint("LEFT", frame, "LEFT", skin and skin.CONTENT_PAD or 16, 0)
+	edit:Show() -- EllesmereUI hides and unparents header children when it leaves the page
 	edit:SetText(state.query)
 	hint:SetShown(state.query == "")
 	return 36
@@ -383,21 +493,24 @@ function Page.Refresh()
 end
 
 function Page.build(parent, host)
+	local eui = host and host.kind == "eui"
+	if eui then
+		skin = skin or euiSkin()
+	end
+	local pad = skin and skin.CONTENT_PAD or 0
 	local tabKeys = { "search", "browse" }
 	tabButtons = {}
 	local previous
 	for _, key in ipairs(tabKeys) do
-		local button = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
-		button:SetSize(90, 22)
-		button:SetText(key == "search" and L.SEARCH or L.BROWSE)
-		button:SetPoint("TOPLEFT", previous or parent, previous and "TOPRIGHT" or "TOPLEFT", previous and 4 or 0, 0)
+		local button = makeTab(parent, key == "search" and L.SEARCH or L.BROWSE)
+		button:SetPoint("TOPLEFT", previous or parent, previous and "TOPRIGHT" or "TOPLEFT", previous and 4 or pad, 0)
 		button:SetScript("OnClick", function()
 			state.tab, state.skillLine = key, nil
 			render(true)
 		end)
 		tabButtons[key], previous = button, button
 	end
-	if not (host and host.kind == "eui") then
+	if not eui then
 		local edit = box or makeBox(parent)
 		edit:SetParent(parent)
 		edit:ClearAllPoints()
@@ -406,9 +519,21 @@ function Page.build(parent, host)
 		hint:SetShown(state.query == "")
 	end
 	scroll = CreateFrame("ScrollFrame", nil, parent, "UIPanelScrollFrameTemplate")
-	scroll:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, -28)
-	scroll:SetPoint("RIGHT", parent, "RIGHT", -26, 0)
-	scroll:SetHeight(NROWS * ROWH)
+	scroll:SetPoint("TOPLEFT", parent, "TOPLEFT", pad, -32)
+	scroll:SetPoint("RIGHT", parent, "RIGHT", -26 - pad, 0)
+	local bar = skin and scroll.ScrollBar
+	if type(bar) == "table" then -- thin thumb, no Blizzard arrows
+		for _, arrow in ipairs({ bar.ScrollUpButton, bar.ScrollDownButton }) do
+			if type(arrow) == "table" then
+				arrow:Hide()
+			end
+		end
+		local thumb = bar.GetThumbTexture and bar:GetThumbTexture()
+		if type(thumb) == "table" then
+			thumb:SetColorTexture(1, 1, 1, 0.25)
+			thumb:SetWidth(4)
+		end
+	end
 	spacer = CreateFrame("Frame", nil, scroll)
 	spacer:SetSize(10, 1)
 	scroll:SetScrollChild(spacer)
@@ -422,11 +547,14 @@ function Page.build(parent, host)
 		render()
 	end)
 	view = {
-		height = 28 + NROWS * ROWH + 8,
+		height = 32 + NROWS * ROWH + 8,
 		SetFilter = setFilter,
 		rows = rows,
 		Lines = function()
 			return lines
+		end,
+		Box = function()
+			return box
 		end,
 	}
 	function view.Refresh()

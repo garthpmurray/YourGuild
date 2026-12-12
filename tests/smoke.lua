@@ -390,6 +390,9 @@ local function stubPage()
 	ns.Core:RegisterModule("pagestub", {
 		page = {
 			title = "Stub",
+			header = function()
+				return 12
+			end,
 			build = function(parent, host)
 				local view = { host = host, parent = parent, height = 300 }
 				function view.SetFilter(filter)
@@ -482,6 +485,9 @@ local function eui_host()
 		RegisterSkin = function()
 			calls.skins = calls.skins + 1
 		end,
+		SetContentHeader = function(_, builder)
+			calls.header = builder
+		end,
 		Widgets = W,
 	}
 	ns.UI.Init()
@@ -505,6 +511,9 @@ local function eui_host()
 	local h1 = mods[1].buildPage("Professions", parent, -10)
 	check(h1 == 310, "page height comes from view.height")
 	check(viewFilters[#viewFilters] == "iron", "pending filter reaches the view once built")
+	check(calls.header ~= nil, "buildPage sets the page header in EllesmereUI")
+	check(calls.header(env.CreateFrame("Frame"), 400) == 12, "the header builder returns the page's header height")
+	check(mods[1].getHeaderBuilder("Professions") == calls.header, "getHeaderBuilder returns the same builder")
 	ns.UI.Open("pagestub", "copper")
 	check(viewFilters[#viewFilters] == "copper", "filter goes straight to a built view")
 
@@ -922,3 +931,37 @@ local function hooks()
 end
 
 hooks()
+
+-- Professions page under EllesmereUI: its skin is used, and the header search box shows again after EUI hides it.
+local function prof_page_eui()
+	print("scenario prof_page_eui")
+	local borders, accents = 0, 0
+	env.EllesmereUI = {
+		EXPRESSWAY = "font",
+		TEXT_DIM = { r = 0.5, g = 0.5, b = 0.5, a = 1 },
+		CONTENT_PAD = 20,
+		MakeRoundedBorder = function()
+			borders = borders + 1
+			return { SetColor = function() end }
+		end,
+		RegAccent = function()
+			accents = accents + 1
+		end,
+	}
+	local realCreate = env.CreateFrame
+	local Page = ns.Prof.Page
+	local view = Page.build(realCreate("Frame"), { kind = "eui" })
+	local header = realCreate("Frame")
+	check(Page.header(header) == 36, "header reserves 36 px")
+	check(view and view.height == 32 + 18 * 22 + 8, "page height includes the tab row")
+	check(accents == 2, "both tabs register an accent underline")
+	check(borders > 2, "box and whisper buttons get EllesmereUI borders")
+	local box = view.Box()
+	check(box ~= nil and box:IsShown(), "search box shows in the header")
+	box:Hide()
+	Page.header(header)
+	check(box:IsShown(), "search box shows again after EllesmereUI hid it")
+	env.EllesmereUI = nil
+end
+
+prof_page_eui()

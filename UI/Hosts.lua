@@ -79,6 +79,13 @@ end
 
 local function euiModule(m)
 	local page, name = m.spec.page, m.name
+	local header = page.header
+		and function(frame, width)
+			if EllesmereUI.IsSearchPrebuild() then
+				return 0
+			end
+			return page.header(frame, width, { kind = "eui", width = width }) or 0
+		end
 	local mod = {
 		key = name,
 		title = page.title,
@@ -103,17 +110,16 @@ local function euiModule(m)
 				heights[name] = view and type(view.height) == "number" and view.height or 480
 				holder:SetHeight(heights[name])
 			end
+			-- EllesmereUI shows a header only when the page sets it while building; getHeaderBuilder just restores it.
+			if header and EllesmereUI.SetContentHeader then
+				EllesmereUI:SetContentHeader(header)
+			end
 			return math.abs(yOffset) + heights[name]
 		end,
 	}
-	if page.header then
+	if header then
 		mod.getHeaderBuilder = function()
-			return function(frame, width)
-				if EllesmereUI.IsSearchPrebuild() then
-					return 0
-				end
-				return page.header(frame, width, { kind = "eui", width = width }) or 0
-			end
+			return header
 		end
 	end
 	return mod
