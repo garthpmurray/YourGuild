@@ -98,8 +98,13 @@ local function layoutTabs()
 		local key = m.name
 		local button = tabs[key]
 		if not button then
-			button = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
+			-- UIPanelButtonTemplate redraws Blizzard's art on every show and enable, over the skin.
+			local skinned = UI.Skinned()
+			button = CreateFrame("Button", nil, frame, not skinned and "UIPanelButtonTemplate" or nil)
 			button:SetSize(110, 24)
+			if skinned then
+				button:SetNormalFontObject("GameFontNormal") -- a plain button has no label until it has a font
+			end
 			button:SetText(m.spec.page.title)
 			button:SetScript("OnClick", function()
 				Window.Show(key)
@@ -122,16 +127,17 @@ local function build()
 	if not skinned then
 		ok, created = pcall(CreateFrame, "Frame", FRAME_NAME, UIParent, "ButtonFrameTemplate")
 	end
-	local close
+	local close, titleBar
 	if ok then
 		frame = created
 		close = frame.CloseButton
 	else
 		-- Skinned, or the template is unavailable: plain frame with its own title and close button.
 		frame = CreateFrame("Frame", FRAME_NAME, UIParent)
-		local title = frame:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+		titleBar = CreateFrame("Frame", nil, frame)
+		local title = titleBar:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
 		UI.Skin("Font", title)
-		title:SetPoint("TOP", frame, "TOP", 0, -12)
+		title:SetPoint("CENTER")
 		title:SetText(L.ADDON_TITLE)
 		close = CreateFrame("Button", nil, frame, "UIPanelCloseButton")
 		close:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -2, -2)
@@ -147,6 +153,13 @@ local function build()
 		if not bronze and border then
 			border:Hide()
 		end
+	end
+	if titleBar then
+		-- Blizzard's border sits at level 500 and would cover the title; its own title bar is at 510, 20 high, 1 down.
+		titleBar:SetFrameLevel(510)
+		titleBar:SetHeight(bronze and 20 or 25) -- 25 is the skin's top strip
+		titleBar:SetPoint("TOPLEFT", frame, "TOPLEFT", 30, bronze and -1 or 0)
+		titleBar:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -24, bronze and -1 or 0)
 	end
 	frame:Hide()
 	frame:SetSize(860, 540)

@@ -448,12 +448,15 @@ local function watchWindow()
 			seen.strings[#seen.strings + 1] = fs
 			return fs
 		end
+		f.SetFrameLevel = function(_, level)
+			f.__level = level
+		end
 		if kind == "Button" then
-			f.SetFrameLevel = function(_, level)
-				f.__level = level
-			end
 			f.SetEnabled = function(_, on)
 				f.__enabled = on
+			end
+			f.SetText = function(_, text)
+				f.__text = text
 			end
 			if not template then
 				seen.gears[#seen.gears + 1] = f
@@ -473,6 +476,17 @@ local function textShown(seen, text)
 			return fs:IsShown()
 		end
 	end
+end
+
+-- The buttons the window labelled (its tabs), by label.
+local function tabsByText(seen)
+	local out = {}
+	for _, pair in ipairs(seen.made) do
+		if pair[2].__text then
+			out[pair[2].__text] = pair[2]
+		end
+	end
+	return out
 end
 
 local function standalone_window()
@@ -629,6 +643,21 @@ local function window_tabs()
 		settings = settings or key == "settings"
 	end
 	check(#keys == 2 and not settings, "two enabled pages get a tab each and settings is not one")
+	ns.UI.Window.Reset()
+	local seen = watchWindow()
+	ns.UI.Window.Show("pagestub")
+	local other
+	for _, m in ipairs(ns.UI.PagedModules()) do
+		other = other or (m.name ~= "pagestub" and m.spec.page.title)
+	end
+	local buttons = tabsByText(seen)
+	check(
+		buttons.Stub.__enabled == false and buttons[other].__enabled == true,
+		"the current page's tab is the disabled one"
+	)
+	buttons[other].__scripts.OnClick(buttons[other])
+	check(buttons.Stub.__enabled == true and buttons[other].__enabled == false, "clicking the other tab flips them")
+	seen.stop()
 	restore()
 end
 
@@ -676,20 +705,20 @@ local function gear_from_settings()
 	for _, m in ipairs(ns.Core:Modules()) do
 		first = first or (m.spec.page and m)
 	end
+	local off = ns.L.MODULE_OFF_FMT:format(first.spec.page.title)
 	ns.UI.Toggle()
-	check(
-		textShown(seen, ns.L.MODULE_OFF_FMT:format(first.spec.page.title)) == true,
-		"with no module on, the window shows the first page's switched-off message"
-	)
+	check(textShown(seen, off) == true, "with no module on, the window shows the first page's switched-off message")
 	local gear = seen.gears[1]
+	local mark = #seen.made
 	gear.__scripts.OnClick(gear)
+	local settingsPage = seen.made[mark + 1][2] -- the first frame made is the settings container
+	check(settingsPage:IsShown(), "the gear opens the settings view")
 	ns.Core:SetEnabled(first.name, true)
+	mark = #seen.made
 	gear.__scripts.OnClick(gear)
-	check(
-		ns.UI.BuildView(first.name) ~= nil
-			and textShown(seen, ns.L.MODULE_OFF_FMT:format(first.spec.page.title)) == false,
-		"the gear leaves settings for the page it came from"
-	)
+	local pageFrame = seen.made[mark + 1][2] -- the first frame made is the page's container
+	check(not settingsPage:IsShown() and pageFrame:IsShown(), "the gear leaves settings for the page it came from")
+	check(textShown(seen, off) == false, "and the switched-off message is gone")
 	seen.stop()
 	restore()
 end
@@ -765,25 +794,31 @@ local function window_skin()
 	check(calls.CloseButton[1][1] == close, "the close button goes through the skin")
 	check(close.__level == 510 and seen.gears[1].__level == 510, "close button and gear sit above the border")
 	check(#calls.Tab == 2 and #calls.Font > 0, "tabs and the title go through the skin")
-	local on, off = 0, 0
-	for _, tab in ipairs(madeWith(seen, "UIPanelButtonTemplate")) do
-		on = on + (tab.__enabled == true and 1 or 0)
-		off = off + (tab.__enabled == false and 1 or 0)
-	end
-	check(on == 1 and off == 1, "the current page's tab is the disabled one")
-	local picked = 0
+	local tabs = tabsByText(seen)
+	check(#madeWith(seen, "UIPanelButtonTemplate") == 0, "a skinned tab is a plain button, not UIPanelButtonTemplate")
+	check(tabs.Stub.__enabled == false, "the current page's tab is the disabled one")
+	local picked = {}
 	for _, c in ipairs(calls.SetTabSelection) do
-		picked = picked + (c[2] == true and 1 or 0)
+		picked[#picked + 1] = c[2] and c[1] or nil
 	end
-	check(#calls.SetTabSelection == 2 and picked == 1, "tab selection is told to the skin")
+	check(
+		#calls.SetTabSelection == 2 and #picked == 1 and picked[1] == tabs.Stub,
+		"the skin is told the Stub tab is selected"
+	)
+	local title
+	for _, fs in ipairs(seen.strings) do
+		title = title or (fs.__text == ns.L.ADDON_TITLE and fs)
+	end
+	check(title and title.__parent.__level == 510, "the title sits above the border")
 	ns.UI.Open("settings")
 	check(#calls.Checkbox > 0, "settings checkboxes go through the skin")
 
-	for _, forever in ipairs({ false, "missing" }) do
-		seen = open(fakeSkin(), forever ~= "missing" and forever or nil)
-		check(not calls.Shell[1][2].noBorder, "no Forever style: the skin paints its own border")
-		check(#madeWith(seen, "NineSlicePanelTemplate") == 0, "no Forever style: no Blizzard border frame")
-	end
+	seen = open(fakeSkin(), false)
+	check(not calls.Shell[1][2].noBorder, "Forever style off: the skin paints its own border")
+	check(#madeWith(seen, "NineSlicePanelTemplate") == 0, "Forever style off: no Blizzard border frame")
+	seen = open(fakeSkin(), nil)
+	check(not calls.Shell[1][2].noBorder, "no ForeverLookMajority: the skin paints its own border")
+	check(#madeWith(seen, "NineSlicePanelTemplate") == 0, "no ForeverLookMajority: no Blizzard border frame")
 
 	open(fakeSkin(), true, true)
 	check(not calls.Shell[1][2].noBorder, "border frame fails: the skin keeps its own border")
