@@ -27,3 +27,4 @@ Core\Alts.lua
 UI\Hosts.lua
 UI\Window.lua
 UI\Launchers.lua
+Modules\Professions\Scan.lua

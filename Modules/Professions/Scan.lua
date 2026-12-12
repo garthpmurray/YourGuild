@@ -1,0 +1,66 @@
+local addonName, ns = ... -- luacheck: ignore 211
+
+-- Reads our own professions and learned recipes into the record that syncs to the guild.
+ns.Prof = ns.Prof or {}
+local Scan = {}
+ns.Prof.Scan = Scan
+
+-- Records travel the guild channel, so one profession never stores more than this many recipes.
+local MAX_RECIPES = 2000
+
+local function usable(v)
+	return type(v) == "number" and not issecretvalue(v)
+end
+
+-- { [skillLineID] = { r = rank, m = maxRank } }, secondary professions included.
+function Scan.Professions()
+	local p = {}
+	local list = { GetProfessions() }
+	for i = 1, select("#", GetProfessions()) do
+		if list[i] then
+			local _, _, rank, max, _, _, line = GetProfessionInfo(list[i])
+			if usable(rank) and usable(max) and usable(line) then
+				p[line] = { r = rank, m = max }
+			end
+		end
+	end
+	return p
+end
+
+-- prev with the open profession's learned recipes replaced; prev itself when nothing usable was read.
+function Scan.Recipes(prev)
+	local T = C_TradeSkillUI
+	local base = T.GetBaseProfessionInfo()
+	local line = type(base) == "table" and base.professionID
+	if type(line) ~= "number" or issecretvalue(line) then
+		return prev
+	end
+	local ids = (rawget(T, "GetAllRecipeIDs") or T.GetFilteredRecipeIDs)() -- GetAllRecipeIDs is not in the API docs; probed only
+	local recipes, n = {}, 0
+	for _, id in ipairs(ids or {}) do
+		if n >= MAX_RECIPES then
+			break
+		end
+		if usable(id) then
+			local info = T.GetRecipeInfo(id)
+			if info and info.learned == true then -- `learned` can't be secret-compared safely; == true skips secrets
+				local item = T.GetRecipeSchematic(id, false).outputItemID
+				recipes[id] = usable(item) and item or 0
+				n = n + 1
+			end
+		end
+	end
+	if n == 0 then -- list still loading, or nothing learned: keep what we stored
+		return prev
+	end
+	local k = {}
+	for l, r in pairs(prev or {}) do
+		k[l] = r
+	end
+	k[line] = recipes
+	return k
+end
+
+function Scan.Record(prev)
+	return { p = Scan.Professions(), k = Scan.Recipes(prev and prev.k or {}) }
+end
