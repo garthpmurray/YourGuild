@@ -837,13 +837,16 @@ local function window_position()
 	print("scenario window_position")
 	stubPage()
 	local restore = onlyEnabled("pagestub")
-	local points, userPlaced = {}, {}
+	local points, userPlaced, stops = {}, {}, 0
 	local realCreate = env.CreateFrame
 	env.CreateFrame = function(kind, name, ...)
 		local f = realCreate(kind, name, ...)
 		if name == "HearthsteadFrame" then
 			f.SetPoint = function(_, ...)
 				points[#points + 1] = { ... }
+			end
+			f.StopMovingOrSizing = function()
+				stops = stops + 1
 			end
 			f.SetUserPlaced = function(_, on)
 				userPlaced[#userPlaced + 1] = on
@@ -874,6 +877,19 @@ local function window_position()
 	check(
 		p[1] == "TOPLEFT" and p[3] == "TOPLEFT" and p[4] == 40 and p[5] == -60,
 		"the next build uses the saved position"
+	)
+	check(p[2] == env.UIParent, "the saved position is relative to UIParent")
+	settings.window = nil
+	stops = 0
+	local shown = env.HearthsteadFrame
+	shown.GetPoint = function()
+		return "BOTTOM", nil, "BOTTOM", 7, 8
+	end
+	shown.__scripts.OnHide(shown)
+	check(stops == 1, "hiding the window ends a drag in progress")
+	check(
+		settings.window and settings.window.point == "BOTTOM" and settings.window.y == 8,
+		"hiding the window saves its position"
 	)
 	for _, bad in ipairs({
 		{ 5, {}, "x" },
@@ -927,8 +943,10 @@ local function window_combat()
 	ns.UI.Window.Show()
 	fire("PLAYER_REGEN_DISABLED")
 	ns.UI.Window.Reset()
+	ns.UI.Window.Show()
+	env.HearthsteadFrame:Hide()
 	fire("PLAYER_REGEN_ENABLED")
-	check(not (env.HearthsteadFrame and env.HearthsteadFrame:IsShown()), "Reset clears the reopen memory")
+	check(not env.HearthsteadFrame:IsShown(), "Reset clears the reopen memory")
 	restore()
 end
 

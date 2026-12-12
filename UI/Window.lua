@@ -218,6 +218,7 @@ local function build()
 	frame:RegisterForDrag("LeftButton")
 	frame:SetScript("OnDragStart", frame.StartMoving)
 	frame:SetScript("OnDragStop", onDragStop)
+	frame:SetScript("OnHide", onDragStop) -- a hidden window never gets OnDragStop (combat, Escape), so a drag would stick
 	frame:RegisterEvent("PLAYER_REGEN_DISABLED")
 	frame:RegisterEvent("PLAYER_REGEN_ENABLED")
 	frame:SetScript("OnEvent", onEvent)
