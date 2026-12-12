@@ -9,7 +9,8 @@ local MAX_ID = 16 -- chunk id bytes
 local MAX_PARTS = Codec.MAX_PARTS
 local MAX_PENDING = 8 -- unfinished messages kept per sender
 local MAX_RAW = 65536 -- decompressed bytes a receiver accepts
-local LS = LibStub("Hearthstead-LibSerialize")
+ns.LIBSERIALIZE = "Hearthstead-LibSerialize" -- our private LibSerialize copy, also used by Sync
+local LS = LibStub(ns.LIBSERIALIZE)
 local LD = LibStub("LibDeflate")
 
 function Codec.Encode(msg)
@@ -31,7 +32,8 @@ function Codec.Decode(s)
 		local good, value = LS:Deserialize(raw)
 		return good and value or nil
 	end)
-	if not ok or type(msg) ~= "table" or type(msg.v) ~= "number" then
+	-- v is a whole number >= 1 (NaN and infinities fail % 1 == 0)
+	if not ok or type(msg) ~= "table" or type(msg.v) ~= "number" or msg.v < 1 or msg.v % 1 ~= 0 then
 		return nil, "corrupt"
 	end
 	if msg.v > Codec.PROTOCOL then

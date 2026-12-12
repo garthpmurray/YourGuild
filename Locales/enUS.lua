@@ -1,15 +1,16 @@
 local addonName, ns = ...
+local TITLE = addonName
 
 -- Missing keys fall back to the key itself, so untranslated strings stay readable.
 ns.L = setmetatable({
-	ADDON_TITLE = addonName,
-	IN_COMBAT = "Hearthstead can't open during combat.",
+	ADDON_TITLE = TITLE,
+	IN_COMBAT = TITLE .. " can't open during combat.",
 	SETTINGS = "Settings",
 	MODULES = "Modules",
-	HELP = "/hearthstead toggles the window. /hearthstead <text> searches the guild directory.",
+	HELP_FMT = "%s toggles the window. %s <text> searches the guild directory.", -- %s: the slash command
 	LAUNCHER_HINT = "Click to open or close.",
-	TAB_TOOLTIP = "Hearthstead: guild professions",
-	BINDING_TOGGLE = "Toggle Hearthstead",
+	TAB_TOOLTIP = TITLE .. ": guild professions",
+	BINDING_TOGGLE = "Toggle " .. TITLE,
 	RECIPE_FMT = "Recipe %d",
 	PROFESSIONS = "Professions",
 	SEARCH = "Search",
@@ -34,7 +35,7 @@ ns.L = setmetatable({
 	TOOLTIP_FMT = "Guild crafters: %s",
 	TOOLTIP_MORE_FMT = "%s (+%d)",
 	TOOLTIP_SETTING = "Show crafters in item tooltips",
-	NEWER_VERSION = "A guildmate runs a newer Hearthstead. Update the addon to keep syncing with them.",
+	NEWER_VERSION = "A guildmate runs a newer " .. TITLE .. ". Update the addon to keep syncing with them.",
 }, {
 	__index = function(_, key)
 		return key

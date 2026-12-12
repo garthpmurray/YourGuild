@@ -18,7 +18,7 @@ local RELAY_REC_MIN, RELAY_REC_MAX, RELAY_PER_ONLINE = 2, 6, 1 / 30 -- relays sp
 local FUTURE = 600 -- a ts further ahead of our clock than this is forged or broken, and is ignored
 local HEAL_EVERY = 60 -- seconds between owner self-heals, so a hostile peer can't make us loop
 local NONE = -math.huge
-local LS = LibStub("Hearthstead-LibSerialize")
+local LS = LibStub(ns.LIBSERIALIZE) -- set by Codec.lua, which loads first
 local LD = LibStub("LibDeflate")
 local STABLE = { stable = true }
 

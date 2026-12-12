@@ -575,7 +575,7 @@ local function launchers()
 	end
 	slash("help")
 	env.print = realPrint
-	check(said[1] == ns.L.HELP and ns.L.HELP ~= "HELP", "help prints L.HELP")
+	check(said[1] == ns.L.HELP_FMT:format("/hearthstead", "/hearthstead"), "help prints usage with the slash command")
 	slash("bread")
 	check(
 		type(calls[2]) == "table" and calls[2][1] == "professions" and calls[2][2].query == "bread",
@@ -867,6 +867,14 @@ local function hooks()
 	Hooks.OnTooltip(t4, { id = 100 })
 	check(#t4.lines == 0, "combat adds no line")
 	helpers.fake(env, "InCombatLockdown", realCombat)
+	local realLock = env.C_ChatInfo.InChatMessagingLockdown
+	helpers.fake(env.C_ChatInfo, "InChatMessagingLockdown", function()
+		return true
+	end)
+	local t4b = tip()
+	Hooks.OnTooltip(t4b, { id = 100 })
+	check(#t4b.lines == 0, "chat messaging lockdown adds no line")
+	helpers.fake(env.C_ChatInfo, "InChatMessagingLockdown", realLock)
 
 	ns.Core:SetEnabled("professions", false)
 	local t5 = tip()

@@ -119,7 +119,10 @@ function Comm.OnMessage(fn)
 end
 
 local function onAddon(prefix, text, channel, sender)
-	if issecretvalue and (issecretvalue(prefix) or issecretvalue(text) or issecretvalue(sender)) then
+	if
+		issecretvalue
+		and (issecretvalue(prefix) or issecretvalue(text) or issecretvalue(channel) or issecretvalue(sender))
+	then
 		return
 	end
 	if prefix ~= PREFIX or channel ~= "GUILD" or type(sender) ~= "string" then

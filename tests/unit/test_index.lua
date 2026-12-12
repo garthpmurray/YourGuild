@@ -291,7 +291,10 @@ return {
 		end
 		local Index, roster, alts = boot(t, env)
 		Index.Rebuild({ a = rec({ [164] = k }) }, roster, alts)
-		t.eq(#Index.Search("widget"), 200)
+		local out, total = Index.Search("widget")
+		t.eq(#out, Index.MAX_RESULTS, "only the results the page shows")
+		t.eq(Index.MAX_RESULTS, 50)
+		t.eq(total, 250, "with the full hit count")
 		t.eq(#Index.Search("w"), 0)
 	end,
 
@@ -357,5 +360,19 @@ return {
 		t.eq(Index.Search("mithril")[1].crafters[1].ts, 99, "ts comes from the store when rendering")
 		store.a = nil
 		t.eq(#Index.Search("mithril")[1].crafters, 0, "an owner whose record is gone is skipped")
+	end,
+
+	test_prefers_nonzero_item = function(t)
+		-- the zero-item record goes to each owner in turn, so pairs order puts it first in some of these
+		for _, names in ipairs({ { "a", "b" }, { "b", "a" }, { "x", "y" }, { "y", "x" } }) do
+			local env = base()
+			local Index, roster, alts = boot(t, env)
+			local store = { [names[1]] = rec({ [164] = { [1] = 0 } }), [names[2]] = rec({ [164] = { [1] = 100 } }) }
+			Index.Rebuild(store, roster, alts)
+			local hit = Index.Search("mithril")[1]
+			t.eq(hit.kind .. hit.id, "item100", names[1] .. " has item 0")
+			t.eq(#hit.crafters, 2)
+			t.eq(#Index.CraftersFor(100), 2)
+		end
 	end,
 }

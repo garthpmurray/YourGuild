@@ -5,6 +5,7 @@ local UI = ns.UI
 -- Standalone host: one movable window, a tab per paged module plus Settings, pages built on first show.
 local Window = {}
 UI.Window = Window
+local FRAME_NAME = "HearthsteadFrame" -- the one named global frame (Escape closes it through UISpecialFrames)
 
 ---@type any ButtonFrameTemplate mixins (SetTitle, portrait) are not typed in the API stubs
 local frame
@@ -52,12 +53,12 @@ local function showTab(key)
 end
 
 local function build()
-	local ok, created = pcall(CreateFrame, "Frame", "HearthsteadFrame", UIParent, "ButtonFrameTemplate")
+	local ok, created = pcall(CreateFrame, "Frame", FRAME_NAME, UIParent, "ButtonFrameTemplate")
 	if ok then
 		frame = created
 	else
 		-- Template unavailable: plain frame with its own title and close button.
-		frame = CreateFrame("Frame", "HearthsteadFrame", UIParent)
+		frame = CreateFrame("Frame", FRAME_NAME, UIParent)
 		local title = frame:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
 		title:SetPoint("TOP", frame, "TOP", 0, -12)
 		title:SetText(L.ADDON_TITLE)
@@ -106,7 +107,7 @@ local function build()
 		tabs[#tabs + 1] = { key = key, button = button }
 		previous = button
 	end
-	table.insert(UISpecialFrames, "HearthsteadFrame")
+	table.insert(UISpecialFrames, FRAME_NAME)
 	if skin then
 		skin.Shell(frame)
 	end

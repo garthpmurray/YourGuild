@@ -213,4 +213,15 @@ return {
 		t.eq(msg, nil)
 		t.eq(err, "corrupt")
 	end,
+
+	test_version_must_be_whole_and_positive = function(t)
+		local C = codec(t)
+		local LD, LS = t.lib("LibDeflate"), t.lib("Hearthstead-LibSerialize")
+		for _, v in ipairs({ 0, -1, 0.5, 0 / 0, -math.huge }) do
+			local msg, err =
+				C.Decode(LD:EncodeForWoWAddonChannel(LD:CompressDeflate(LS:Serialize({ v = v, t = "ANN" }))))
+			t.eq(msg, nil, tostring(v))
+			t.eq(err, "corrupt", tostring(v))
+		end
+	end,
 }

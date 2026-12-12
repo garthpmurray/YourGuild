@@ -12,7 +12,7 @@ SlashCmdList["HEARTHSTEAD"] = function(msg)
 	if text == "" then
 		UI.Toggle()
 	elseif text:lower() == "help" then
-		print(L.HELP)
+		print(L.HELP_FMT:format(SLASH_HEARTHSTEAD1, SLASH_HEARTHSTEAD1))
 	else
 		UI.Open("professions", { query = text })
 	end

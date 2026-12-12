@@ -5,7 +5,8 @@ ns.Prof = ns.Prof or {}
 local Index = {}
 ns.Prof.Index = Index
 local L = ns.L
-local MAX_RESULTS, MIN_QUERY = 200, 2
+local MIN_QUERY = 2
+Index.MAX_RESULTS = 50 -- results Search returns and the page shows
 local MAX_PROFS, MAX_RECIPES = 20, 2000 -- per record: records come from any guildmate
 ---@type table, table
 local roster, alts = {}, {}
@@ -155,8 +156,8 @@ function Index.Rebuild(store, rosterApi, altsApi)
 								local raw = C_Spell.GetSpellName(recipeID)
 								local rname = usable(raw) and raw ~= "" and raw or nil
 								e = {
-									kind = itemID ~= 0 and "item" or "recipe",
-									id = itemID ~= 0 and itemID or recipeID,
+									kind = "recipe",
+									id = recipeID,
 									recipeID = recipeID,
 									skillLine = line,
 									rname = rname,
@@ -165,15 +166,17 @@ function Index.Rebuild(store, rosterApi, altsApi)
 								}
 								byRecipe[recipeID] = e
 								newEntries[#newEntries + 1] = e
-								if itemID ~= 0 then
-									newByItem[itemID] = newByItem[itemID] or {}
-									table.insert(newByItem[itemID], e)
-									local name = itemName(itemID)
-									if name then
-										setItemName(e, name)
-									else
-										request(itemID)
-									end
+							end
+							-- Records can disagree (0 = the owner's schematic read failed): the first non-zero item wins.
+							if itemID ~= 0 and e.kind ~= "item" then
+								e.kind, e.id = "item", itemID
+								newByItem[itemID] = newByItem[itemID] or {}
+								table.insert(newByItem[itemID], e)
+								local name = itemName(itemID)
+								if name then
+									setItemName(e, name)
+								else
+									request(itemID)
 								end
 							end
 							e.owners[#e.owners + 1] = owner -- ts is read from the store when rendering
@@ -297,8 +300,8 @@ function Index.Search(query)
 		return a.recipeID < b.recipeID
 	end)
 	local out = {}
-	-- Capped at 200 results: more than that is a too-broad query, and each result costs a crafter sort.
-	for i = 1, math.min(#hits, MAX_RESULTS) do
+	-- Capped: more is a too-broad query, and each result costs a crafter sort. #hits lets the page say so.
+	for i = 1, math.min(#hits, Index.MAX_RESULTS) do
 		local e = hits[i]
 		local crafters = crafterList(e.owners)
 		out[i] = {
@@ -311,5 +314,5 @@ function Index.Search(query)
 			mayCraft = mayCraft(e, crafters),
 		}
 	end
-	return out
+	return out, #hits
 end

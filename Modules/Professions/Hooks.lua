@@ -24,9 +24,14 @@ local function nameOf(c)
 	return usable(name) and type(name) == "string" and name ~= "" and name or nil
 end
 
+local function locked()
+	return InCombatLockdown()
+		or (C_ChatInfo and C_ChatInfo.InChatMessagingLockdown and C_ChatInfo.InChatMessagingLockdown())
+end
+
 -- Hooks can't be unregistered, so every call re-checks the module and setting.
 function Hooks.OnTooltip(tooltip, data)
-	if not active() or Core:ModuleDB(NAME).tooltip == false or InCombatLockdown() or tooltip:IsForbidden() then
+	if not active() or Core:ModuleDB(NAME).tooltip == false or locked() or tooltip:IsForbidden() then
 		return
 	end
 	local id = type(data) == "table" and data.id

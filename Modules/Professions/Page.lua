@@ -8,7 +8,7 @@ local L = ns.L
 local Index = ns.Prof.Index
 
 local ROWH, NROWS = 22, 18
-local MAX_RESULTS, MIN_QUERY, MAY_NAMES = 50, 2, 3
+local MAX_RESULTS, MIN_QUERY, MAY_NAMES = Index.MAX_RESULTS, 2, 3
 local TYPING_DELAY = 0.25
 local UNKNOWN_ICON = 134400
 local DOT = { online = { 0.2, 0.9, 0.2 }, alt = { 0.95, 0.8, 0.2 }, offline = { 0.5, 0.5, 0.5 } }
@@ -59,9 +59,10 @@ local function statusOf(guid)
 	return "offline"
 end
 
--- The character to whisper right now: the crafter, or the online character of the same player.
+-- The character to whisper right now: the crafter, or the online character of the same player; never ourselves.
 local function whisperTarget(line)
-	return rosterName(line.status == "alt" and line.via or line.guid)
+	local guid = line.status == "alt" and line.via or line.guid
+	return guid ~= UnitGUID("player") and rosterName(guid) or nil
 end
 
 -- Item link for item results, spell link for item-less recipes; nil when the client has none (yet).
@@ -117,13 +118,12 @@ local function searchLines(out)
 		out[1] = { kind = "note", text = L.TYPE_MORE }
 		return
 	end
-	local results = Index.Search(q)
+	local results, total = Index.Search(q)
 	if #results == 0 then
 		out[1] = { kind = "note", text = L.NO_RESULTS }
 		return
 	end
-	for i = 1, math.min(#results, MAX_RESULTS) do
-		local r = results[i]
+	for _, r in ipairs(results) do
 		out[#out + 1] = { kind = "result", text = r.name, icon = resultIcon(r), result = r }
 		for _, c in ipairs(r.crafters) do
 			out[#out + 1] = {
@@ -140,7 +140,7 @@ local function searchLines(out)
 			out[#out + 1] = { kind = "may", text = mayCraftText(r.mayCraft) }
 		end
 	end
-	if #results > MAX_RESULTS then
+	if total > MAX_RESULTS then
 		out[#out + 1] = { kind = "note", text = L.REFINE_FMT:format(MAX_RESULTS) }
 	end
 end

@@ -1,4 +1,4 @@
-local FILES = { "Core/Sync.lua" }
+local FILES = { "Core/Codec.lua", "Core/Sync.lua" }
 local D = "prof"
 
 -- A virtual clock and a bus that hands each sent message straight to every other node.
