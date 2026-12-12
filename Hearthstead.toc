@@ -25,10 +25,12 @@ Core\SyncWiring.lua
 Core\Core.lua
 Core\Alts.lua
 UI\Hosts.lua
+UI\List.lua
 UI\Window.lua
 UI\Launchers.lua
 Modules\Professions\Scan.lua
 Modules\Professions\Index.lua
+Modules\Professions\Lines.lua
 Modules\Professions\Page.lua
 Modules\Professions\Hooks.lua
 Modules\Professions\Professions.lua

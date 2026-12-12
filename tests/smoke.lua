@@ -1325,3 +1325,71 @@ local function hooks()
 end
 
 hooks()
+
+local function virtual_list()
+	print("scenario virtual_list")
+	local H, nilLine = 20, false
+	local parent = env.CreateFrame("Frame")
+	local list = ns.UI.List(parent, {
+		rowHeight = H,
+		rows = 10,
+		create = function(row)
+			row.created = true
+		end,
+		draw = function(row, line)
+			nilLine = nilLine or line == nil
+			row.shown = line
+		end,
+	})
+	local function shown()
+		local out = {}
+		for i, row in ipairs(list.rows) do
+			out[i] = row:IsShown() and row.shown or false
+		end
+		return out
+	end
+	local function lines(n)
+		local out = {}
+		for i = 1, n do
+			out[i] = i
+		end
+		return out
+	end
+	check(#list.rows == 10 and list.rows[1].created, "2,000 lines with 10 rows makes 10 rows")
+	list:SetLines(lines(2000), true)
+	check(#list.rows == 10 and #list:Lines() == 2000, "the list keeps all the lines")
+	check(shown()[1] == 1 and shown()[10] == 10, "the first rows show the first lines")
+	local frame, offset, set = list.frame, 500 * H, nil
+	frame.GetVerticalScroll = function()
+		return offset
+	end
+	frame.SetVerticalScroll = function(_, to)
+		set = to
+	end
+	frame.__scripts.OnVerticalScroll(frame, offset)
+	check(shown()[1] == 501 and shown()[10] == 510, "at offset 500 rows, row 1 shows line 501")
+
+	list:SetLines(lines(3))
+	check(set == 0, "fewer lines than rows bring the scroll back to the top")
+	local got = shown()
+	check(got[1] == 1 and got[3] == 3 and got[4] == false and got[10] == false, "rows past the lines are hidden")
+
+	offset, set = 1990 * H, nil
+	list:SetLines(lines(2000))
+	check(set == nil, "a scroll inside the new content is kept")
+	list:SetLines(lines(100))
+	check(set == 90 * H, "a shorter list clamps the scroll to its end")
+	check(shown()[1] == 91, "the clamped view shows the last page")
+
+	offset = 0
+	list:SetLines(lines(2000), true)
+	list:SetRows(16)
+	local n = 0
+	for _, v in ipairs(shown()) do
+		n = n + (v and 1 or 0)
+	end
+	check(#list.rows == 16 and n == 16, "SetRows(16) then shows 16")
+	check(not nilLine, "draw is never called with nil")
+end
+
+virtual_list()
