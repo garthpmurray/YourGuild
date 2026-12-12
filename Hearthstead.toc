@@ -23,3 +23,4 @@ Core\Roster.lua
 Core\Sync.lua
 Core\SyncWiring.lua
 Core\Core.lua
+Core\Alts.lua
