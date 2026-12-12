@@ -1,0 +1,233 @@
+local FILES = { "Core/Sync.lua" }
+local D = "prof"
+
+-- A virtual clock and a bus that hands each sent message straight to every other node.
+local function world(t)
+	local w = { now = 0, timers = {}, sent = {}, nodes = {} }
+	w.Sync = t.load(FILES).Sync
+	local seed = 1
+	local function random(a, b)
+		seed = (seed * 1103515245 + 12345) % 2147483648
+		return a + (b - a) * seed / 2147483648
+	end
+	function w.after(seconds, fn)
+		local timer = { at = w.now + seconds, fn = fn }
+		w.timers[#w.timers + 1] = timer
+		return function()
+			timer.fn = nil
+		end
+	end
+	function w.run(seconds)
+		local stop = w.now + seconds
+		while true do
+			local best
+			for _, timer in ipairs(w.timers) do
+				if timer.fn and timer.at <= stop and (not best or timer.at < best.at) then
+					best = timer
+				end
+			end
+			if not best then
+				break
+			end
+			w.now = best.at
+			local fn = best.fn
+			best.fn = nil
+			fn()
+		end
+		w.now = stop
+	end
+	function w.node(guid)
+		local n = { store = {} }
+		n.e = w.Sync.New({
+			self = guid,
+			now = function()
+				return w.now
+			end,
+			random = random,
+			after = w.after,
+			send = function(msg)
+				w.sent[#w.sent + 1] = msg
+				for other, node in pairs(w.nodes) do
+					if other ~= guid then
+						node.e:Receive(guid, msg)
+					end
+				end
+			end,
+		})
+		n.e:AddDomain(D, { store = n.store })
+		w.nodes[guid] = n
+		return n
+	end
+	function w.count(kind)
+		local n = 0
+		for _, msg in ipairs(w.sent) do
+			if msg.t == kind then
+				n = n + 1
+			end
+		end
+		return n
+	end
+	function w.rec(owner, ts, data)
+		data = data or { k = { [1] = { [100] = ts } } }
+		return { t = "REC", d = D, o = owner, ts = ts, h = w.Sync.Hash(data), data = data }
+	end
+	return w
+end
+
+return {
+	test_newest_wins = function(t)
+		local w = world(t)
+		local a = w.node("A")
+		a.e:Receive("B", w.rec("B", 5))
+		a.e:Receive("B", w.rec("B", 3))
+		t.eq(a.store.B.ts, 5)
+		a.e:Receive("C", w.rec("B", 5, { other = true }))
+		t.eq(a.store.B.h, w.Sync.Hash({ k = { [1] = { [100] = 5 } } }), "equal ts keeps the stored copy")
+	end,
+
+	test_own_record_protected = function(t)
+		local w = world(t)
+		local a = w.node("A")
+		a.e:SetOwn(D, { mine = 1 })
+		local own = a.store.A
+		a.e:Receive("B", w.rec("A", 999))
+		t.eq(a.store.A, own, "REC about self from someone else is ignored")
+		a.e:Receive("B", { t = "ANN", d = D, o = "A", ts = 999, h = "00000000" })
+		a.e:Receive("B", { t = "BKT", d = D, k = 1, l = { A = 999 } })
+		w.run(30)
+		t.eq(w.count("PULL"), 0, "never pulls its own record")
+	end,
+
+	test_ann_triggers_pull_then_rec = function(t)
+		local w = world(t)
+		local a, b = w.node("A"), w.node("B")
+		b.e:SetOwn(D, { x = 1 })
+		w.run(60)
+		t.eq(#w.sent, 3)
+		t.eq(w.sent[1].t, "ANN")
+		t.eq(w.sent[2].t, "PULL")
+		t.eq(w.sent[3].t, "REC")
+		t.eq(a.store.B.data.x, 1)
+		t.eq(a.store.B.ts, b.store.B.ts)
+	end,
+
+	test_suppression = function(t)
+		local w = world(t)
+		local o = w.node("O")
+		local missing = { w.node("N1"), w.node("N2"), w.node("N3") }
+		o.e:SetOwn(D, { x = 1 })
+		w.run(60)
+		t.eq(w.count("PULL"), 1, "one PULL for three nodes missing the owner")
+		t.eq(w.count("REC"), 1)
+		for _, n in ipairs(missing) do
+			t.eq(n.store.O.data.x, 1)
+		end
+	end,
+
+	test_rejects_bad_records = function(t)
+		local w = world(t)
+		local a = w.node("A")
+		a.e:Receive("B", w.rec("X", 5))
+		local x = a.store.X
+		local big = {}
+		for i = 1, 201 do
+			big["P" .. i] = 10
+		end
+		local bad = w.rec("Y", 9)
+		bad.h = "deadbeef"
+		local cases = {
+			"not a table",
+			{ t = "REC", d = D, o = 5, ts = 9, h = "x", data = {} },
+			{ t = "REC", d = D, o = "Y", ts = "9", h = "x", data = {} },
+			{ t = "REC", d = D, o = "Y", ts = 1 / 0, h = w.Sync.Hash({}), data = {} },
+			{ t = "REC", d = D, o = "Y", ts = 9, h = w.Sync.Hash("s"), data = "s" },
+			bad,
+			{ t = "BKT", d = D, k = 1, l = big },
+			{ t = "BKT", d = D, k = "1", l = { Y = 9 } },
+			{ t = "BKT", d = D, k = 1.5, l = { Y = 9 } },
+			{ t = "BKT", d = D, k = 1, l = { Y = "9" } },
+			{ t = "ANN", d = D, o = "Y", ts = "9", h = "x" },
+			{ t = "DIG", d = D, b = "x" },
+			{ t = "DIG", d = D, b = { 1, 2, 3 } },
+			{ t = "PULL", d = D, o = "X" },
+			{ t = "PULL", d = D, o = { 5 } },
+			{ t = "NOPE", d = D },
+			{ t = "REC", d = "other", o = "Y", ts = 9 },
+		}
+		for _, msg in ipairs(cases) do
+			a.e:Receive("B", msg)
+		end
+		w.run(60)
+		t.eq(a.store.X, x, "stored record untouched")
+		t.eq(a.store.Y, nil, "nothing accepted")
+		t.eq(#w.sent, 0, "nothing answered")
+	end,
+
+	test_pause_queues = function(t)
+		local w = world(t)
+		local a = w.node("A")
+		a.e:Pause()
+		for i = 1, 201 do
+			a.e:Receive("B", w.rec("P" .. i, 5))
+		end
+		t.eq(a.store.P2, nil, "not applied while paused")
+		a.e:Resume()
+		t.eq(a.store.P1, nil, "oldest dropped past 200 queued")
+		t.eq(a.store.P2.ts, 5)
+		t.eq(a.store.P201.ts, 5)
+	end,
+
+	test_drop = function(t)
+		local w = world(t)
+		local a = w.node("A")
+		a.e:Receive("B", w.rec("X", 5))
+		a.e:Receive("B", { t = "PULL", d = D, o = { "X" } })
+		a.e:Drop("X")
+		t.eq(a.store.X, nil)
+		a.e:Receive("B", { t = "PULL", d = D, o = { "X" } })
+		a.e:Receive("B", w.rec("X", 6))
+		w.run(60)
+		t.eq(#w.sent, 0, "dropped owner is not relayed")
+		t.eq(a.store.X, nil, "a relayed copy is not taken back")
+	end,
+
+	test_login_learns_from_relay = function(t)
+		local w = world(t)
+		local holder = w.node("H")
+		holder.e:Receive("X", w.rec("X", 5)) -- X itself is offline from here on
+		holder.e:Receive("Y", w.rec("Y", 3))
+		local fresh = w.node("N")
+		fresh.e:Receive("Y", w.rec("Y", 7)) -- held from an earlier session; Y is offline too
+		fresh.e:SetOwn(D, { n = 1 })
+		fresh.e:Login()
+		w.run(120)
+		t.eq(fresh.store.X.ts, 5, "learned X from a relay")
+		t.eq(holder.store.N.data.n, 1, "holder learned the newcomer")
+		t.eq(holder.store.Y.ts, 7, "newcomer relayed its newer copy of Y")
+	end,
+
+	test_own_ts_skew = function(t)
+		local w = world(t)
+		local a = w.node("A")
+		a.store.A = { ts = 1000, h = "00000000", data = {} }
+		a.e:SetOwn(D, { x = 1 })
+		t.eq(a.store.A.ts, 1001, "stored own ts in the future wins over now()")
+		a.e:SetOwn(D, { x = 1 })
+		t.eq(a.store.A.ts, 1001, "unchanged data keeps its ts")
+	end,
+
+	test_hash_ignores_insertion_order = function(t)
+		local Sync = world(t).Sync
+		local a, b = { k = {} }, { k = {} }
+		for i = 1, 50 do
+			a.k[i * 7] = i
+		end
+		for i = 50, 1, -1 do
+			b.k[i * 7] = i
+		end
+		a.p, b.n = 1, 2
+		b.p, a.n = 1, 2
+		t.eq(Sync.Hash(a), Sync.Hash(b))
+		t.ok(Sync.Hash(a):match("^%x%x%x%x%x%x%x%x$"), "8-digit hex")
+	end,
+}
