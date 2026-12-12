@@ -63,6 +63,10 @@ local function newT()
 			error(msg or "expected truthy value", 2)
 		end
 	end
+	-- Fetches a loaded library by LibStub name (for tests that build wire data by hand).
+	function t.lib(name)
+		return libenv.LibStub(name)
+	end
 	-- Runs addon files in order with one shared ns; env falls back to stubs, then loaded Libs, then _G.
 	function t.load(paths, stubs)
 		stubs = stubs or {}
@@ -93,6 +97,11 @@ else
 		files[#files + 1] = line
 	end
 	p:close()
+end
+
+if #files == 0 then
+	print("FAIL no test files found (tests/unit/*.lua); run from the addon directory")
+	os.exit(1)
 end
 
 local passed, failed = 0, 0

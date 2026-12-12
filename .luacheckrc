@@ -4,3 +4,4 @@ std = "lua51+forever"
 max_line_length = false
 exclude_files = { "Libs/**" }
 globals = { "HearthsteadDB", "SLASH_HEARTHSTEAD1" }
+read_globals = { "LibStub" }
