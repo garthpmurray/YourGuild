@@ -123,6 +123,19 @@ return {
 		t.eq(R.GuidByName("Nobody-Here"), nil)
 	end,
 
+	test_single_word_and_collisions = function(t)
+		local R = boot(t, {
+			{ name = "Aria", online = true, guid = "G-A" },
+			{ name = "Bram Oak-Realm", online = true, guid = "G-B" },
+			{ name = "Dup One", online = true, guid = "G-D1" },
+			{ name = "Dup One-Other", online = true, guid = "G-D2" },
+		})
+		t.eq(R.GuidByName("Aria-Realm"), "G-A")
+		t.eq(R.GuidByName("Aria"), "G-A")
+		t.eq(R.GuidByName("Bram-Oak-Realm"), "G-B")
+		t.eq(R.GuidByName("Dup-One"), nil, "ambiguous key resolves to nobody")
+	end,
+
 	test_secret_skipped = function(t)
 		---@type table
 		local m = three()
@@ -204,5 +217,26 @@ return {
 		env.flush()
 		t.eq(env.requests, 1)
 		t.ok(R.IsReady())
+	end,
+
+	test_secret_guids_no_departure = function(t)
+		local R, env = boot(t, three())
+		local gone = {}
+		R.OnDeparted(function(g)
+			gone[#gone + 1] = g
+		end)
+		for _, m in ipairs(env.members) do
+			m.guid = "SECRET"
+		end
+		env.update()
+		env.update()
+		env.update()
+		t.eq(#gone, 0)
+		local n = 0
+		for _ in R.All() do
+			n = n + 1
+		end
+		t.eq(n, 3)
+		t.ok(R.Get("Player-1-A"))
 	end,
 }

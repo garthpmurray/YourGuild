@@ -23,12 +23,16 @@ local function usable(v)
 	return v ~= nil and not issecretvalue(v)
 end
 
--- "First-Surname", "First Surname" and either with "-Realm" all become "First Surname".
-local function key(name)
-	if not name:find(" ", 1, true) then
-		name = name:gsub("-", " ", 1)
-	end
+-- Roster side: "First Surname", "Aria", optionally with "-Realm" -> name without the realm.
+local function rosterKey(name)
 	return (name:gsub("%-.*$", ""))
+end
+
+-- Sender side, most specific first: "First-Surname[-Realm]" -> "First Surname"; "Aria-Realm" -> "Aria".
+-- shortcut: a single-word roster name can match "First-Surname" via the second candidate only if "First Surname" is absent.
+local function senderKeys(name)
+	local first = rosterKey(name:find(" ", 1, true) and name or (name:gsub("%-", " ", 1)))
+	return first, rosterKey(name)
 end
 
 -- Roster professions by GUID (skillLineIDs); secret or missing fields are skipped.
@@ -71,7 +75,7 @@ local function rebuild()
 		return
 	end
 	local profsByGuid = readProfs()
-	local seen = {}
+	local seen, incomplete = {}, false
 	for i = 1, n do
 		local name, _, _, _, _, _, _, _, online, _, _, _, _, _, _, _, guid = GetGuildRosterInfo(i)
 		if usable(name) and usable(guid) and usable(online) then
@@ -83,10 +87,13 @@ local function rebuild()
 				lastOnline = not online and offlineSeconds(i) or nil,
 				profs = profsByGuid[guid] or {},
 			}
+		else
+			incomplete = true
 		end
 	end
 	local departed = {}
-	for guid in pairs(members) do
+	-- An unreadable GUID (e.g. chat lockdown) makes this refresh unfit to judge departures.
+	for guid in pairs(incomplete and {} or members) do
 		if not seen[guid] then
 			missed[guid] = (missed[guid] or 0) + 1
 			if missed[guid] >= 2 then
@@ -99,7 +106,8 @@ local function rebuild()
 	end
 	wipe(byName)
 	for guid, rec in pairs(members) do
-		byName[key(rec.name)] = guid
+		local k = rosterKey(rec.name)
+		byName[k] = byName[k] == nil and guid or false -- false: two members collide, resolve neither
 	end
 	ready = true
 	fire(onChange)
@@ -142,7 +150,15 @@ function Roster.Get(guid)
 end
 
 function Roster.GuidByName(sender)
-	return type(sender) == "string" and byName[key(sender)] or nil
+	if type(sender) ~= "string" then
+		return nil
+	end
+	local first, second = senderKeys(sender)
+	local hit = byName[first]
+	if hit == nil then
+		hit = byName[second]
+	end
+	return hit or nil
 end
 
 function Roster.All()
