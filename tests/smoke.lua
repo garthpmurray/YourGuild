@@ -381,6 +381,7 @@ stale_purge()
 -- UI window ---------------------------------------------------------------------------------
 
 local viewFilters, proStub, focused = {}, nil, 0
+local skinCallback, skinIds -- what the window handed EllesmereUI's RegisterSkin
 
 local function stubPage()
 	if proStub then
@@ -426,14 +427,18 @@ end
 
 -- Wraps CreateFrame so a scenario can see what the window makes. The fake's SetText, SetFrameLevel and GetText store nothing.
 local function watchWindow()
-	local seen = { templates = {}, strings = {}, gears = {} }
+	local seen = { templates = {}, strings = {}, gears = {}, made = {} }
 	local realCreate = env.CreateFrame
 	env.CreateFrame = function(kind, name, parent, template)
 		seen.templates[#seen.templates + 1] = template
 		if template == "ButtonFrameTemplate" and seen.noTemplate then
 			error("template unavailable")
 		end
+		if template == "NineSlicePanelTemplate" and seen.noNine then
+			error("template unavailable")
+		end
 		local f = realCreate(kind, name, parent, template)
+		seen.made[#seen.made + 1] = { template, f }
 		local make = f.CreateFontString
 		f.CreateFontString = function(self, ...)
 			local fs = make(self, ...)
@@ -443,11 +448,16 @@ local function watchWindow()
 			seen.strings[#seen.strings + 1] = fs
 			return fs
 		end
-		if kind == "Button" and not template then
+		if kind == "Button" then
 			f.SetFrameLevel = function(_, level)
 				f.__level = level
 			end
-			seen.gears[#seen.gears + 1] = f
+			f.SetEnabled = function(_, on)
+				f.__enabled = on
+			end
+			if not template then
+				seen.gears[#seen.gears + 1] = f
+			end
 		end
 		return f
 	end
@@ -538,6 +548,7 @@ local function eui_settings_only()
 	ns.UI.Window.Reset()
 	local restore = onlyEnabled("pagestub")
 	local calls, toggles = { registered = {}, opened = {} }, {}
+	skinIds = {}
 	local W = {}
 	W.SectionHeader = function()
 		return {}, 20
@@ -555,7 +566,10 @@ local function eui_settings_only()
 			calls.opened[#calls.opened + 1] = { id, key }
 			return true
 		end,
-		RegisterSkin = function() end,
+		RegisterSkin = function(id, fn)
+			skinIds[#skinIds + 1] = id
+			skinCallback = fn
+		end,
 		Widgets = W,
 	}
 	ns.UI.Init()
@@ -564,6 +578,7 @@ local function eui_settings_only()
 		#calls.registered == 1 and calls.registered[1].id == "Hearthstead",
 		"RegisterPlugin called once over two Init calls"
 	)
+	check(#skinIds == 1 and skinIds[1] == "Hearthstead", "RegisterSkin called once over two Init calls")
 	local mods = calls.registered[1].spec.modules
 	check(#mods == 1 and mods[1].key == "settings", "the only EllesmereUI module is settings")
 
@@ -657,12 +672,24 @@ local function gear_from_settings()
 	ns.UI.Window.Reset()
 	local restore = onlyEnabled()
 	local seen = watchWindow()
+	local first
+	for _, m in ipairs(ns.Core:Modules()) do
+		first = first or (m.spec.page and m)
+	end
 	ns.UI.Toggle()
+	check(
+		textShown(seen, ns.L.MODULE_OFF_FMT:format(first.spec.page.title)) == true,
+		"with no module on, the window shows the first page's switched-off message"
+	)
 	local gear = seen.gears[1]
-	ns.Core:SetEnabled("pagestub", true)
 	gear.__scripts.OnClick(gear)
-	local view = ns.UI.BuildView("pagestub")
-	check(view and view.parent:IsShown(), "the gear leaves settings for the first enabled page")
+	ns.Core:SetEnabled(first.name, true)
+	gear.__scripts.OnClick(gear)
+	check(
+		ns.UI.BuildView(first.name) ~= nil
+			and textShown(seen, ns.L.MODULE_OFF_FMT:format(first.spec.page.title)) == false,
+		"the gear leaves settings for the page it came from"
+	)
 	seen.stop()
 	restore()
 end
@@ -672,6 +699,104 @@ standalone_window()
 window_tabs()
 window_module_off()
 gear_from_settings()
+
+local function madeWith(seen, template)
+	local out = {}
+	for _, pair in ipairs(seen.made) do
+		if pair[1] == template then
+			out[#out + 1] = pair[2]
+		end
+	end
+	return out
+end
+
+local function window_skin()
+	print("scenario window_skin")
+	stubPage()
+	local restore = onlyEnabled("pagestub", "professions")
+	local forever_layout, calls
+	env.NineSliceUtil = {
+		ApplyLayoutByName = function(_, name)
+			forever_layout = name
+		end,
+	}
+	local function fakeSkin()
+		calls = {}
+		local S = {}
+		for _, kind in ipairs({ "Shell", "CloseButton", "Tab", "SetTabSelection", "Checkbox", "Font" }) do
+			calls[kind] = {}
+			S[kind] = function(...)
+				calls[kind][#calls[kind] + 1] = { ... }
+			end
+		end
+		return S
+	end
+	-- Builds the window afresh; forever is what ForeverLookMajority says (nil: the call is missing).
+	local function open(S, forever, noNine)
+		ns.UI.Window.Reset()
+		forever_layout = nil
+		env.EllesmereUI = {}
+		if forever ~= nil then
+			env.EllesmereUI.ForeverLookMajority = function()
+				return forever
+			end
+		end
+		skinCallback(S)
+		local seen = watchWindow()
+		seen.noNine = noNine
+		ns.UI.Open("pagestub")
+		seen.stop()
+		return seen
+	end
+
+	local seen = open(fakeSkin(), true)
+	local frame = env.HearthsteadFrame
+	check(#madeWith(seen, "ButtonFrameTemplate") == 0, "a skin gets a plain frame, not ButtonFrameTemplate")
+	check(
+		calls.Shell[1][1] == frame and calls.Shell[1][2].noBorder == true,
+		"Forever style: the skin paints the shell without its own border"
+	)
+	check(#madeWith(seen, "NineSlicePanelTemplate") == 1, "Forever style: Blizzard's border frame is made")
+	check(
+		forever_layout == "ButtonFrameTemplateNoPortrait",
+		"the border takes the ButtonFrameTemplateNoPortrait layout"
+	)
+	local close = madeWith(seen, "UIPanelCloseButton")[1]
+	check(calls.CloseButton[1][1] == close, "the close button goes through the skin")
+	check(close.__level == 510 and seen.gears[1].__level == 510, "close button and gear sit above the border")
+	check(#calls.Tab == 2 and #calls.Font > 0, "tabs and the title go through the skin")
+	local on, off = 0, 0
+	for _, tab in ipairs(madeWith(seen, "UIPanelButtonTemplate")) do
+		on = on + (tab.__enabled == true and 1 or 0)
+		off = off + (tab.__enabled == false and 1 or 0)
+	end
+	check(on == 1 and off == 1, "the current page's tab is the disabled one")
+	local picked = 0
+	for _, c in ipairs(calls.SetTabSelection) do
+		picked = picked + (c[2] == true and 1 or 0)
+	end
+	check(#calls.SetTabSelection == 2 and picked == 1, "tab selection is told to the skin")
+	ns.UI.Open("settings")
+	check(#calls.Checkbox > 0, "settings checkboxes go through the skin")
+
+	for _, forever in ipairs({ false, "missing" }) do
+		seen = open(fakeSkin(), forever ~= "missing" and forever or nil)
+		check(not calls.Shell[1][2].noBorder, "no Forever style: the skin paints its own border")
+		check(#madeWith(seen, "NineSlicePanelTemplate") == 0, "no Forever style: no Blizzard border frame")
+	end
+
+	open(fakeSkin(), true, true)
+	check(not calls.Shell[1][2].noBorder, "border frame fails: the skin keeps its own border")
+	check(env.HearthsteadFrame:IsShown(), "border frame fails: the window still shows")
+
+	seen = open(nil, true)
+	check(#madeWith(seen, "ButtonFrameTemplate") == 1, "skins off: the window uses ButtonFrameTemplate")
+	env.EllesmereUI, env.NineSliceUtil = nil, nil
+	ns.UI.Window.Reset()
+	restore()
+end
+
+window_skin()
 
 local function launchers()
 	print("scenario launchers")

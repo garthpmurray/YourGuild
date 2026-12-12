@@ -7,7 +7,7 @@ local L = ns.L
 local UI = {}
 ns.UI = UI
 
-local registered
+local registered, skin, skinRegistered
 local views, pending = {}, {}
 
 -- Enabled modules that have a page, in registration order.
@@ -50,6 +50,29 @@ function UI.SetFilter(name, filter)
 		views[name].SetFilter(filter)
 	else
 		pending[name] = filter
+	end
+end
+
+-- Paints a frame through EllesmereUI's skin: UI.Skin("Button", frame). False when there is no skin or it lacks that call.
+function UI.Skin(kind, ...)
+	if skin and skin[kind] then
+		skin[kind](...)
+		return true
+	end
+	return false
+end
+
+function UI.Skinned()
+	return skin ~= nil
+end
+
+-- The skin arrives after login (never, when the player turned skinning off); the window reads it when it is built.
+function UI.SkinRegister()
+	if not skinRegistered and EllesmereUI and EllesmereUI.RegisterSkin then
+		skinRegistered = true
+		EllesmereUI.RegisterSkin(addonName, function(S)
+			skin = S
+		end)
 	end
 end
 
@@ -96,7 +119,7 @@ local function euiSettings()
 end
 
 function UI.Init()
-	UI.Window.Init()
+	UI.SkinRegister()
 	if not registered and EllesmereUI and EllesmereUI.RegisterPlugin then
 		registered = EllesmereUI.RegisterPlugin(addonName, { label = L.ADDON_TITLE, modules = { euiSettings() } })
 	end

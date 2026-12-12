@@ -1,4 +1,4 @@
-local addonName, ns = ...
+local _, ns = ...
 local L = ns.L
 local UI = ns.UI
 
@@ -12,7 +12,7 @@ local frame
 ---@type Frame
 local content
 local message ---@type FontString
-local tabs, current, origin, skin = {}, nil, nil, nil
+local tabs, current, origin = {}, nil, nil
 local pages = {} -- key -> container frame
 local syncSettings
 
@@ -24,7 +24,9 @@ local function buildSettings(parent)
 		check:SetScript("OnClick", function(self)
 			row[3](self:GetChecked() and true or false)
 		end)
+		UI.Skin("Checkbox", check)
 		local label = parent:CreateFontString(nil, "ARTWORK", "GameFontNormal")
+		UI.Skin("Font", label)
 		label:SetPoint("LEFT", check, "RIGHT", 4, 0)
 		label:SetText(row[1])
 		checks[#checks + 1] = { check, row[2] }
@@ -47,6 +49,10 @@ end
 
 local function showPage(key)
 	current = key
+	for k, button in pairs(tabs) do
+		button:SetEnabled(k ~= key)
+		UI.Skin("SetTabSelection", button, k == key)
+	end
 	for _, container in pairs(pages) do
 		container:Hide()
 	end
@@ -98,6 +104,7 @@ local function layoutTabs()
 			button:SetScript("OnClick", function()
 				Window.Show(key)
 			end)
+			UI.Skin("Tab", button)
 			tabs[key] = button
 		end
 		button:ClearAllPoints()
@@ -108,22 +115,41 @@ local function layoutTabs()
 end
 
 local function build()
-	local ok, created = pcall(CreateFrame, "Frame", FRAME_NAME, UIParent, "ButtonFrameTemplate")
+	local skinned = UI.Skinned()
+	local ok = false
+	---@type any
+	local created
+	if not skinned then
+		ok, created = pcall(CreateFrame, "Frame", FRAME_NAME, UIParent, "ButtonFrameTemplate")
+	end
 	local close
 	if ok then
 		frame = created
 		close = frame.CloseButton
 	else
-		-- Template unavailable: plain frame with its own title and close button.
+		-- Skinned, or the template is unavailable: plain frame with its own title and close button.
 		frame = CreateFrame("Frame", FRAME_NAME, UIParent)
 		local title = frame:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+		UI.Skin("Font", title)
 		title:SetPoint("TOP", frame, "TOP", 0, -12)
 		title:SetText(L.ADDON_TITLE)
 		close = CreateFrame("Button", nil, frame, "UIPanelCloseButton")
 		close:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -2, -2)
 	end
+	-- EllesmereUI's WoW Forever style wants Blizzard's own border, so its skin is told to leave the border out.
+	local bronze = skinned and EllesmereUI.ForeverLookMajority and EllesmereUI.ForeverLookMajority() and true
+	local border
+	if bronze then
+		bronze = pcall(function()
+			border = CreateFrame("Frame", nil, frame, "NineSlicePanelTemplate")
+			NineSliceUtil.ApplyLayoutByName(border, "ButtonFrameTemplateNoPortrait")
+		end)
+		if not bronze and border then
+			border:Hide()
+		end
+	end
 	frame:Hide()
-	frame:SetSize(720, 520)
+	frame:SetSize(860, 540)
 	frame:SetPoint("CENTER")
 	frame:SetMovable(true)
 	frame:EnableMouse(true)
@@ -144,30 +170,20 @@ local function build()
 	gear:SetHighlightAtlas("GM-icon-settings")
 	gear:SetPoint("RIGHT", close, "LEFT", -4, 0)
 	gear:SetFrameLevel(510) -- the border art sits at 500
+	if bronze then
+		close:SetFrameLevel(510)
+	end
 	gear:SetScript("OnClick", UI.OpenSettings)
 	content = CreateFrame("Frame", nil, frame)
-	content:SetPoint("TOPLEFT", frame, "TOPLEFT", 12, -64)
+	content:SetPoint("TOPLEFT", frame, "TOPLEFT", 12, ok and -64 or -40) -- below the portrait, or the title strip
 	content:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -12, 12)
 	message = content:CreateFontString(nil, "ARTWORK", "GameFontNormal")
 	message:SetPoint("CENTER")
 	message:Hide()
 	layoutTabs()
 	table.insert(UISpecialFrames, FRAME_NAME)
-	if skin then
-		skin.Shell(frame)
-	end
-end
-
--- The window's frames are painted through EllesmereUI's skin when it offers one.
-function Window.Init()
-	if EllesmereUI and EllesmereUI.RegisterSkin then
-		EllesmereUI.RegisterSkin(addonName, function(S)
-			skin = S
-			if frame then
-				S.Shell(frame)
-			end
-		end)
-	end
+	UI.Skin("Shell", frame, { noBorder = bronze })
+	UI.Skin("CloseButton", close)
 end
 
 -- Drops the built window so the next Show builds a fresh one (tests only).
@@ -201,8 +217,12 @@ function Window.Refresh()
 	end
 end
 
+-- The first enabled page; with none on, the first page there is, so the window says it is switched off.
 local function firstPage()
 	local first = UI.PagedModules()[1]
+	for _, m in ipairs(ns.Core:Modules()) do
+		first = first or (m.spec.page and m)
+	end
 	return first and first.name or "settings"
 end
 
