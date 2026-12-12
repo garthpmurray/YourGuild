@@ -6,9 +6,9 @@ local function world(t)
 	local w = { now = 0, timers = {}, sent = {}, nodes = {} }
 	w.Sync = t.load(FILES).Sync
 	local seed = 1
-	local function random(a, b)
+	local function random()
 		seed = (seed * 1103515245 + 12345) % 2147483648
-		return a + (b - a) * seed / 2147483648
+		return seed / 2147483648
 	end
 	function w.after(seconds, fn)
 		local timer = { at = w.now + seconds, fn = fn }
@@ -47,6 +47,7 @@ local function world(t)
 			after = w.after,
 			send = function(msg)
 				w.sent[#w.sent + 1] = msg
+				msg.from = guid
 				for other, node in pairs(w.nodes) do
 					if other ~= guid then
 						node.e:Receive(guid, msg)
@@ -161,6 +162,23 @@ return {
 		t.eq(a.store.X, x, "stored record untouched")
 		t.eq(a.store.Y, nil, "nothing accepted")
 		t.eq(#w.sent, 0, "nothing answered")
+	end,
+
+	test_owner_answers_first = function(t)
+		local w = world(t)
+		local o, r1, r2 = w.node("O"), w.node("R1"), w.node("R2")
+		o.e:SetOwn(D, { x = 1 })
+		local rec = o.store.O
+		for _, n in ipairs({ r1, r2 }) do
+			n.e:Receive("O", { t = "REC", d = D, o = "O", ts = rec.ts, h = rec.h, data = rec.data })
+		end
+		w.timers = {} -- skip the owner's ANN; only the PULL matters here
+		for _, n in ipairs({ o, r1, r2 }) do
+			n.e:Receive("N", { t = "PULL", d = D, o = { "O" } })
+		end
+		w.run(60)
+		t.eq(w.count("REC"), 1, "relays' RECs suppressed")
+		t.eq(w.sent[1].from, "O", "owner's REC goes first")
 	end,
 
 	test_pause_queues = function(t)

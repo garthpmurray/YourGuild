@@ -13,7 +13,8 @@ local WAVE = 100 -- clients logging in (or out) together
 local PHASE = 600 -- seconds a phase's waves are spread over
 local SPREAD = 30 -- seconds within a wave
 local DEADLINE = 900 -- convergence limit after a phase's last login
-local LATENCY_MIN, LATENCY_MAX = 0.1, 0.4
+local LATENCY_MAX = tonumber(arg and arg[1]) or 0.4 -- luajit tests/sim.lua [max latency s]
+local LATENCY_MIN = LATENCY_MAX / 4
 local MAX_BYTES = 25 * 1024 * 1024
 local D = "prof"
 
@@ -86,7 +87,7 @@ local function makeData(i, version)
 	return data
 end
 
-local clients, online = {}, {}
+local clients, online, onlineCount = {}, {}, 0
 local stats = { msgs = 0, chunks = 0, bytes = 0, byType = {} }
 local wire = {} -- encoded size and decoded copy per identical REC, so each record version compresses once
 
@@ -127,7 +128,10 @@ local function login(c)
 		now = function()
 			return now
 		end,
-		random = uniform,
+		random = math.random,
+		onlineCount = function()
+			return onlineCount
+		end,
 		after = function(seconds, fn)
 			local e = push(now + seconds, function()
 				if c.gen == gen then
@@ -143,12 +147,14 @@ local function login(c)
 	c.engine:SetOwn(D, c.data)
 	c.engine:Login()
 	online[c] = true
+	onlineCount = onlineCount + 1
 end
 
 local function logout(c)
 	c.gen = c.gen + 1
 	c.engine = nil
 	online[c] = nil
+	onlineCount = onlineCount - 1
 end
 
 for i = 1, CLIENTS do

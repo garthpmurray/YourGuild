@@ -11,6 +11,8 @@ local MAX_LIST = 200 -- entries in a BKT list or PULL owner list, both sent and 
 local MAX_QUEUE = 200 -- messages held while paused
 local ANN_DEBOUNCE, LOGIN_ANN, LOGIN_DIG = 10, 5, 10
 local JITTER_MIN, JITTER_MAX = 1, 6
+local OWN_REC_MIN, OWN_REC_MAX = 1, 2 -- the owner answers first
+local RELAY_REC_MIN, RELAY_REC_MAX, RELAY_PER_ONLINE = 2, 6, 1 / 30 -- relays spread wider in big guilds
 local NONE = -math.huge
 local LS = LibStub("Hearthstead-LibSerialize")
 local LD = LibStub("LibDeflate")
@@ -132,12 +134,18 @@ end
 local Engine = {}
 Engine.__index = Engine
 
+-- opts = { self = guid, send = fn(msg), now = fn() -> seconds, after = fn(seconds, fn) -> cancel,
+--   random = fn() -> float in [0, 1) (math.random works), onlineCount = optional fn() -> online guildmates }
+-- Without onlineCount the relay window assumes 1 online, i.e. 2-6 s.
 function Sync.New(opts)
 	return setmetatable({
 		me = opts.self,
 		send = opts.send,
 		now = opts.now,
 		random = opts.random,
+		onlineCount = opts.onlineCount or function()
+			return 1
+		end,
 		after = opts.after,
 		domains = {},
 		queue = {},
@@ -166,8 +174,9 @@ function Engine:AddDomain(name, spec)
 	self.domains[name] = D
 end
 
-function Engine:jitter(fn)
-	return self.after(self.random(JITTER_MIN, JITTER_MAX), fn)
+function Engine:jitter(fn, lo, hi)
+	lo, hi = lo or JITTER_MIN, hi or JITTER_MAX
+	return self.after(lo + (hi - lo) * self.random(), fn)
 end
 
 function Engine:announce(D)
@@ -210,13 +219,17 @@ function Engine:offer(D, o)
 	if not r or D.recs[o] or (D.want[o] or NONE) > r.ts then
 		return
 	end
+	local lo, hi = OWN_REC_MIN, OWN_REC_MAX
+	if o ~= self.me then
+		lo, hi = RELAY_REC_MIN, RELAY_REC_MAX + self.onlineCount() * RELAY_PER_ONLINE
+	end
 	D.recs[o] = self:jitter(function()
 		D.recs[o] = nil
 		local cur = D.store[o]
 		if cur then
 			self.send({ t = "REC", d = D.name, o = o, ts = cur.ts, h = cur.h, data = cur.data })
 		end
-	end)
+	end, lo, hi)
 end
 
 local handle = {}
