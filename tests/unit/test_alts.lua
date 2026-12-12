@@ -20,7 +20,26 @@ local function boot(t, env)
 	})
 	ns.DB.Init()
 	env.members = env.members or {}
+	local stores = 0
+	local store = ns.DB.Store
+	ns.DB.Store = function(...)
+		stores = stores + 1
+		return store(...)
+	end
+	env.storeReads = function()
+		return stores
+	end
+	env.rosterChanged = function()
+		for _, fn in ipairs(env.onChange) do
+			fn()
+		end
+	end
+	env.onChange = {}
 	ns.Roster = {
+		OnChange = function(fn)
+			env.onChange[#env.onChange + 1] = fn
+		end,
+		OnDeparted = function() end,
 		IsReady = function()
 			return env.ready ~= false
 		end,
@@ -40,6 +59,7 @@ end
 -- Puts a synced record for `owner` in the alts store.
 local function record(ns, owner, a)
 	ns.DB.Store("alts")[owner] = { ts = 1, h = "x", data = { a = a } }
+	ns.Core:Modules()[1].spec.sync.apply(owner, { a = a }, 1)
 end
 
 return {
@@ -92,6 +112,7 @@ return {
 		local env = { members = { ["P-crafter"] = { online = false }, ["P-alt"] = { online = true } } }
 		local ns = boot(t, env)
 		record(ns, "P-alt", { "P-crafter" })
+		record(ns, "P-crafter", { "P-alt" })
 		t.eq(ns.Alts.OnlineAs("P-crafter"), "P-alt")
 		t.eq(ns.Alts.OnlineAs("P-alt"), nil)
 		env.members["P-alt"].online = false
@@ -101,11 +122,14 @@ return {
 	test_departed_alt_removed = function(t)
 		local env = { members = { ["P-a"] = {}, ["P-b"] = {} } }
 		local ns = boot(t, env)
+		ns.Alts.Init()
 		record(ns, "P-a", { "P-b" })
 		t.eq(#ns.Alts.PlayerOf("P-a"), 2)
 		env.members["P-b"] = nil
+		env.rosterChanged()
 		t.eq(#ns.Alts.PlayerOf("P-a"), 1)
 		env.members, env.ready = {}, false
+		env.rosterChanged()
 		t.eq(#ns.Alts.PlayerOf("P-a"), 2, "an unready roster removes nothing")
 	end,
 
@@ -120,5 +144,47 @@ return {
 		record(ns, "P-a", big)
 		t.eq(#ns.Alts.PlayerOf("P-a"), 1)
 		ns.Core:Modules()[1].spec.sync.apply("P-a", { a = { 1 } }, 1) -- must not error
+	end,
+
+	test_index_built_once_and_invalidated = function(t)
+		local env = { members = { ["P-a"] = {}, ["P-b"] = {} } }
+		local ns = boot(t, env)
+		ns.Alts.Init()
+		record(ns, "P-a", { "P-b" })
+		local before = env.storeReads()
+		ns.Alts.PlayerOf("P-a")
+		ns.Alts.PlayerOf("P-b")
+		ns.Alts.PlayerOf("P-a")
+		t.eq(env.storeReads(), before + 1, "one scan for repeated calls")
+		record(ns, "P-b", { "P-a" }) -- apply drops the index (the helper itself reads the store once)
+		before = env.storeReads()
+		ns.Alts.PlayerOf("P-a")
+		t.eq(env.storeReads(), before + 1)
+		env.rosterChanged()
+		ns.Alts.PlayerOf("P-a")
+		t.eq(env.storeReads(), before + 2)
+	end,
+
+	test_online_as_needs_mutual_records = function(t)
+		local env = {
+			members = { ["P-v"] = { online = false }, ["P-s"] = { online = true } },
+		}
+		local ns = boot(t, env)
+		record(ns, "P-x", { "P-v", "P-s" }) -- forged: a third party claims both
+		record(ns, "P-s", { "P-v" })
+		t.eq(ns.Alts.OnlineAs("P-v"), nil, "victim's own record does not list the stranger")
+		record(ns, "P-v", { "P-s" })
+		t.eq(ns.Alts.OnlineAs("P-v"), "P-s")
+	end,
+
+	test_guild_update_only_for_player = function(t)
+		local env = {}
+		local ns = boot(t, env)
+		local handler = ns.Core:Modules()[1].spec.events.PLAYER_GUILD_UPDATE
+		handler("PLAYER_GUILD_UPDATE", "party1")
+		t.eq(env.refreshed, 0)
+		handler("PLAYER_GUILD_UPDATE", "player")
+		handler("PLAYER_GUILD_UPDATE")
+		t.eq(env.refreshed, 2)
 	end,
 }

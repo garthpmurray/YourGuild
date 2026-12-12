@@ -10,11 +10,19 @@ local function chars()
 	return ns.DB.Root().account.chars
 end
 
+-- Lazily built from the synced store: validated once per rebuild, dropped by anything that can change the answer.
+local index, cache -- index = { lists = { [owner] = { [guid] = true } }, groups = { [guid] = { [guid] = true } } }
+
+local function invalidate()
+	index, cache = nil, nil
+end
+
 -- Records the current character, then re-announces our links.
 local function record()
 	local guid = UnitGUID("player")
 	if guid then
 		chars()[guid] = { name = UnitName("player"), guild = ns.DB.GuildKey() }
+		invalidate()
 		ns.SyncWiring.Refresh("alts")
 	end
 end
@@ -46,59 +54,82 @@ local function collect()
 	return { a = a }
 end
 
--- All guids linked to `guid` (itself included): every stored record that mentions it, owner and list alike.
-function Alts.PlayerOf(guid)
-	local set = { [guid] = true }
+local function build()
+	local lists, groups = {}, {}
 	for owner, rec in pairs(ns.DB.Store("alts") or {}) do
 		local a = type(rec) == "table" and type(rec.data) == "table" and rec.data.a or nil
 		if a and validList(a) then
-			local hit = owner == guid
+			local set = {}
 			for _, g in ipairs(a) do
-				hit = hit or g == guid
+				set[g] = true
 			end
-			if hit then
-				set[owner] = true
-				for _, g in ipairs(a) do
-					set[g] = true
+			lists[owner] = set
+			set[owner] = true
+			for g in pairs(set) do
+				groups[g] = groups[g] or {}
+				for h in pairs(set) do
+					groups[g][h] = true
 				end
 			end
 		end
 	end
-	local out, ready = {}, ns.Roster.IsReady()
-	for g in pairs(set) do
-		if g == guid or not ready or ns.Roster.Get(g) then
-			out[#out + 1] = g
+	index, cache = { lists = lists, groups = groups }, {}
+	return index
+end
+
+-- All guids linked to `guid` (itself included): every stored record that mentions it, owner and list alike.
+function Alts.PlayerOf(guid)
+	local idx = index or build()
+	local hit = cache[guid]
+	if not hit then
+		hit = {}
+		local ready = ns.Roster.IsReady()
+		for g in pairs(idx.groups[guid] or { [guid] = true }) do
+			if g == guid or not ready or ns.Roster.Get(g) then
+				hit[#hit + 1] = g
+			end
 		end
+		table.sort(hit)
+		cache[guid] = hit
 	end
-	table.sort(out)
-	return out
+	return hit
 end
 
 -- The online character of the same player when `guid` itself is offline; lowest guid wins.
+-- Only mutual links count: both characters' own records must list the other, so a forged record cannot redirect whispers.
 function Alts.OnlineAs(guid)
 	local me = ns.Roster.Get(guid)
 	if me and me.online then
 		return nil
 	end
+	local lists = (index or build()).lists
 	for _, g in ipairs(Alts.PlayerOf(guid)) do
 		local r = g ~= guid and ns.Roster.Get(g)
-		if r and r.online then
+		if r and r.online and lists[guid] and lists[guid][g] and lists[g] and lists[g][guid] then
 			return g
 		end
 	end
 end
 
 function Alts.Init()
+	ns.Roster.OnChange(invalidate)
+	ns.Roster.OnDeparted(invalidate)
 	record()
 end
 
 ns.Core:RegisterModule("alts", {
 	core = true,
-	events = { PLAYER_GUILD_UPDATE = record },
+	events = {
+		PLAYER_GUILD_UPDATE = function(_, unit)
+			if unit == nil or unit == "player" then
+				record()
+			end
+		end,
+	},
 	sync = {
 		domain = "alts",
 		collect = collect,
-		-- Records are validated where they are read (PlayerOf), so there is nothing to do on apply.
-		apply = function() end,
+		-- Records are validated when the index is built; a new record just drops the index.
+		apply = invalidate,
 	},
 })
