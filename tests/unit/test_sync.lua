@@ -165,6 +165,52 @@ return {
 		t.eq(#w.sent, 0, "nothing answered")
 	end,
 
+	test_far_future_ts_rejected = function(t)
+		local w = world(t)
+		local a = w.node("A")
+		a.e:Receive("B", w.rec("B", 5))
+		w.now = 1000
+		local far = 1000 + 601
+		a.e:Receive("C", w.rec("B", far))
+		t.eq(a.store.B.ts, 5, "a REC more than 10 minutes ahead is ignored")
+		a.e:Receive("C", { t = "ANN", d = D, o = "B", ts = 9e15, h = "00000000" })
+		a.e:Receive("C", { t = "BKT", d = D, k = 1, l = { B = far, X = far } })
+		w.run(30)
+		t.eq(w.count("PULL"), 0, "far-future ANN and BKT entries are ignored")
+		a.e:Receive("N", { t = "PULL", d = D, o = { "B" } })
+		w.run(30)
+		t.eq(w.count("REC"), 1, "a forged far-future ANN does not stop us relaying our copy")
+		a.e:Receive("C", w.rec("B", 1000 + 600))
+		t.eq(a.store.B.ts, 1600, "10 minutes ahead is still accepted")
+	end,
+
+	test_owner_self_heal = function(t)
+		local w = world(t)
+		local a = w.node("A")
+		a.e:SetOwn(D, { mine = 1 })
+		w.run(30)
+		local own = a.store.A
+		local sent = #w.sent
+		a.e:Receive("B", w.rec("A", own.ts + 10, { mine = 1 }))
+		w.run(30)
+		t.eq(#w.sent, sent, "a newer claim with our own hash changes nothing")
+		a.e:Receive("B", w.rec("A", own.ts + 500, { forged = 1 }))
+		t.eq(a.store.A.ts, own.ts + 501, "republished above the forged ts")
+		t.eq(a.store.A.data, own.data, "with our own data")
+		w.run(30)
+		t.eq(w.sent[#w.sent].t, "ANN")
+		t.eq(w.sent[#w.sent].ts, own.ts + 501, "and announced")
+		local healed = a.store.A.ts
+		a.e:Receive("B", { t = "ANN", d = D, o = "A", ts = healed + 5, h = "00000000" })
+		t.eq(a.store.A.ts, healed, "at most one self-heal per 60 s")
+		w.run(60)
+		a.e:Receive("B", { t = "BKT", d = D, k = 1, l = { A = healed + 5 } })
+		t.eq(a.store.A.ts, healed + 6, "a BKT entry above ours heals too, once the minute has passed")
+		w.run(70)
+		a.e:Receive("B", w.rec("A", a.store.A.ts - 1, { forged = 1 }))
+		t.eq(a.store.A.ts, healed + 6, "an older claim is ignored")
+	end,
+
 	test_owner_answers_first = function(t)
 		local w = world(t)
 		local o, r1, r2 = w.node("O"), w.node("R1"), w.node("R2")

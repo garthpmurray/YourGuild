@@ -13,6 +13,8 @@ local ANN_DEBOUNCE, LOGIN_ANN, LOGIN_DIG = 10, 5, 10
 local JITTER_MIN, JITTER_MAX = 1, 6
 local OWN_REC_MIN, OWN_REC_MAX = 1, 2 -- the owner answers first
 local RELAY_REC_MIN, RELAY_REC_MAX, RELAY_PER_ONLINE = 2, 6, 1 / 30 -- relays spread wider in big guilds
+local FUTURE = 600 -- a ts further ahead of our clock than this is forged or broken, and is ignored
+local HEAL_EVERY = 60 -- seconds between owner self-heals, so a hostile peer can't make us loop
 local NONE = -math.huge
 local LS = LibStub("Hearthstead-LibSerialize")
 local LD = LibStub("LibDeflate")
@@ -226,9 +228,37 @@ function Engine:announce(D)
 	end
 end
 
+function Engine:future(ts)
+	return ts > self.now() + FUTURE
+end
+
+-- Stores our own record at ts and announces it after the debounce.
+function Engine:publish(D, ts, h, data)
+	put(D, self.me, { ts = ts, h = h, data = data })
+	cancel(D, "annTimer")
+	D.annTimer = self:jitter(function()
+		D.annTimer = nil
+		self:announce(D)
+	end, ANN_DEBOUNCE, ANN_DEBOUNCE)
+end
+
+-- A peer claims our own record at ts with hash h (nil from a BKT, which carries no hash). Unless it is ours,
+-- republish ours above it, so a forged or stale copy can't outlive us.
+function Engine:claim(D, ts, h)
+	local r, now = D.store[self.me], self.now()
+	if not r or ts < r.ts or h == r.h or (h == nil and ts == r.ts) or self:future(ts) then
+		return
+	end
+	if D.healed and now - D.healed < HEAL_EVERY then
+		return
+	end
+	D.healed = now
+	self:publish(D, math.max(now, ts + 1), r.h, r.data)
+end
+
 -- Asks for owner o's record at ts or newer, batched into one jittered PULL.
 function Engine:want(D, o, ts)
-	if o == self.me or D.dropped[o] or ts <= held(D, o) or (self.accept and not self.accept(o)) then
+	if o == self.me or D.dropped[o] or ts <= held(D, o) or self:future(ts) or (self.accept and not self.accept(o)) then
 		return
 	end
 	D.want[o] = math.max(D.want[o] or NONE, ts)
@@ -278,8 +308,10 @@ local handle = {}
 
 function handle.ANN(E, D, sender, m)
 	local o = m.o
-	if type(o) ~= "string" or not isNum(m.ts) or type(m.h) ~= "string" or o == E.me then
+	if type(o) ~= "string" or not isNum(m.ts) or type(m.h) ~= "string" then
 		return
+	elseif o == E.me then
+		return E:claim(D, m.ts, m.h)
 	end
 	if sender == o then
 		D.dropped[o] = nil -- the owner itself is back (rejoined the guild)
@@ -315,6 +347,9 @@ function handle.BKT(E, D, _, m)
 	if D.bkts[k] and listHash(l) == bucketHash(D, k) then
 		cancel(D.bkts, k)
 	end
+	if l[E.me] then
+		E:claim(D, l[E.me], nil)
+	end
 	for o, ts in pairs(l) do
 		E:want(D, o, ts)
 	end
@@ -344,8 +379,10 @@ end
 
 function handle.REC(E, D, _, m)
 	local o, ts, h, data = m.o, m.ts, m.h, m.data
-	if type(o) ~= "string" or not isNum(ts) or type(h) ~= "string" or type(data) ~= "table" or o == E.me then
+	if type(o) ~= "string" or not isNum(ts) or type(h) ~= "string" or type(data) ~= "table" or E:future(ts) then
 		return
+	elseif o == E.me then
+		return E:claim(D, ts, h)
 	end
 	if E.accept and not E.accept(o) then
 		return
@@ -403,12 +440,7 @@ function Engine:SetOwn(domain, data)
 		return
 	end
 	-- max() keeps ts rising past a stored ts from a skewed clock, and past a second change in the same second
-	put(D, self.me, { ts = math.max(self.now(), r and r.ts + 1 or NONE), h = h, data = data })
-	cancel(D, "annTimer")
-	D.annTimer = self:jitter(function()
-		D.annTimer = nil
-		self:announce(D)
-	end, ANN_DEBOUNCE, ANN_DEBOUNCE)
+	self:publish(D, math.max(self.now(), r and r.ts + 1 or NONE), h, data)
 end
 
 function Engine:Login()
