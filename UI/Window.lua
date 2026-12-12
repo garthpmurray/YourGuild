@@ -124,6 +124,15 @@ function Window.Init()
 	end
 end
 
+-- Drops the built window so the next Show builds a fresh one (tests only).
+function Window.Reset()
+	if frame then
+		frame:Hide()
+	end
+	---@diagnostic disable-next-line: cast-local-type
+	frame, current, tabs, pages = nil, nil, {}, {}
+end
+
 function Window.Tabs()
 	if not frame then
 		build()

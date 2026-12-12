@@ -26,3 +26,4 @@ Core\Core.lua
 Core\Alts.lua
 UI\Hosts.lua
 UI\Window.lua
+UI\Launchers.lua

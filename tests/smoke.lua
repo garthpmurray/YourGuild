@@ -345,6 +345,7 @@ end
 
 local function standalone_host()
 	print("scenario standalone_host")
+	ns.UI.Window.Reset() -- the harness's own slash run already built the window
 	stubPage()
 	local templates, realCreate = {}, env.CreateFrame
 	env.CreateFrame = function(kind, name, parent, template)
@@ -486,3 +487,94 @@ end
 
 eui_host()
 standalone_host()
+
+local function launchers()
+	print("scenario launchers")
+	local calls = {}
+	local realToggle, realOpen = ns.UI.Toggle, ns.UI.Open
+	ns.UI.Toggle = function()
+		calls[#calls + 1] = "toggle"
+	end
+	ns.UI.Open = function(name, filter)
+		calls[#calls + 1] = { name, filter }
+	end
+
+	check(
+		env.SLASH_HEARTHSTEAD1 == "/hearthstead" and env.SLASH_HEARTHSTEAD2 == "/hstead",
+		"both slash names registered"
+	)
+	local slash = env.SlashCmdList.HEARTHSTEAD
+	slash("")
+	check(calls[1] == "toggle", "no arguments toggles")
+	local said = {}
+	local realPrint = env.print
+	env.print = function(...)
+		said[#said + 1] = tostring((...))
+	end
+	slash("help")
+	env.print = realPrint
+	check(said[1] == ns.L.HELP and ns.L.HELP ~= "HELP", "help prints L.HELP")
+	slash("bread")
+	check(
+		type(calls[2]) == "table" and calls[2][1] == "professions" and calls[2][2].query == "bread",
+		"other text opens the directory as a search"
+	)
+
+	check(type(env.Hearthstead_OnAddonCompartmentClick) == "function", "addon compartment function exists")
+	env.Hearthstead_OnAddonCompartmentClick()
+	check(calls[3] == "toggle", "compartment click toggles")
+
+	local obj = env.LibStub("LibDataBroker-1.1"):GetDataObjectByName("Hearthstead")
+	check(obj ~= nil and obj.type == "launcher", "LDB launcher exists")
+	obj.OnClick()
+	check(calls[4] == "toggle", "LDB click toggles")
+	local lines = {}
+	obj.OnTooltipShow({
+		AddLine = function(_, text)
+			lines[#lines + 1] = text
+		end,
+	})
+	check(lines[1] == ns.L.ADDON_TITLE and lines[2] == ns.L.LAUNCHER_HINT, "LDB tooltip has title and hint")
+	check(env.BINDING_HEADER_HEARTHSTEAD ~= nil and env.BINDING_NAME_HEARTHSTEAD_TOGGLE ~= nil, "binding labels set")
+
+	-- Guild window tab: fake the Communities frame with two Blizzard tabs, then fire the load.
+	local made, realCreate = {}, env.CreateFrame
+	env.CreateFrame = function(...)
+		local b = realCreate(...)
+		b.Icon = { SetTexture = function() end }
+		b.points = {}
+		b.SetPoint = function(self, ...)
+			self.points[#self.points + 1] = { ... }
+		end
+		made[#made + 1] = b
+		return b
+	end
+	local cf = realCreate("Frame")
+	cf.RosterTab, cf.GuildInfoTab = realCreate("CheckButton"), realCreate("CheckButton")
+	cf.RosterTab:Show()
+	cf.GuildInfoTab:Show()
+	cf.UpdateCommunitiesTabs = function() end
+	rawset(cf, "GuildBenefitsTab", false) -- absent tabs are nil on the real frame, not stub methods
+	rawset(cf, "GuildPreferredPlaySettingsTab", false)
+	env.CommunitiesFrame = cf
+	ns.UI.AttachGuildTab()
+	env.CreateFrame = realCreate
+	local tab = made[#made]
+	check(tab ~= nil, "guild tab created")
+	check(tab:IsShown(), "tab shows while a guild tab is visible")
+	local p = tab.points[#tab.points]
+	check(p and p[2] == cf.GuildInfoTab and p[3] == "BOTTOMLEFT", "tab anchors below the last visible Blizzard tab")
+	cf.GuildInfoTab:Hide()
+	cf:UpdateCommunitiesTabs()
+	check(not tab:IsShown(), "tab hides when the selected club is not the guild")
+	cf.GuildInfoTab:Show()
+	cf:UpdateCommunitiesTabs()
+	check(tab:IsShown(), "tab returns when the guild is selected again")
+	tab.__scripts.OnClick(tab)
+	check(type(calls[5]) == "table" and calls[5][1] == "professions", "click opens the professions page")
+
+	env.CommunitiesFrame = nil
+	ns.UI.Toggle, ns.UI.Open = realToggle, realOpen
+end
+
+launchers()
