@@ -86,6 +86,19 @@ return {
 		t.eq(ids(Index.Search("BRACER")), "item100,recipe2")
 		t.eq(#Index.Search("  "), 0)
 	end,
+	test_crafters_for = function(t)
+		local env = base()
+		env.members = {
+			on = { name = "On", online = true },
+			off = { name = "Off", online = false, lastOnline = 9000 },
+		}
+		local Index, roster, alts = boot(t, env)
+		local k = { [164] = { [1] = 100 } }
+		Index.Rebuild({ off = rec(k), on = rec(k) }, roster, alts)
+		local c = Index.CraftersFor(100)
+		t.eq(c[1].guid .. ":" .. c[1].status .. " " .. c[2].guid .. ":" .. c[2].status, "on:online off:offline")
+		t.eq(Index.CraftersFor(999), nil)
+	end,
 	test_link_exact = function(t)
 		local env = base()
 		env.items[101] = "Mithril Bracers II"

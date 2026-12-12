@@ -727,3 +727,100 @@ local function professions_page()
 end
 
 professions_page()
+
+local function hooks()
+	print("scenario hooks")
+	local Hooks = ns.Prof.Hooks
+	local function tip()
+		local t = { lines = {} }
+		function t:AddLine(text)
+			self.lines[#self.lines + 1] = text
+		end
+		return t
+	end
+	local function crafterLine(t)
+		for _, l in ipairs(t.lines) do
+			if l:find("Guild crafters", 1, true) then
+				return l
+			end
+		end
+	end
+	ns.Core:SetEnabled("professions", true)
+	ns.Core:ModuleDB("professions").tooltip = true
+	local t = tip()
+	local data = { id = 100 }
+	Hooks.OnTooltip(t, data)
+	local line = crafterLine(t)
+	check(
+		line and line:find("Peer Two", 1, true) and line:find("Third Alt", 1, true),
+		"item tooltip lists crafter names, alt via online character"
+	)
+	Hooks.OnTooltip(t, data)
+	check(#t.lines == 1, "a repeated post-call for the same build adds no second line")
+	local t2 = tip()
+	Hooks.OnTooltip(t2, { id = 12345 })
+	check(#t2.lines == 0, "an item nobody crafts gets no line")
+	Hooks.OnTooltip(t2, {})
+	check(#t2.lines == 0, "no item id gets no line")
+
+	ns.Core:ModuleDB("professions").tooltip = false
+	local t3 = tip()
+	Hooks.OnTooltip(t3, { id = 100 })
+	check(#t3.lines == 0, "tooltip setting off adds no line")
+	ns.Core:ModuleDB("professions").tooltip = true
+
+	local realCombat = env.InCombatLockdown
+	helpers.fake(env, "InCombatLockdown", function()
+		return true
+	end)
+	local t4 = tip()
+	Hooks.OnTooltip(t4, { id = 100 })
+	check(#t4.lines == 0, "combat adds no line")
+	helpers.fake(env, "InCombatLockdown", realCombat)
+
+	ns.Core:SetEnabled("professions", false)
+	local t5 = tip()
+	Hooks.OnTooltip(t5, { id = 100 })
+	check(#t5.lines == 0, "module disabled adds no line")
+	ns.Core:SetEnabled("professions", true)
+
+	-- profession window button
+	local calls = {}
+	local realOpen = ns.UI.Open
+	ns.UI.Open = function(name, filter)
+		calls[#calls + 1] = { name, filter }
+	end
+	local pf = env.CreateFrame("Frame")
+	pf.CloseButton = env.CreateFrame("Button")
+	local btn = Hooks.AttachButton(pf)
+	check(btn ~= nil and Hooks.AttachButton(pf) == btn, "button is created once")
+	helpers.fake(env.C_TradeSkillUI, "GetBaseProfessionInfo", function()
+		return { professionID = 164 }
+	end)
+	btn.__scripts.OnClick(btn)
+	check(
+		calls[1] and calls[1][1] == "professions" and calls[1][2].skillLine == 164,
+		"click opens the directory on the skillLine"
+	)
+	helpers.fake(env.C_TradeSkillUI, "IsTradeSkillLinked", function()
+		return true
+	end)
+	btn.__scripts.OnClick(btn)
+	check(#calls == 1, "click does nothing for a linked view")
+	pf:GetScript("OnShow")(pf)
+	check(not btn:IsShown(), "button hides for a linked view")
+	helpers.fake(env.C_TradeSkillUI, "IsTradeSkillLinked", function()
+		return false
+	end)
+	pf:GetScript("OnShow")(pf)
+	check(btn:IsShown(), "button shows for our own view")
+	ns.Core:SetEnabled("professions", false)
+	pf:GetScript("OnShow")(pf)
+	check(not btn:IsShown(), "button hides when the module is disabled")
+	btn.__scripts.OnClick(btn)
+	check(#calls == 1, "click does nothing when the module is disabled")
+	ns.Core:SetEnabled("professions", true)
+	ns.UI.Open = realOpen
+end
+
+hooks()

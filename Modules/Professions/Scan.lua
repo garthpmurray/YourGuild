@@ -27,18 +27,28 @@ function Scan.Professions()
 	return p
 end
 
--- prev with the open profession's learned recipes replaced; prev itself when nothing usable was read.
-function Scan.Recipes(prev)
+-- The open profession's skill line, or nil for linked, guild and NPC-crafting views (recipes that aren't ours;
+-- none of these three are in the generated API docs) and unreadable values.
+function Scan.OwnLine()
 	local T = C_TradeSkillUI
-	-- Linked, guild and NPC-crafting views show recipes that aren't ours (none of these are in the generated API docs).
 	for _, name in ipairs({ "IsTradeSkillLinked", "IsTradeSkillGuild", "IsNPCCrafting" }) do
 		if T[name] and T[name]() then
-			return prev
+			return nil
 		end
 	end
 	local base = T.GetBaseProfessionInfo()
 	local line = type(base) == "table" and base.professionID
 	if type(line) ~= "number" or issecretvalue(line) then
+		return nil
+	end
+	return line
+end
+
+-- prev with the open profession's learned recipes replaced; prev itself when nothing usable was read.
+function Scan.Recipes(prev)
+	local T = C_TradeSkillUI
+	local line = Scan.OwnLine()
+	if not line then
 		return prev
 	end
 	-- The call Blizzard itself makes (Blizzard_ProfessionsTemplates/Blizzard_Professions.lua:847).

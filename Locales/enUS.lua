@@ -31,6 +31,8 @@ ns.L = setmetatable({
 	AGE_UNDER_HOUR = "under 1h",
 	AGE_HOURS_FMT = "%dh",
 	AGE_DAYS_FMT = "%dd",
+	TOOLTIP_FMT = "Guild crafters: %s",
+	TOOLTIP_MORE_FMT = "%s (+%d)",
 	TOOLTIP_SETTING = "Show crafters in item tooltips",
 	NEWER_VERSION = "A guildmate runs a newer Hearthstead. Update the addon to keep syncing with them.",
 }, {

@@ -149,9 +149,9 @@ function Index.ByProfession()
 	return byProf
 end
 -- Online, then online as another character, then offline by most recent sighting (roster lastOnline is seconds ago).
-local function crafterList(e)
+local function crafterList(owners)
 	local out = {}
-	for _, o in ipairs(e.owners) do
+	for _, o in ipairs(owners) do
 		local guid = o[1]
 		local m = roster.Get(guid)
 		local c = { guid = guid, status = "offline", lastOnline = m and m.lastOnline, ts = o[2] }
@@ -199,6 +199,23 @@ local function mayCraft(e, crafters)
 	table.sort(out)
 	return out
 end
+-- Cheap per-item lookup for tooltips (no search, no name sort): sorted crafters of an item, or nil when unknown.
+function Index.CraftersFor(itemID)
+	local list = byItem[itemID]
+	if not list then
+		return nil
+	end
+	local owners, seen = {}, {}
+	for _, e in ipairs(list) do -- several recipes can make one item
+		for _, o in ipairs(e.owners) do
+			if not seen[o[1]] then
+				seen[o[1]] = true
+				owners[#owners + 1] = o
+			end
+		end
+	end
+	return crafterList(owners)
+end
 function Index.Search(query)
 	local q = type(query) == "string" and query:match("^%s*(.-)%s*$") or ""
 	local link = q:match("|Hitem:(%d+)")
@@ -231,7 +248,7 @@ function Index.Search(query)
 	-- Capped at 200 results: more than that is a too-broad query, and each result costs a crafter sort.
 	for i = 1, math.min(#hits, MAX_RESULTS) do
 		local e = hits[i]
-		local crafters = crafterList(e)
+		local crafters = crafterList(e.owners)
 		out[i] = {
 			kind = e.kind,
 			id = e.id,
