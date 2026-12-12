@@ -1,5 +1,6 @@
 local addonName, ns = ... -- luacheck: ignore 211
 -- Search index over synced professions records: "who can craft this?". Names are resolved once per Rebuild.
+-- Rebuild runs when the store changes; a roster change only redoes the browse rows (RefreshRoster).
 ns.Prof = ns.Prof or {}
 local Index = {}
 ns.Prof.Index = Index
@@ -9,6 +10,7 @@ local MAX_PROFS, MAX_RECIPES = 20, 2000 -- per record: records come from any gui
 ---@type table, table
 local roster, alts = {}, {}
 local entries, byItem, byProf = {}, {}, {}
+local records, recordProf = {}, {} -- the store as of the last Rebuild, and its browse rows by profession
 local requested, listeners, firePending = {}, {}, false
 local STATUS_RANK = { online = 1, alt = 2, offline = 3 }
 local function usable(v)
@@ -107,13 +109,34 @@ function Index.Valid(data)
 	end
 	return true
 end
-local function setIndex(e, i, p)
-	entries, byItem, byProf = e, i, p
+-- Browse rows: each profession's record rows whose owner is still stored, then roster members with no record for it.
+local function browseRows(store, rows, rosterApi)
+	local out, known = {}, {}
+	for line, list in pairs(rows) do
+		known[line] = {}
+		for _, row in ipairs(list) do
+			if store[row.guid] then
+				out[line] = out[line] or {}
+				table.insert(out[line], row)
+				known[line][row.guid] = true
+			end
+		end
+	end
+	for guid, m in rosterApi.All() do
+		for _, line in ipairs(m.profs or {}) do
+			if not (known[line] and known[line][guid]) then
+				out[line] = out[line] or {}
+				table.insert(out[line], { guid = guid })
+			end
+		end
+	end
+	return out
 end
 function Index.Rebuild(store, rosterApi, altsApi)
-	local newEntries, newByItem, newByProf = {}, {}, {} -- swapped in at the end, so an error keeps the old index
-	local byRecipe, known = {}, {}
-	for owner, rec in pairs(store or {}) do
+	local newEntries, newByItem = {}, {} -- swapped in at the end, so an error keeps the old index
+	local byRecipe, rows = {}, {}
+	store = store or {}
+	for owner, rec in pairs(store) do
 		if type(owner) == "string" and validRecord(rec) then
 			local profs = 0
 			-- p lists every profession, k only those whose window has been opened: browse rows come from p.
@@ -153,29 +176,24 @@ function Index.Rebuild(store, rosterApi, altsApi)
 									end
 								end
 							end
-							e.owners[#e.owners + 1] = { owner, rec.ts }
+							e.owners[#e.owners + 1] = owner -- ts is read from the store when rendering
 						end
 					end
-					local list = newByProf[line] or {}
-					newByProf[line] = list
+					rows[line] = rows[line] or {}
 					local r = type(rank) == "table" and num(rank.r) and rank.r or nil
-					list[#list + 1] = { guid = owner, rank = r, recipes = count }
-					known[line] = known[line] or {}
-					known[line][owner] = true
+					table.insert(rows[line], { guid = owner, rank = r, recipes = count })
 				end
 			end
 		end
 	end
-	for guid, m in rosterApi.All() do
-		for _, line in ipairs(m.profs or {}) do
-			if not (known[line] and known[line][guid]) then
-				newByProf[line] = newByProf[line] or {}
-				table.insert(newByProf[line], { guid = guid })
-			end
-		end
-	end
-	roster, alts = rosterApi, altsApi
-	setIndex(newEntries, newByItem, newByProf)
+	local newByProf = browseRows(store, rows, rosterApi)
+	roster, alts, records, recordProf = rosterApi, altsApi, store, rows
+	entries, byItem, byProf = newEntries, newByItem, newByProf
+end
+-- After a roster change: redo the roster-only browse rows; recipes and names are left alone.
+function Index.RefreshRoster(rosterApi)
+	roster = rosterApi
+	byProf = browseRows(records, recordProf, rosterApi)
 end
 function Index.ByProfession()
 	return byProf
@@ -183,19 +201,21 @@ end
 -- Online, then online as another character, then offline by most recent sighting (roster lastOnline is seconds ago).
 local function crafterList(owners)
 	local out = {}
-	for _, o in ipairs(owners) do
-		local guid = o[1]
-		local m = roster.Get(guid)
-		local c = { guid = guid, status = "offline", lastOnline = m and m.lastOnline, ts = o[2] }
-		if m and m.online then
-			c.status = "online"
-		else
-			local via = alts.OnlineAs(guid)
-			if via then
-				c.status, c.via = "alt", via
+	for _, guid in ipairs(owners) do
+		local rec = records[guid]
+		if type(rec) == "table" then -- skips an owner purged since the rebuild
+			local m = roster.Get(guid)
+			local c = { guid = guid, status = "offline", lastOnline = m and m.lastOnline, ts = rec.ts }
+			if m and m.online then
+				c.status = "online"
+			else
+				local via = alts.OnlineAs(guid)
+				if via then
+					c.status, c.via = "alt", via
+				end
 			end
+			out[#out + 1] = c
 		end
-		out[#out + 1] = c
 	end
 	table.sort(out, function(a, b)
 		if a.status ~= b.status then
@@ -240,8 +260,8 @@ function Index.CraftersFor(itemID)
 	local owners, seen = {}, {}
 	for _, e in ipairs(list) do -- several recipes can make one item
 		for _, o in ipairs(e.owners) do
-			if not seen[o[1]] then
-				seen[o[1]] = true
+			if not seen[o] then
+				seen[o] = true
 				owners[#owners + 1] = o
 			end
 		end

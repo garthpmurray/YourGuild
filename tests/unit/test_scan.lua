@@ -210,7 +210,8 @@ return {
 			end
 		end
 		t.ok(total > 1000 and total < 5000, "the total across professions is capped: " .. total)
-		local msg = { t = "REC", d = "prof", o = "Player-4444-0ABCDEF0", ts = 2 ^ 31 - 1, h = "ffffffff", data = record }
+		local msg =
+			{ t = "REC", d = "prof", o = "Player-4444-0ABCDEF0", ts = 2 ^ 31 - 1, h = "ffffffff", data = record }
 		local chunks = ns.Codec.Chunk(ns.Codec.Encode(msg), string.rep("z", 16))
 		t.ok(#chunks <= ns.Codec.MAX_PARTS, #chunks .. " chunks")
 		local size = #t.lib("Hearthstead-LibSerialize"):SerializeEx({ stable = true }, record)

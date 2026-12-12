@@ -6,7 +6,7 @@ local Scan, Index, Page = ns.Prof.Scan, ns.Prof.Index, ns.Prof.Page
 local NAME, DOMAIN = "professions", "prof"
 local REBUILD_DELAY, SCAN_DELAY = 0.5, 2
 
-local rebuildPending, scanTimer
+local rebuildPending, rosterPending, scanTimer
 
 local function rebuild()
 	rebuildPending = false
@@ -30,16 +30,15 @@ local function scheduleRebuild()
 	end
 end
 
-local function ownRecord()
-	local store, me = ns.DB.Store(DOMAIN), UnitGUID("player")
-	local rec = store and me and store[me]
-	return rec and rec.data
-end
-
--- Merges the open profession window's recipes into what we stored before.
+-- Merges the open profession window's recipes into what we stored before; rebuilds only if our record changed.
 local function collect()
-	scheduleRebuild()
-	return Scan.Record(ownRecord())
+	local store, me = ns.DB.Store(DOMAIN), UnitGUID("player")
+	local own = store and me and store[me]
+	local data = Scan.Record(own and own.data)
+	if data and not (own and ns.Sync.Hash(data) == own.h) then
+		scheduleRebuild()
+	end
+	return data
 end
 
 local function rescan()
@@ -56,8 +55,19 @@ local function onListUpdate()
 	end)
 end
 
-ns.Roster.OnChange(scheduleRebuild)
-ns.Roster.OnDeparted(scheduleRebuild)
+-- A roster change leaves the store alone: refresh the roster-only browse rows and the visible page. Deferred like
+-- rebuild, so other roster listeners (the alts index) have run first.
+ns.Roster.OnChange(function()
+	if not rosterPending and Core:IsEnabled(NAME) then
+		rosterPending = true
+		C_Timer.After(REBUILD_DELAY, function()
+			rosterPending = false
+			Index.RefreshRoster(ns.Roster)
+			Page.Refresh()
+		end)
+	end
+end)
+ns.Roster.OnDeparted(scheduleRebuild) -- SyncWiring drops the departed owner's record
 Index.OnNamesLoaded(Page.Refresh)
 
 Core:RegisterModule(NAME, {
@@ -68,7 +78,7 @@ Core:RegisterModule(NAME, {
 	events = {
 		TRADE_SKILL_SHOW = rescan,
 		TRADE_SKILL_LIST_UPDATE = onListUpdate,
-		SKILL_LINES_CHANGED = rescan,
+		SKILL_LINES_CHANGED = onListUpdate, -- fires on every skill point: debounce like list updates
 	},
 	onEnable = scheduleRebuild,
 	settings = {

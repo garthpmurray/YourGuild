@@ -206,7 +206,8 @@ return {
 	test_browse_ranks_from_p = function(t)
 		local env = base()
 		local Index, roster, alts = boot(t, env)
-		local data = { p = { [164] = { r = 200, m = 300 }, [356] = { r = 75, m = 150 } }, k = { [164] = { [1] = 100 } } }
+		local data =
+			{ p = { [164] = { r = 200, m = 300 }, [356] = { r = 75, m = 150 } }, k = { [164] = { [1] = 100 } } }
 		Index.Rebuild({ a = { ts = 1, data = data } }, roster, alts)
 		local by = Index.ByProfession()
 		t.eq(by[164][1].rank, 200)
@@ -296,7 +297,8 @@ return {
 
 	test_valid_record = function(t)
 		local Index = boot(t, base())
-		local ok = { p = { [164] = { r = 200, m = 300 }, [356] = { r = 1, m = 75 } }, k = { [164] = { [1] = 100, [2] = 0 } } }
+		local ok =
+			{ p = { [164] = { r = 200, m = 300 }, [356] = { r = 1, m = 75 } }, k = { [164] = { [1] = 100, [2] = 0 } } }
 		t.ok(Index.Valid(ok), "a Scan-shaped record passes")
 		local bad = {
 			nan = { p = { [164] = { r = 0 / 0, m = 300 } }, k = {} },
@@ -316,5 +318,44 @@ return {
 			many.p[line] = { r = 1, m = 75 }
 		end
 		t.ok(not Index.Valid(many), "more than 20 professions")
+	end,
+
+	test_roster_refresh_without_rebuild = function(t)
+		local env = base()
+		env.members = { b = { name = "B", online = true, profs = { 164 } } }
+		local lookups = 0
+		local spells = env.spells
+		env.spells = setmetatable({}, {
+			__index = function(_, id)
+				lookups = lookups + 1
+				return spells[id]
+			end,
+		})
+		local Index, roster, alts = boot(t, env)
+		local store = { a = rec({ [164] = { [1] = 100 } }) }
+		Index.Rebuild(store, roster, alts)
+		local before = lookups
+		env.members.c = { name = "C", online = true, profs = { 164 } }
+		Index.RefreshRoster(roster)
+		t.eq(lookups, before, "no recipe is re-read")
+		local by = {}
+		for _, e in ipairs(Index.ByProfession()[164]) do
+			by[e.guid] = e
+		end
+		t.ok(by.a and by.a.recipes == 1, "record rows kept")
+		t.ok(by.b and by.c, "roster-only rows refreshed")
+		store.a = nil
+		Index.RefreshRoster(roster)
+		t.eq(#Index.ByProfession()[164], 2, "a record purged since the rebuild drops its row")
+	end,
+	test_ts_read_at_render = function(t)
+		local env = base()
+		local Index, roster, alts = boot(t, env)
+		local store = { a = rec({ [164] = { [1] = 100 } }) }
+		Index.Rebuild(store, roster, alts)
+		store.a.ts = 99
+		t.eq(Index.Search("mithril")[1].crafters[1].ts, 99, "ts comes from the store when rendering")
+		store.a = nil
+		t.eq(#Index.Search("mithril")[1].crafters, 0, "an owner whose record is gone is skipped")
 	end,
 }

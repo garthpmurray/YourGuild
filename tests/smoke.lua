@@ -695,7 +695,22 @@ local function professions_page()
 	ns.DB.Store("alts")[P3] = { ts = 1, h = "00000000", data = { a = { ALT } } }
 	ns.DB.Store("alts")[ALT] = { ts = 1, h = "00000000", data = { a = { P3 } } }
 	refreshRoster() -- drops the alts index
-	fire("GUILD_ROSTER_UPDATE") -- a roster change rebuilds the professions index
+	local profSpec
+	for _, m in ipairs(ns.Core:Modules()) do
+		profSpec = m.name == "professions" and m.spec or profSpec
+	end
+	profSpec.sync.apply() -- the store changed: rebuild the professions index
+	flushTimers("rebuild")
+	local rebuilds, realRebuild = 0, ns.Prof.Index.Rebuild
+	ns.Prof.Index.Rebuild = function(...)
+		rebuilds = rebuilds + 1
+		return realRebuild(...)
+	end
+	refreshRoster()
+	ns.SyncWiring.Refresh("professions") -- own record unchanged
+	flushTimers("no store change")
+	check(rebuilds == 0, "a roster change or an unchanged rescan does not rebuild the index")
+	ns.Prof.Index.Rebuild = realRebuild
 
 	ns.UI.Window.Reset()
 	ns.UI.Init()
@@ -773,6 +788,11 @@ local function professions_page()
 	check(store[ME] == nil, "nothing rescans before the debounce ends")
 	pending[2]()
 	check(store[ME] ~= nil, "the last debounce timer rescans")
+	store[ME] = nil
+	fire("SKILL_LINES_CHANGED")
+	check(#pending == 3 and store[ME] == nil, "skill line changes debounce through the scan timer")
+	pending[3]()
+	check(store[ME] ~= nil, "and rescan when it ends")
 	helpers.fake(env.C_Timer, "NewTimer", realTimer)
 
 	local row
