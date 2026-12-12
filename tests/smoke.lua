@@ -617,27 +617,52 @@ local function window_tabs()
 	restore()
 end
 
+local function settingRow(title)
+	for _, r in ipairs(ns.UI.SettingRows()) do
+		if r[1] == title then
+			return r
+		end
+	end
+end
+
 local function window_module_off()
 	print("scenario window_module_off")
 	stubPage()
 	ns.UI.Window.Reset()
 	local restore = onlyEnabled("pagestub")
 	local seen = watchWindow()
+	local row = settingRow("Stub")
 	ns.UI.Open("pagestub")
 	local view = ns.UI.BuildView("pagestub")
 	local off = ns.L.MODULE_OFF_FMT:format("Stub")
 	check(view.parent:IsShown(), "the page shows")
-	ns.Core:SetEnabled("pagestub", false)
-	ns.UI.Window.Refresh()
-	check(textShown(seen, off) == true, "turning the module off shows the switched-off message")
+	row[3](false)
+	check(textShown(seen, off) == true, "turning the module off in settings shows the switched-off message")
 	check(not view.parent:IsShown(), "and hides the page")
 	local count = #viewFilters
 	ns.UI.Open("pagestub", "copper")
 	check(#viewFilters == count, "a filter for a switched-off page waits")
-	ns.Core:SetEnabled("pagestub", true)
-	ns.UI.Window.Refresh()
+	local before = focused
+	row[3](true)
 	check(view.parent:IsShown() and textShown(seen, off) == false, "turning it on shows the page again")
 	check(viewFilters[#viewFilters] == "copper", "and delivers the waiting filter")
+	check(focused == before, "a module switch does not move the focus")
+	seen.stop()
+	restore()
+end
+
+local function gear_from_settings()
+	print("scenario gear_from_settings")
+	stubPage()
+	ns.UI.Window.Reset()
+	local restore = onlyEnabled()
+	local seen = watchWindow()
+	ns.UI.Toggle()
+	local gear = seen.gears[1]
+	ns.Core:SetEnabled("pagestub", true)
+	gear.__scripts.OnClick(gear)
+	local view = ns.UI.BuildView("pagestub")
+	check(view and view.parent:IsShown(), "the gear leaves settings for the first enabled page")
 	seen.stop()
 	restore()
 end
@@ -646,6 +671,7 @@ eui_settings_only()
 standalone_window()
 window_tabs()
 window_module_off()
+gear_from_settings()
 
 local function launchers()
 	print("scenario launchers")

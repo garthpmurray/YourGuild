@@ -74,10 +74,7 @@ local function showPage(key)
 		pages[key] = container
 	end
 	container:Show()
-	local view = UI.BuildView(key, container)
-	if view and view.Focus then
-		view.Focus()
-	end
+	return UI.BuildView(key, container)
 end
 
 -- Tabs only appear once there is more than one page to choose between.
@@ -149,7 +146,7 @@ local function build()
 	gear:SetFrameLevel(510) -- the border art sits at 500
 	gear:SetScript("OnClick", UI.OpenSettings)
 	content = CreateFrame("Frame", nil, frame)
-	content:SetPoint("TOPLEFT", frame, "TOPLEFT", 12, -34)
+	content:SetPoint("TOPLEFT", frame, "TOPLEFT", 12, -64)
 	content:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -12, 12)
 	message = content:CreateFontString(nil, "ARTWORK", "GameFontNormal")
 	message:SetPoint("CENTER")
@@ -204,13 +201,20 @@ function Window.Refresh()
 	end
 end
 
+local function firstPage()
+	local first = UI.PagedModules()[1]
+	return first and first.name or "settings"
+end
+
 function Window.Show(key)
 	if not frame then
 		build()
 	end
 	frame:Show()
-	local first = UI.PagedModules()[1]
-	showPage(key or current or first and first.name or "settings")
+	local view = showPage(key or current or firstPage())
+	if view and view.Focus then
+		view.Focus()
+	end
 end
 
 function Window.Toggle()
@@ -224,7 +228,7 @@ end
 -- Flips between the settings view and the page it was opened from.
 function Window.ToggleSettings()
 	if frame and frame:IsShown() and current == "settings" then
-		Window.Show(origin)
+		Window.Show(origin or firstPage())
 	else
 		origin = current ~= "settings" and current or origin
 		Window.Show("settings")

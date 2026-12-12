@@ -66,6 +66,7 @@ function UI.SettingRows()
 				end,
 				function(on)
 					ns.Core:SetEnabled(name, on)
+					UI.Window.Refresh()
 				end,
 			}
 			for _, row in ipairs(m.spec.settings or {}) do
