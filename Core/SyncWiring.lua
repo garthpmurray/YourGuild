@@ -12,6 +12,7 @@ local added = {} -- [domain] = true for domains of the current engine
 local online = 1
 local inCombat = false
 local polling -- pending lockdown poll timer
+local purgedKey -- guild whose stores were purged against a complete roster
 local frame
 
 local function report(err)
@@ -63,6 +64,27 @@ local function syncModules()
 	return out
 end
 
+-- Drops every stored owner who is neither on a complete roster nor me, in every sync module's store, enabled or not:
+-- members who left while we were offline never show up as a departure.
+local function purge()
+	local self, key = UnitGUID("player"), ns.DB.GuildKey()
+	if not (self and key and ns.Roster.IsComplete()) then
+		return
+	end
+	purgedKey = key
+	for _, m in ipairs(ns.Core:Modules()) do
+		local store = m.spec.sync and ns.DB.Store(m.spec.sync.domain)
+		for owner in pairs(store or {}) do
+			if owner ~= self and not ns.Roster.Get(owner) then
+				if engine and added[m.spec.sync.domain] then
+					engine:Drop(owner) -- keeps the engine's bucket index in step
+				end
+				store[owner] = nil
+			end
+		end
+	end
+end
+
 local function collect(m)
 	local ok, data = pcall(m.spec.sync.collect)
 	if not ok then
@@ -90,6 +112,7 @@ local function start()
 	if not key then
 		return
 	end
+	purge()
 	local mods, stores = syncModules(), {}
 	for _, m in ipairs(mods) do
 		stores[m.name] = ns.DB.Store(m.spec.sync.domain)
@@ -187,6 +210,9 @@ function SyncWiring.Init()
 	ns.Roster.OnChange(function()
 		onlineCount()
 		checkGuild()
+		if purgedKey ~= ns.DB.GuildKey() then
+			purge() -- the first complete read of this guild in this session
+		end
 	end)
 	ns.Roster.OnDeparted(function(guid)
 		if not engine then

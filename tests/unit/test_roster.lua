@@ -1,6 +1,6 @@
 -- Boots Roster with a fake guild: members = { { name, online, guid, last = {y,m,d,h}, p1, p2 } ... }.
 local function boot(t, members, extra)
-	local env = { members = members, inGuild = true, now = 1000, timers = {}, requests = 0 }
+	local env = { members = members, inGuild = true, guild = "Guild", now = 1000, timers = {}, requests = 0 }
 	local frame = { events = {} }
 	function frame:RegisterEvent(e)
 		self.events[e] = true
@@ -17,6 +17,9 @@ local function boot(t, members, extra)
 		end,
 		IsInGuild = function()
 			return env.inGuild
+		end,
+		GetGuildInfo = function()
+			return env.inGuild and env.guild or nil
 		end,
 		GetNumGuildMembers = function()
 			return #env.members
@@ -64,7 +67,7 @@ local function boot(t, members, extra)
 	for k, v in pairs(extra or {}) do
 		stubs[k] = v
 	end
-	local ns = t.load({ "Core/Roster.lua" }, stubs)
+	local ns = t.load({ "Core/DB.lua", "Core/Roster.lua" }, stubs)
 	function env.flush()
 		local q = env.timers
 		env.timers = {}
@@ -238,5 +241,32 @@ return {
 		end
 		t.eq(n, 3)
 		t.ok(R.Get("Player-1-A"))
+	end,
+
+	test_complete_flag = function(t)
+		local R, env = boot(t, three())
+		t.ok(R.IsComplete(), "every row readable")
+		env.members[2].name = "SECRET"
+		env.update()
+		t.ok(not R.IsComplete(), "one unreadable row makes the read partial")
+		env.members[2].name = "Bram Oak"
+		env.update()
+		t.ok(R.IsComplete())
+		env.guild = "Other"
+		t.ok(not R.IsComplete(), "a read of another guild is not complete for this one")
+	end,
+
+	test_guild_change_wipes = function(t)
+		local R, env = boot(t, three())
+		env.guild = "Other"
+		env.members = { { name = "Dara New", online = true, guid = "Player-1-D" } }
+		env.update()
+		t.eq(R.Get("Player-1-A"), nil, "the old guild's members are gone")
+		t.ok(R.Get("Player-1-D"))
+		t.eq(R.GuidByName("Aria-Stone"), nil)
+		env.inGuild = false
+		env.update()
+		t.ok(not R.IsReady(), "leaving the guild clears the roster")
+		t.eq(R.Get("Player-1-D"), nil)
 	end,
 }

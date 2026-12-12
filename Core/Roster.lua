@@ -6,7 +6,8 @@ ns.Roster = Roster
 
 local REBUILD_DELAY, REQUEST_EVERY = 2, 60
 local members, byName, missed = {}, {}, {}
-local ready, pending, lastRequest = false, false, nil
+local ready, complete, pending, lastRequest = false, false, false, nil
+local readKey -- guild key of the members we hold
 local onChange, onDeparted = {}, {}
 local frame = CreateFrame("Frame")
 
@@ -66,8 +67,19 @@ local function offlineSeconds(i)
 end
 
 local function rebuild()
+	local key = IsInGuild() and ns.DB.GuildKey() or nil
+	if key ~= readKey then -- left or switched guild: the old roster must not answer for the new one
+		local was = ready
+		readKey, ready, complete = key, false, false
+		wipe(members)
+		wipe(byName)
+		wipe(missed)
+		if was and not key then
+			fire(onChange)
+		end
+	end
 	-- An unloaded roster must never read as "everyone left".
-	if not IsInGuild() then
+	if not key then
 		return
 	end
 	local n = GetNumGuildMembers()
@@ -109,7 +121,7 @@ local function rebuild()
 		local k = rosterKey(rec.name)
 		byName[k] = byName[k] == nil and guid or false -- false: two members collide, resolve neither
 	end
-	ready = true
+	ready, complete = true, not incomplete
 	fire(onChange)
 	for _, guid in ipairs(departed) do
 		fire(onDeparted, guid)
@@ -167,6 +179,11 @@ end
 
 function Roster.IsReady()
 	return ready
+end
+
+-- True when the last read was of this guild and every row was readable: only then may absence mean "not a member".
+function Roster.IsComplete()
+	return complete and readKey == ns.DB.GuildKey()
 end
 
 function Roster.OnChange(fn)

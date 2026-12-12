@@ -315,11 +315,47 @@ local function two_peers_sync()
 	check(#outbox > n, "engine starts once the GUID is known")
 end
 
+-- Members who left while we were offline: purged after a complete roster read and on engine start, in every
+-- sync module's store (disabled ones too), never after a partial read.
+local function stale_purge()
+	print("scenario stale_purge")
+	wire()
+	local GONE = "Player-1-00000099"
+	ns.Core:RegisterModule("purgestub", { sync = { domain = "purgestub", collect = function() end } })
+	ns.Core:SetEnabled("purgestub", false)
+	local unreadable = { guid = "Player-1-00000098" } -- no name: the read is partial
+	local members = { { name = "Tester", guid = ME }, { name = "Peer Two", guid = PEER }, unreadable }
+	fakeGuild("Purgefolk", members)
+	local function seed()
+		for _, domain in ipairs({ "prof", "alts", "purgestub" }) do
+			ns.DB.Store(domain)[GONE] = { ts = 1, h = "00000000", data = {} }
+		end
+		ns.DB.Store("prof")[PEER] = { ts = 1, h = "00000000", data = {} }
+	end
+	seed()
+	refreshRoster()
+	fire("PLAYER_GUILD_UPDATE", "player")
+	flushTimers("partial roster")
+	check(ns.DB.Store("prof")[GONE] ~= nil, "a partial roster read purges nothing")
+	table.remove(members, 3)
+	refreshRoster()
+	check(ns.DB.Store("prof")[GONE] == nil, "first complete read purges an owner who is not on the roster")
+	check(ns.DB.Store("alts")[GONE] == nil, "in every sync domain")
+	check(ns.DB.Store("purgestub")[GONE] == nil, "including disabled modules' stores")
+	check(ns.DB.Store("prof")[PEER] ~= nil and ns.DB.Store("prof")[ME] ~= nil, "members and I are kept")
+	seed()
+	ns.SyncWiring.Restart()
+	flushTimers("restart")
+	check(ns.DB.Store("prof")[GONE] == nil and ns.DB.Store("purgestub")[GONE] == nil, "engine start purges too")
+	ns.Core:SetEnabled("purgestub", false)
+end
+
 lockdown_retry()
 async_restriction_event()
 newer_nudge()
 no_guild_no_sends()
 two_peers_sync()
+stale_purge()
 
 -- UI hosts ---------------------------------------------------------------------------------
 
