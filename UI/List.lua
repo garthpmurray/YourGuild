@@ -17,6 +17,7 @@ function UI.List(parent, opts)
 	local bar = scroll.ScrollBar
 	if type(bar) == "table" then
 		UI.Skin("ScrollBar", bar)
+		bar:SetHideIfUnscrollable(true)
 	end
 
 	local list = { frame = scroll, rows = {} }

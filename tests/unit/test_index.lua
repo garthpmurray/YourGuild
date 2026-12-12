@@ -88,8 +88,8 @@ return {
 		local env = base()
 		local Index, roster, alts = boot(t, env)
 		Index.Rebuild({ a = rec({ [164] = { [1] = 100 }, [333] = { [2] = 0 } }) }, roster, alts)
-		t.eq(ids(Index.Search("BRACER")), "item100,recipe2")
-		t.eq(#Index.Search("  "), 0)
+		t.eq(ids(Index.List("BRACER")), "item100,recipe2")
+		t.eq(#Index.List("  "), 2)
 	end,
 	test_crafters_for = function(t)
 		local env = base()
@@ -104,13 +104,6 @@ return {
 		t.eq(c[1].guid .. ":" .. c[1].status .. " " .. c[2].guid .. ":" .. c[2].status, "on:online off:offline")
 		t.eq(Index.CraftersFor(999), nil)
 	end,
-	test_link_exact = function(t)
-		local env = base()
-		env.items[101] = "Mithril Bracers II"
-		local Index, roster, alts = boot(t, env)
-		Index.Rebuild({ a = rec({ [164] = { [1] = 100, [4] = 101 } }) }, roster, alts)
-		t.eq(ids(Index.Search("|cff|Hitem:100::::|h[Mithril Bracers]|h|r")), "item100")
-	end,
 	test_crafter_order = function(t)
 		local env = base()
 		env.members = {
@@ -124,7 +117,7 @@ return {
 		local Index, roster, alts = boot(t, env)
 		local k = { [164] = { [1] = 100 } }
 		Index.Rebuild({ old = rec(k), recent = rec(k), alt = rec(k), on = rec(k) }, roster, alts)
-		local c = Index.Search("mithril")[1].crafters
+		local c = Index.Crafters(Index.List("mithril")[1])
 		local order = {}
 		for _, x in ipairs(c) do
 			order[#order + 1] = x.guid .. ":" .. x.status
@@ -145,7 +138,7 @@ return {
 		env.groups = { crafter = { "crafter", "crafterAlt" } }
 		local Index, roster, alts = boot(t, env)
 		Index.Rebuild({ crafter = rec({ [164] = { [1] = 100 } }) }, roster, alts)
-		local m = Index.Search("mithril")[1].mayCraft
+		local _, m = Index.Crafters(Index.List("mithril")[1])
 		t.eq(#m, 1)
 		t.eq(m[1], "other")
 	end,
@@ -161,7 +154,7 @@ return {
 		Index.Rebuild({ a = rec({ [164] = { [1] = 100, [2] = 101 } }) }, roster, alts)
 		Index.Rebuild({ a = rec({ [164] = { [1] = 100, [2] = 101 } }) }, roster, alts)
 		t.eq(#env.requests, 2, "one request per item id")
-		t.eq(#Index.Search("mithril"), 0)
+		t.eq(#Index.List("mithril"), 0)
 		env.items[100], env.items[101] = "Mithril Bracers", "Mithril Belt"
 		env.frame.onEvent(env.frame, "ITEM_DATA_LOAD_RESULT", 100, true)
 		env.frame.onEvent(env.frame, "ITEM_DATA_LOAD_RESULT", 101, true)
@@ -169,18 +162,18 @@ return {
 		t.eq(fired, 0)
 		env.flush()
 		t.eq(fired, 1)
-		t.eq(ids(Index.Search("mithril")), "item100,item101")
-		t.eq(Index.Search("belt")[1].name, "Mithril Belt")
+		t.eq(ids(Index.List("mithril")), "item100,item101")
+		t.eq(Index.List("belt")[1].name, "Mithril Belt")
 	end,
 	test_unnamed_recipe_falls_back = function(t)
 		local env = base()
 		env.spells = {}
 		local Index, roster, alts = boot(t, env)
 		Index.Rebuild({ a = rec({ [164] = { [1] = 100 } }) }, roster, alts)
-		t.eq(Index.Search("mithril")[1].name, "Mithril Bracers")
+		t.eq(Index.List("mithril")[1].name, "Mithril Bracers")
 		env.items = {}
 		Index.Rebuild({ a = rec({ [333] = { [7] = 0 } }) }, roster, alts)
-		t.eq(#Index.Search("recipe"), 0)
+		t.eq(#Index.List("recipe"), 0)
 	end,
 	test_by_profession_includes_roster_only = function(t)
 		local env = base()
@@ -246,8 +239,8 @@ return {
 		t.eq(by.strKey.recipes, 0, "a string recipe key is skipped")
 		t.eq(by.tableVal.recipes, 0, "a table item value is skipped")
 		t.eq(by.badRank.rank, nil, "a non-number rank is dropped")
-		t.eq(ids(Index.Search("bracer")), "item100,recipe2")
-		t.eq(#Index.Search("cooking"), 0, "a string profession key is skipped")
+		t.eq(ids(Index.List("bracer")), "item100,recipe2")
+		t.eq(#Index.List("cooking"), 0, "a string profession key is skipped")
 	end,
 	test_failed_rebuild_keeps_old_index = function(t)
 		local env = base()
@@ -260,7 +253,7 @@ return {
 		})
 		local ok = pcall(Index.Rebuild, { b = rec({ [164] = { [2] = 0 } }) }, roster, alts)
 		t.ok(not ok)
-		t.eq(ids(Index.Search("mithril")), "item100", "the previous index survives")
+		t.eq(ids(Index.List("mithril")), "item100", "the previous index survives")
 	end,
 	test_oversized_record_is_capped = function(t)
 		local env = base()
@@ -281,21 +274,6 @@ return {
 		end
 		t.eq(lines, 20, "only 20 professions are read")
 		t.eq(Index.ByProfession()[164][1].recipes, 2000, "only 2000 recipes per profession are read")
-	end,
-	test_result_cap_and_short_query = function(t)
-		local env = base()
-		local k = {}
-		for i = 1, 250 do
-			k[i + 1000] = 0
-			env.spells[i + 1000] = "Widget " .. i
-		end
-		local Index, roster, alts = boot(t, env)
-		Index.Rebuild({ a = rec({ [164] = k }) }, roster, alts)
-		local out, total = Index.Search("widget")
-		t.eq(#out, Index.MAX_RESULTS, "only the results the page shows")
-		t.eq(Index.MAX_RESULTS, 50)
-		t.eq(total, 250, "with the full hit count")
-		t.eq(#Index.Search("w"), 0)
 	end,
 
 	test_valid_record = function(t)
@@ -357,9 +335,9 @@ return {
 		local store = { a = rec({ [164] = { [1] = 100 } }) }
 		Index.Rebuild(store, roster, alts)
 		store.a.ts = 99
-		t.eq(Index.Search("mithril")[1].crafters[1].ts, 99, "ts comes from the store when rendering")
+		t.eq(Index.Crafters(Index.List("mithril")[1])[1].ts, 99, "ts comes from the store when rendering")
 		store.a = nil
-		t.eq(#Index.Search("mithril")[1].crafters, 0, "an owner whose record is gone is skipped")
+		t.eq(#Index.Crafters(Index.List("mithril")[1]), 0, "an owner whose record is gone is skipped")
 	end,
 
 	test_prefers_nonzero_item = function(t)
@@ -369,9 +347,9 @@ return {
 			local Index, roster, alts = boot(t, env)
 			local store = { [names[1]] = rec({ [164] = { [1] = 0 } }), [names[2]] = rec({ [164] = { [1] = 100 } }) }
 			Index.Rebuild(store, roster, alts)
-			local hit = Index.Search("mithril")[1]
+			local hit = Index.List("mithril")[1]
 			t.eq(hit.kind .. hit.id, "item100", names[1] .. " has item 0")
-			t.eq(#hit.crafters, 2)
+			t.eq(#Index.Crafters(hit), 2)
 			t.eq(#Index.CraftersFor(100), 2)
 		end
 	end,

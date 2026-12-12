@@ -1044,6 +1044,23 @@ end
 
 launchers()
 
+-- The shown row of a list whose line has this value.
+local function rowOf(list, key, value)
+	for _, row in ipairs(list.rows) do
+		if row:IsShown() and row.line and row.line[key] == value then
+			return row
+		end
+	end
+end
+
+local function shownRows(list)
+	local n = 0
+	for _, row in ipairs(list.rows) do
+		n = n + (row:IsShown() and 1 or 0)
+	end
+	return n
+end
+
 local function professions_page()
 	print("scenario professions_page")
 	local P3, ALT = "Player-1-00000003", "Player-1-00000004"
@@ -1117,48 +1134,122 @@ local function professions_page()
 
 	ns.UI.Window.Reset()
 	ns.UI.Init()
+	local seen = watchWindow()
 	ns.UI.Open("professions", { query = "bracer" })
+	seen.stop()
 	check(env.HearthsteadFrame:IsShown(), "Open shows the window on the professions page")
 	local view = ns.UI.BuildView("professions")
+	local found = view.main:Lines()
+	check(#found == 1 and found[1].kind == "recipe" and found[1].entry.recipeID == 1, "the search finds one recipe")
+	check(view.State().recipeID == 1, "the first result is selected")
+	check(view.main.rows[1].who.__text == ns.L.CRAFTER_MORE_FMT:format("Peer Two", 1), "its row names one crafter, +1")
+	check(shownRows(view.main) == 1 and not view.main.rows[1].button:IsShown(), "a recipe row has no Whisper button")
 	local crafters = {}
-	for _, line in ipairs(view.Lines()) do
+	for _, line in ipairs(view.panel:Lines()) do
 		if line.kind == "crafter" then
 			crafters[line.guid] = line
 		end
 	end
-	check(crafters[PEER] and crafters[P3], "results list both crafters")
+	check(crafters[PEER] and crafters[P3], "the panel lists both crafters")
 	check(
 		crafters[PEER].status == "online" and crafters[P3].status == "alt",
 		"online crafter and offline crafter with an online alt"
 	)
 	check(crafters[ALT] == nil, "a hostile record is skipped")
+	check(
+		view.panel.rows[1].info.__text == "updated 2h ago"
+			and view.panel.rows[2].info.__text == "online as Third Alt - updated 2h ago",
+		"crafter rows tell status and age"
+	)
 
 	local function whisperButton(guid)
-		for _, row in ipairs(view.rows) do
-			local l = row.button.line
-			if l and l.kind == "crafter" and l.guid == guid and row.button:IsShown() then
-				return row.button
-			end
-		end
+		local row = rowOf(view.panel, "guid", guid)
+		return row and row.button:IsShown() and row.button or nil
 	end
 	local b = whisperButton(PEER)
 	check(b ~= nil, "an online crafter has a whisper button")
-	b.__scripts.OnClick(b)
+	if b then
+		b.__scripts.OnClick(b)
+	end
 	check(tells[1] == "Peer Two", "whisper targets the crafter's name")
 	check(links[1] and links[1]:find("Hitem:100", 1, true), "whisper inserts the item link")
 	local ba = whisperButton(P3)
-	ba.__scripts.OnClick(ba)
+	if ba then
+		ba.__scripts.OnClick(ba)
+	end
 	check(tells[2] == "Third Alt", "whisper to an alt's offline owner targets the online character")
 
+	guild.members[2].offline = true
+	refreshRoster()
+	flushTimers("peer offline")
+	local offline = rowOf(view.panel, "guid", PEER)
+	check(offline and offline.line.status == "offline", "a roster change reaches the open page")
+	check(offline and not offline.button:IsShown(), "an offline crafter has no Whisper button")
+	guild.members[2].offline = nil
+	refreshRoster()
+	flushTimers("peer online")
+
+	local box, switch = view.Box(), tabsByText(seen)
+	local typed = "bracer"
+	box.GetText = function()
+		return typed
+	end
+	box.SetText = function(_, text)
+		typed = text
+	end
+	local side = rowOf(view.professions, "skillLine", 164)
+	check(side ~= nil and side.info.__text == 2, "the profession list counts its members")
+	side.__scripts.OnMouseDown(side, "RightButton")
+	check(view.State().skillLine == nil, "a right click selects nothing")
+	side.__scripts.OnMouseDown(side, "LeftButton")
+	check(view.State().skillLine == 164 and view.State().query == "bracer", "a profession click keeps the search")
 	view.SetFilter({ skillLine = 164 })
+	local state = view.State()
+	check(
+		state.view == "recipes" and state.skillLine == 164 and state.query == "" and typed == "",
+		"a profession filter opens Recipes on it with the search cleared"
+	)
+
+	check(#view.main.rows == 10 and #view.panel.rows == 4, "Recipes: 10 rows above a panel of 4")
+	local panelFrame = view.panel.frame.__parent
+	switch[ns.L.CRAFTERS].__scripts.OnClick(switch[ns.L.CRAFTERS])
+	check(view.State().view == "crafters" and #view.main.rows == 16, "the switch shows Crafters with 16 rows")
+	check(not panelFrame:IsShown(), "Crafters hides the panel")
+	check(
+		switch[ns.L.CRAFTERS].__enabled == false and switch[ns.L.RECIPES].__enabled == true,
+		"the current view's button is the disabled one"
+	)
 	local members = {}
-	for _, line in ipairs(view.Lines()) do
+	for _, line in ipairs(view.main:Lines()) do
 		members[line.guid or line.kind] = line
 	end
-	check(members[PEER] and members[P3] and members.prof, "browse lists the profession and its members")
-	check(members[PEER].rank == 250 and members[PEER].recipes == 1, "browse rows carry rank and recipe count")
-	view.SetFilter({ query = "nothing like this" })
-	check(view.Lines()[1].kind == "note", "a search with no hits says so")
+	check(members[PEER] and members[P3] and members.prof, "Crafters lists the profession and its members")
+	check(members[PEER].rank == 250 and members[PEER].recipes == 1, "members carry rank and recipe count")
+	local peer = rowOf(view.main, "guid", PEER)
+	check(peer.info.__text == "Rank 250 - 1 recipes" and peer.button:IsShown(), "a member row shows both, and Whisper")
+	view.SetFilter({ skillLine = 164 })
+	check(view.State().view == "recipes" and panelFrame:IsShown(), "a profession filter leaves Crafters")
+
+	switch[ns.L.CRAFTERS].__scripts.OnClick(switch[ns.L.CRAFTERS])
+	typed = "zzz"
+	box.__scripts.OnTextChanged(box, false)
+	flushTimers("set by code")
+	check(view.State().view == "crafters", "text set by code does not switch the view")
+	box.__scripts.OnTextChanged(box, true)
+	check(view.main:Lines()[1].kind == "prof", "typing waits before it searches")
+	flushTimers("typing")
+	state = view.State()
+	check(state.view == "recipes" and state.query == "zzz", "typing returns to Recipes")
+	check(view.main.rows[1].name.__text == ns.L.NO_RESULTS, "a search with no hits says so")
+	check(state.recipeID == nil and #view.panel:Lines() == 0, "and the panel lists no crafters")
+	check(not view.panel.heading:IsShown(), "and has no heading")
+	view.SetFilter("bracer")
+	state = view.State()
+	check(state.query == "bracer" and state.skillLine == nil, "a text filter searches every profession")
+	check(
+		view.panel.heading:IsShown() and view.panel.heading.name.__text == "Mithril Bracers",
+		"the panel names the selected recipe"
+	)
 	ns.UI.Window.Reset()
 
 	-- events: rescan on trade skill show; list updates debounce on a timer handle
@@ -1210,6 +1301,208 @@ local function professions_page()
 end
 
 professions_page()
+
+local function rebuildProfessions()
+	for _, m in ipairs(ns.Core:Modules()) do
+		if m.name == "professions" then
+			m.spec.sync.apply()
+		end
+	end
+	flushTimers("professions rebuild")
+end
+
+-- PEER gets recipes 1..n, named R01, R02 ... ; returns a function that puts the store and the names back.
+local function peerRecipes(n)
+	local store = ns.DB.Store("prof")
+	local was, realName = {}, env.C_Spell.GetSpellName
+	for guid, rec in pairs(store) do
+		was[guid] = rec
+	end
+	for guid in pairs(was) do
+		store[guid] = nil
+	end
+	local k = {}
+	for i = 1, n do
+		k[i] = 0
+	end
+	store[PEER] = { ts = 1, h = "0", data = { p = { [164] = { r = 250, m = 300 } }, k = { [164] = k } } }
+	helpers.fake(env.C_Spell, "GetSpellName", function(id)
+		return ("R%02d"):format(id)
+	end)
+	rebuildProfessions()
+	return k,
+		function()
+			store[PEER] = nil
+			for guid, rec in pairs(was) do
+				store[guid] = rec
+			end
+			helpers.fake(env.C_Spell, "GetSpellName", realName)
+			rebuildProfessions()
+		end
+end
+
+local function prof_window_refresh()
+	print("scenario prof_window_refresh")
+	local k, restore = peerRecipes(20)
+	ns.UI.Window.Reset()
+	ns.UI.Open("professions", { skillLine = 164 })
+	local view = ns.UI.BuildView("professions")
+	local frame, offset = view.main.frame, 0
+	frame.GetVerticalScroll = function()
+		return offset
+	end
+	frame.SetVerticalScroll = function(_, to)
+		offset = to
+	end
+	check(shownRows(view.main) == 10 and view.State().recipeID == 1, "ten rows show and the first recipe is selected")
+	offset = 26
+	frame.__scripts.OnVerticalScroll(frame, offset)
+	local second = view.main.rows[1]
+	second.__scripts.OnMouseDown(second, "LeftButton")
+	check(view.State().recipeID == 2 and view.panel:Lines()[1].entry.recipeID == 2, "a click selects the recipe")
+	check(second.selected:IsShown() and not view.main.rows[2].selected:IsShown(), "only its row is marked")
+	rebuildProfessions()
+	view.Refresh()
+	local state = view.State()
+	check(
+		state.recipeID == 2 and state.skillLine == 164 and offset == 26,
+		"a refresh keeps the recipe, the profession and the scroll"
+	)
+	view.SetFilter("R")
+	check(view.State().recipeID == 1 and offset == 0, "a new search selects the first recipe and goes to the top")
+	view.SetFilter({ skillLine = 164 })
+	second = view.main.rows[2]
+	second.__scripts.OnMouseDown(second, "LeftButton")
+	k[2] = nil
+	rebuildProfessions()
+	check(view.State().recipeID == 1, "the selected recipe's last owner is gone: the first one is selected")
+	local store = ns.DB.Store("prof")
+	store[PEER] = nil
+	rebuildProfessions()
+	state = view.State()
+	check(state.skillLine == nil and state.recipeID == nil, "the selected profession is gone: back to All")
+	ns.UI.Window.Reset()
+	restore()
+end
+
+local function prof_window_focus()
+	print("scenario prof_window_focus")
+	ns.UI.Window.Reset()
+	ns.UI.Open("professions")
+	local view, foci = ns.UI.BuildView("professions"), 0
+	local box = view.Box()
+	box.SetFocus = function()
+		foci = foci + 1
+	end
+	box.IsVisible = function(self)
+		local f = self
+		while f and f ~= env.UIParent do
+			if not f:IsShown() then
+				return false
+			end
+			f = f.__parent
+		end
+		return true
+	end
+	check(foci == 0, "opening does not focus the box at once")
+	flushTimers("focus")
+	check(foci == 1, "the box gets the focus once timers run")
+	view.Focus()
+	env.HearthsteadFrame:Hide()
+	flushTimers("focus, hidden")
+	check(foci == 1, "a window hidden first gets no focus")
+	env.HearthsteadFrame:Show()
+	view.Focus()
+	local realCombat = env.InCombatLockdown
+	env.InCombatLockdown = function()
+		return true
+	end
+	flushTimers("focus, combat")
+	env.InCombatLockdown = realCombat
+	check(foci == 1, "no focus in combat")
+	ns.UI.Window.Reset()
+end
+
+local function prof_window_skin()
+	print("scenario prof_window_skin")
+	local _, restore = peerRecipes(2)
+	local calls, accent = {}, { 0.1, 0.2, 0.3 }
+	local S = {
+		GetAccentColor = function()
+			return unpack(accent)
+		end,
+	}
+	for _, kind in ipairs({ "EditBox", "Button", "Tab", "SetTabSelection", "Panel", "SquareIcon", "Font" }) do
+		calls[kind] = {}
+		S[kind] = function(...)
+			calls[kind][#calls[kind] + 1] = { ... }
+		end
+	end
+	local function open(skin)
+		ns.UI.Window.Reset()
+		env.EllesmereUI = skin and {} or nil
+		skinCallback(skin)
+		local seen = watchWindow()
+		ns.UI.Open("professions")
+		seen.stop()
+		local view = ns.UI.BuildView("professions")
+		local row, color = view.main.rows[1], {}
+		row.selected.SetColorTexture = function(_, ...)
+			color = { ... }
+		end
+		local function selectedColor()
+			view.main:Redraw()
+			return ("%.2f %.2f %.2f %.2f"):format(unpack(color))
+		end
+		return view, seen, selectedColor
+	end
+
+	local view, seen, selectedColor = open(S)
+	check(#view.professions.rows == 18, "with a skin, 18 professions fit")
+	check(
+		#madeWith(seen, "UIPanelButtonTemplate") == 0,
+		"skinned buttons are plain, so no script redraws Blizzard's art"
+	)
+	check(calls.EditBox[1][1] == view.Box(), "the search box goes through the skin")
+	check(#calls.Panel == 2 and calls.Panel[2][1] == view.panel.frame.__parent, "both panels go through the skin")
+	check(#calls.SquareIcon > 0 and #calls.Font > 0, "icons and texts go through the skin")
+	local whispers = 0
+	for _, c in ipairs(calls.Button) do
+		whispers = whispers + (c[1].__text == ns.L.WHISPER and 1 or 0)
+	end
+	check(whispers == 14, "every Whisper button goes through the skin")
+	local switch = tabsByText(seen)
+	local picked = {}
+	for _, c in ipairs(calls.SetTabSelection) do
+		picked[c[1]] = c[2]
+	end
+	check(#calls.Tab == 2, "the switch is two skin tabs")
+	check(
+		picked[switch[ns.L.RECIPES]] == true and picked[switch[ns.L.CRAFTERS]] == false,
+		"the skin is told Recipes is selected"
+	)
+	check(selectedColor() == "0.10 0.20 0.30 0.16", "the selected row takes the skin's accent colour")
+	accent = { 0.4, 0.5, 0.6 }
+	check(selectedColor() == "0.40 0.50 0.60 0.16", "and follows a change on the next redraw")
+	S.GetAccentColor = function()
+		error("broken")
+	end
+	check(selectedColor() == "1.00 0.82 0.00 0.16", "a failing accent call gives gold")
+	S.GetAccentColor = nil
+	check(selectedColor() == "1.00 0.82 0.00 0.16", "a skin with no accent call gives gold")
+
+	view, seen, selectedColor = open(nil)
+	check(selectedColor() == "1.00 0.82 0.00 0.16", "without a skin the selected row is gold")
+	check(#view.professions.rows == 17, "without a skin, 17 professions fit")
+	check(#madeWith(seen, "InsetFrameTemplate") == 2, "without a skin the panels use Blizzard's inset")
+	check(#madeWith(seen, "UIPanelButtonTemplate") == 16, "and the buttons Blizzard's button")
+	ns.UI.Window.Reset()
+	restore()
+end
+
+prof_window_refresh()
+prof_window_focus()
+prof_window_skin()
 
 local function hooks()
 	print("scenario hooks")
@@ -1330,12 +1623,17 @@ local function virtual_list()
 	print("scenario virtual_list")
 	local H, nilLine = 20, false
 	local parent = env.CreateFrame("Frame")
-	local barSeen, template
+	local barSeen, template, hidesIdleBar
 	local realCreate = env.CreateFrame
 	env.CreateFrame = function(kind, name, p, tpl)
 		local f = realCreate(kind, name, p, tpl)
 		if kind == "ScrollFrame" then
-			template, f.ScrollBar = tpl, { bar = true }
+			template = tpl
+			f.ScrollBar = {
+				SetHideIfUnscrollable = function(_, hide)
+					hidesIdleBar = hide
+				end,
+			}
 		end
 		return f
 	end
@@ -1360,6 +1658,7 @@ local function virtual_list()
 	local frame = list.frame
 	check(template == "ScrollFrameTemplate", "the list uses Blizzard's ScrollFrameTemplate")
 	check(barSeen ~= nil and barSeen == frame.ScrollBar, "the skin's ScrollBar receives the scroll frame's bar")
+	check(hidesIdleBar == true, "a bar with nothing to scroll hides")
 	check(list.rows[1].__parent == frame, "rows sit on the scroll frame, so hiding it hides them")
 	local function shown()
 		local out = {}

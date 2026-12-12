@@ -66,6 +66,17 @@ function UI.Skinned()
 	return skin ~= nil
 end
 
+-- The player's live accent colour (r, g, b), or gold when no skin can tell.
+function UI.Accent()
+	if skin and skin.GetAccentColor then
+		local ok, r, g, b = pcall(skin.GetAccentColor)
+		if ok and r and g and b then
+			return r, g, b
+		end
+	end
+	return 1, 0.82, 0
+end
+
 -- The skin arrives after login (never, when the player turned skinning off); the window reads it when it is built.
 function UI.SkinRegister()
 	if not skinRegistered and EllesmereUI and EllesmereUI.RegisterSkin then

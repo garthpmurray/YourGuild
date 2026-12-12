@@ -6,7 +6,6 @@ local Index = {}
 ns.Prof.Index = Index
 local L = ns.L
 local MIN_QUERY = 2
-Index.MAX_RESULTS = 50 -- results Search returns and the page shows
 local MAX_PROFS, MAX_RECIPES = 20, 2000 -- per record: records come from any guildmate
 ---@type table, table
 local roster, alts = {}, {}
@@ -271,8 +270,9 @@ function Index.CraftersFor(itemID)
 	end
 	return crafterList(owners)
 end
--- Entries matching query (and skillLine when given), sorted by name. A short query matches all when wide is set.
-local function find(query, skillLine, wide)
+-- Entries matching query (and skillLine when given), sorted by name; a short query matches all.
+-- They are shared (callers must not change them); crafters are worked out on request by Crafters.
+function Index.List(query, skillLine)
 	local q = type(query) == "string" and query:match("^%s*(.-)%s*$") or ""
 	local link = q:match("|Hitem:(%d+)")
 	local hits = {}
@@ -281,12 +281,10 @@ local function find(query, skillLine, wide)
 	q = q:lower()
 	for _, e in ipairs(entries) do
 		if skillLine == nil or e.skillLine == skillLine then
-			local hit
+			local hit = short
 			if link then
 				hit = e.kind == "item" and e.id == link
-			elseif short then
-				hit = wide
-			else
+			elseif not short then
 				hit = (e.ilower and e.ilower:find(q, 1, true)) or (e.rlower and e.rlower:find(q, 1, true))
 			end
 			if hit then
@@ -303,30 +301,7 @@ local function find(query, skillLine, wide)
 	end)
 	return hits
 end
--- Shared entries (callers must not change them); crafters are worked out on request by Crafters.
-function Index.List(query, skillLine)
-	return find(query, skillLine, true)
-end
 function Index.Crafters(e)
 	local crafters = crafterList(e.owners)
 	return crafters, mayCraft(e, crafters)
-end
-function Index.Search(query)
-	local hits = find(query)
-	local out = {}
-	-- Capped: more is a too-broad query, and each result costs a crafter sort. #hits lets the page say so.
-	for i = 1, math.min(#hits, Index.MAX_RESULTS) do
-		local e = hits[i]
-		local crafters, may = Index.Crafters(e)
-		out[i] = {
-			kind = e.kind,
-			id = e.id,
-			recipeID = e.recipeID,
-			skillLine = e.skillLine,
-			name = e.name,
-			crafters = crafters,
-			mayCraft = may,
-		}
-	end
-	return out, #hits
 end
