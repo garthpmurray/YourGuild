@@ -13,6 +13,12 @@ local function usable(v)
 	return type(v) == "number" and not issecretvalue(v)
 end
 
+-- False for a recipe known to belong to another profession.
+local function belongs(id, line)
+	local known = ns.Prof.CatalogLine and ns.Prof.CatalogLine[id]
+	return known == nil or known == line
+end
+
 -- { [skillLineID] = { r = rank, m = maxRank } }, secondary professions included.
 function Scan.Professions()
 	local p = {}
@@ -49,7 +55,8 @@ end
 function Scan.Recipes(prev)
 	local T = C_TradeSkillUI
 	local line = Scan.OwnLine()
-	if not line then
+	-- While the window switches professions the list can still be the previous one's.
+	if not line or (T.IsDataSourceChanging and T.IsDataSourceChanging()) then
 		return prev
 	end
 	-- The call Blizzard itself makes (Blizzard_ProfessionsTemplates/Blizzard_Professions.lua:847).
@@ -67,7 +74,7 @@ function Scan.Recipes(prev)
 		recipes[id], total = item, total + 1
 	end
 	for _, id in ipairs(ids or {}) do
-		if usable(id) then
+		if usable(id) and belongs(id, line) then
 			local info = T.GetRecipeInfo(id)
 			if info and info.learned == true then -- == true also skips secret values
 				if recipes[id] == nil then
@@ -106,7 +113,12 @@ function Scan.Record(prev)
 	local k = {}
 	for line, recipes in pairs(Scan.Recipes(prev and prev.k or {})) do
 		if p[line] then -- a dropped profession loses its recipes with its p entry
-			k[line] = recipes
+			k[line] = {}
+			for id, item in pairs(recipes) do
+				if belongs(id, line) then -- also drops what earlier versions stored under the wrong profession
+					k[line][id] = item
+				end
+			end
 		end
 	end
 	return { p = p, k = k }

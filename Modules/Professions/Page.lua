@@ -5,17 +5,20 @@ ns.Prof = ns.Prof or {}
 local Page = {}
 ns.Prof.Page = Page
 local L, UI = ns.L, ns.UI
-local Lines = ns.Prof.Lines
+local Index, Lines = ns.Prof.Index, ns.Prof.Lines
 
 local TYPING_DELAY = 0.25
+local WHITE, GREY = { 1, 1, 1 }, { 0.5, 0.5, 0.5 }
 local DOT = { online = { 0.2, 0.9, 0.2 }, alt = { 0.95, 0.8, 0.2 }, offline = { 0.5, 0.5, 0.5 } }
 
--- The content area is 836 wide and 488 high with a skin, 464 without; a list's scroll bar needs SCROLLBAR beside it.
-local ROWH, SCROLLBAR = 26, 26
+-- The content area is 836 wide and 568 high with a skin, 544 without.
+local ROWH, PROF_ROWH = 26, 32
 local SIDE_W, RIGHT_X, RIGHT_W = 190, 200, 636
-local BAR_H, HEADER_H, PANEL_Y = 40, 20, 328
-local RECIPE_ROWS, MEMBER_ROWS, PANEL_ROWS = 10, 16, 4
+local BAR_H, HEADER_H, PANEL_Y = 40, 20, 354
+local PROF_ROWS, RECIPE_ROWS, PANEL_ROWS = 16, 11, { 3, 4 } -- All, 3 headings, 12 professions; the panel without and with a skin
 local ICON_X, NAME_X, WHO_X = 6, 32, 430 -- inside a row
+local PERSON_H, REAGENT_H, TITLE_H, LISTS_Y = 34, 28, 46, 66 -- the panel: crafters left, reagents right
+local CRAFTERS_W, REAGENTS_X = 330, 384
 
 local view
 
@@ -38,6 +41,12 @@ local function makeButton(parent, text, w, h, kind)
 	end
 	button:SetText(text)
 	UI.Skin(kind, button)
+	if skinned then
+		button:SetPushedTextOffset(1, -1)
+		if kind == "Tab" then -- the skin gives buttons a hover look, but not tabs
+			UI.Hover(button)
+		end
+	end
 	return button
 end
 
@@ -56,18 +65,24 @@ local function makeIcon(parent)
 	return icon
 end
 
--- What every row has: the selection behind it, an icon and a name. onClick(line) runs on a left click.
+-- What every row has: the selection behind it, a light under the mouse, an icon and a name. onClick(line) runs on a left
+-- click.
 local function baseRow(row, onClick)
 	row.selected = row:CreateTexture(nil, "BACKGROUND")
 	row.selected:SetAllPoints()
+	row.bar = row:CreateTexture(nil, "BORDER")
+	row.bar:SetPoint("TOPLEFT")
+	row.bar:SetPoint("BOTTOMLEFT")
+	row.bar:SetWidth(3)
+	row:EnableMouse(true)
+	row.hover = UI.Hover(row)
 	row.icon = makeIcon(row)
 	row.name = makeText(row, "GameFontHighlight", 1, 1, 1)
 	row.info = makeText(row, "GameFontDisableSmall", 0.5, 0.5, 0.5)
 	row.info:SetJustifyH("RIGHT")
 	if onClick then
-		row:EnableMouse(true)
 		row:SetScript("OnMouseDown", function(self, button)
-			if button == "LeftButton" then
+			if button == "LeftButton" and not (IsModifiedClick() and self.hasTip) then
 				onClick(self.line)
 			end
 		end)
@@ -76,77 +91,245 @@ end
 
 local function drawSelected(row, on)
 	row.selected:SetShown(on)
+	row.bar:SetShown(on)
 	if on then
 		local r, g, b = UI.Accent()
-		row.selected:SetColorTexture(r, g, b, 0.16)
+		row.selected:SetColorTexture(r, g, b, 0.35)
+		row.bar:SetColorTexture(r, g, b, 1)
 	end
 end
 
--- A row of the main list or the panel: a recipe, a person, a heading or a note.
+-- The game's own tooltip for a recipe's item, or for the spell when it makes none.
+local function showTip(owner, entry)
+	GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
+	if entry.kind == "item" then
+		GameTooltip:SetItemByID(entry.id)
+	else
+		GameTooltip:SetSpellByID(entry.recipeID)
+	end
+	GameTooltip:Show()
+end
+
+-- entryOf(frame) is what the frame shows now, nil for nothing.
+local function tipOnHover(frame, entryOf)
+	frame.hasTip = true
+	frame:EnableMouse(true)
+	-- Shift, Ctrl or Alt: the game's own item click (link in chat, dressing room), which other addons add to as well.
+	frame:HookScript("OnMouseDown", function(self, button)
+		local entry = button == "LeftButton" and IsModifiedClick() and entryOf(self)
+		if entry then
+			---@diagnostic disable-next-line: undefined-global
+			HandleModifiedItemClick(Lines.Link(entry))
+		end
+	end)
+	frame:SetScript("OnEnter", function(self)
+		local entry = entryOf(self)
+		if entry then
+			showTip(self, entry)
+		end
+	end)
+	frame:SetScript("OnLeave", function()
+		GameTooltip:Hide()
+	end)
+end
+
+-- A row drawn anew under the mouse (scrolling) shows its new line's tooltip.
+local function refreshTip(frame, entry)
+	if GameTooltip:IsOwned(frame) then
+		if entry then
+			showTip(frame, entry)
+		else
+			GameTooltip:Hide()
+		end
+	end
+end
+
+-- A row of the main list: a recipe, a heading or a note.
 local function lineRow(row, onClick)
 	baseRow(row, onClick)
+	tipOnHover(row, function(self)
+		return self.line.kind == "recipe" and self.line.entry or nil
+	end)
+	row.band = row:CreateTexture(nil, "BACKGROUND") -- behind a group's heading
+	row.band:SetAllPoints()
+	row.band:SetColorTexture(1, 1, 1, 0.05)
+	row.toggle = row:CreateTexture(nil, "ARTWORK")
+	row.toggle:SetSize(14, 14)
+	row.toggle:SetPoint("LEFT", row, "LEFT", ICON_X + 3, 0)
 	row.dot = row:CreateTexture(nil, "ARTWORK")
 	row.dot:SetSize(8, 8)
+	row.dot:SetPoint("LEFT", row, "LEFT", WHO_X - 14, 0)
 	row.who = makeText(row, "GameFontHighlight", 1, 1, 1)
 	row.who:SetPoint("LEFT", row, "LEFT", WHO_X, 0)
 	row.who:SetPoint("RIGHT", row, "RIGHT", 0, 0)
-	row.button = makeButton(row, L.WHISPER, 72, ROWH - 4, "Button")
-	row.button:SetPoint("RIGHT", row, "RIGHT", 0, 0)
-	row.button:SetScript("OnClick", function()
-		Lines.Whisper(row.line)
-	end)
 	row.info:SetPoint("LEFT", row, "LEFT", 220, 0)
-	row.info:SetPoint("RIGHT", row.button, "LEFT", -6, 0)
+	row.info:SetPoint("RIGHT", row, "RIGHT", -8, 0)
+	row.info:SetTextColor(0.7, 0.7, 0.7)
 end
 
 local function drawLine(row, line, recipeID)
 	row.line = line
 	local kind = line.kind
-	local recipe, person = kind == "recipe", kind == "crafter" or kind == "member"
-	drawSelected(row, recipe and line.entry.recipeID == recipeID)
+	local recipe, group = kind == "recipe", kind == "group"
+	refreshTip(row, recipe and line.entry or nil)
+	row.band:SetShown(group)
+	row.toggle:SetShown(group)
+	local selected = recipe and line.entry.recipeID == recipeID
+	drawSelected(row, selected)
+	row.hover:SetShown(recipe or group)
 	row.icon:SetShown(recipe)
-	row.info:SetShown(person)
-	row.button:SetShown(person and Lines.WhisperTarget(line) ~= nil)
-	local dotX, status = ICON_X, line.status
+	row.info:SetShown(group)
+	local status
 	local nameX, nameRight = ICON_X, WHO_X + 170
 	local who
+	local known = true
 	if recipe then
-		row.icon:SetTexture(line.icon)
+		row.icon:SetTexture(Lines.Icon(line))
 		nameX, nameRight = NAME_X, WHO_X - 24
 		local crafters = Lines.CraftersOf(line)
 		local first = crafters[1]
 		if first then
 			who = Lines.Name(first.guid)
 			who = #crafters > 1 and L.CRAFTER_MORE_FMT:format(who, #crafters - 1) or who
-			dotX, status = WHO_X - 14, first.status
+			status = first.status
+		else
+			known, who = false, L.NO_CRAFTER
 		end
-	elseif person then
-		nameX, nameRight = ICON_X + 14, 214
-		row.info:SetText(Lines.Info(line))
+		row.icon:SetAlpha(known and 1 or 0.5)
+		row.who:SetTextColor(unpack((known or selected) and WHITE or GREY))
+	elseif group then
+		nameX, nameRight = NAME_X, 214
+		row.info:SetText(line.detail)
+		row.toggle:SetTexture("Interface\\Buttons\\UI-" .. (line.open and "Minus" or "Plus") .. "Button-Up")
 	end
 	row.who:SetShown(who ~= nil)
 	row.who:SetText(who or "")
 	row.dot:SetShown(status ~= nil)
 	if status then
-		row.dot:SetPoint("LEFT", row, "LEFT", dotX, 0)
 		row.dot:SetColorTexture(unpack(DOT[status]))
 	end
 	row.name:SetPoint("LEFT", row, "LEFT", nameX, 0)
 	row.name:SetPoint("RIGHT", row, "LEFT", nameRight, 0)
-	row.name:SetText(person and Lines.Name(line.guid) or line.text)
-	if kind == "prof" then
+	row.name:SetText(line.text)
+	if group then
 		row.name:SetTextColor(1, 0.82, 0)
-	elseif recipe or person then
-		row.name:SetTextColor(1, 1, 1)
 	else
-		row.name:SetTextColor(0.5, 0.5, 0.5)
+		row.name:SetTextColor(unpack(recipe and (known or selected) and WHITE or GREY))
 	end
+end
+
+-- A row of the panel's left side: someone who can make the recipe, or a note. Two lines, like the professions.
+local function personRow(row)
+	baseRow(row)
+	row.dot = row:CreateTexture(nil, "ARTWORK")
+	row.dot:SetSize(8, 8)
+	row.dot:SetPoint("LEFT", row, "LEFT", ICON_X, 7)
+	row.button = makeButton(row, L.WHISPER, 72, ROWH - 4, "Button")
+	row.button:SetPoint("RIGHT")
+	row.button:SetScript("OnClick", function()
+		Lines.Whisper(row.line)
+	end)
+	row.you = makeText(row, "GameFontDisable", 0.5, 0.5, 0.5)
+	row.you:SetPoint("RIGHT", row, "RIGHT", -8, 0)
+	row.you:SetText(L.YOU)
+	row.info:SetJustifyH("LEFT")
+	row.may = makeText(row, "GameFontDisableSmall", 0.6, 0.6, 0.6)
+	row.may:SetPoint("LEFT", row, "LEFT", ICON_X, 0)
+	row.may:SetPoint("RIGHT")
+	row.may:SetWordWrap(true)
+	row.icon:Hide()
+	drawSelected(row, false)
+end
+
+local function drawPerson(row, line)
+	row.line = line
+	local crafter, may = line.kind == "crafter", line.kind == "may"
+	local me, whisper = crafter and Lines.IsMe(line), crafter and Lines.WhisperTarget(line) ~= nil
+	row.hover:SetShown(crafter)
+	row.dot:SetShown(crafter)
+	if crafter then
+		row.dot:SetColorTexture(unpack(DOT[line.status]))
+	end
+	row.button:SetShown(whisper)
+	row.you:SetShown(me and not whisper)
+	local x, right = crafter and ICON_X + 14 or ICON_X, (whisper or me) and -78 or 0
+	for text, y in pairs({ [row.name] = 7, [row.info] = -8 }) do
+		text:SetPoint("LEFT", row, "LEFT", x, y)
+		text:SetPoint("RIGHT", row, "RIGHT", right, y)
+		text:SetShown(not may)
+	end
+	row.name:SetText(crafter and Lines.Name(line.guid) or line.text)
+	row.info:SetText(crafter and Lines.Info(line) or line.detail or "")
+	row.may:SetShown(may)
+	row.may:SetText(may and line.text or "")
+end
+
+-- A row of the panel's right side.
+local function reagentRow(row)
+	baseRow(row)
+	row.icon:SetSize(22, 22)
+	row.info:SetFontObject("GameFontHighlight")
+	row.info:SetPoint("RIGHT", row, "RIGHT", -6, 0)
+	row.name:SetPoint("LEFT", row, "LEFT", NAME_X + 2, 0)
+	row.name:SetPoint("RIGHT", row.info, "LEFT", -8, 0)
+	drawSelected(row, false)
+	tipOnHover(row, function(self)
+		return { kind = "item", id = self.line.id }
+	end)
+end
+
+local function drawReagent(row, r)
+	row.line = r
+	local name, count, enough = Lines.Reagent(r)
+	row.icon:SetTexture(r.icon)
+	row.name:SetText(name)
+	row.info:SetText(count)
+	row.info:SetTextColor(unpack(enough and DOT.online or GREY))
+	refreshTip(row, { kind = "item", id = r.id })
+end
+
+-- The panel's title: the item large, in its quality colour, on a wash of it like the game's loot pop-ups.
+local function makeHeading(parent)
+	local heading = CreateFrame("Frame", nil, parent)
+	heading:SetPoint("TOPLEFT", parent, "TOPLEFT", 1, -1)
+	heading:SetPoint("TOPRIGHT", parent, "TOPRIGHT", -1, -1)
+	heading:SetHeight(TITLE_H)
+	heading.wash = heading:CreateTexture(nil, "BACKGROUND")
+	heading.wash:SetAllPoints()
+	heading.wash:SetColorTexture(1, 1, 1, 1)
+	heading.icon = makeIcon(heading)
+	heading.icon:SetSize(36, 36)
+	heading.name = makeText(heading, "GameFontNormalLarge", 1, 1, 1)
+	heading.name:SetPoint("TOPLEFT", heading.icon, "TOPRIGHT", 10, -2)
+	heading.name:SetPoint("RIGHT", heading, "RIGHT", -8, 0)
+	heading.source = makeText(heading, "GameFontHighlightSmall", 0.7, 0.7, 0.7)
+	heading.source:SetPoint("BOTTOMLEFT", heading.icon, "BOTTOMRIGHT", 10, 2)
+	tipOnHover(heading, function(self)
+		return self.entry
+	end)
+	return heading
+end
+
+local function drawHeading(heading, line)
+	heading.entry = line.entry
+	heading.icon:SetTexture(Lines.Icon(line))
+	heading.name:SetText(line.text)
+	heading.source:SetText(Lines.Source(line.entry))
+	local r, g, b = Lines.QualityColor(line.entry)
+	if not r then
+		r, g, b = 1, 1, 1
+	end
+	local function lighter(v) -- the game's blue and purple are too dark for a title on a wash of themselves
+		return v + (1 - v) * 0.4
+	end
+	heading.name:SetTextColor(lighter(r), lighter(g), lighter(b))
+	heading.wash:SetGradient("HORIZONTAL", CreateColor(r, g, b, 0.1), CreateColor(r, g, b, 0))
 end
 
 local function makeBox(parent)
 	local skinned = UI.Skinned()
 	local box = CreateFrame("EditBox", nil, parent, "InputBoxTemplate")
-	box:SetSize(430, 24)
+	box:SetSize(RIGHT_W - (skinned and 0 or 6), 24)
 	box:SetPoint("TOPLEFT", parent, "TOPLEFT", RIGHT_X + (skinned and 0 or 6), -8) -- Blizzard's art starts 5 to the left
 	box:SetAutoFocus(false)
 	box:SetMaxLetters(255) -- a full item link is longer than 60
@@ -156,11 +339,38 @@ local function makeBox(parent)
 	if skinned then
 		box:SetTextInsets(8, 8, 0, 0)
 	end
+	UI.Hover(box)
+	local focus = box:CreateTexture(nil, "OVERLAY") -- an accent line under the box while it has the keyboard
+	focus:SetPoint("BOTTOMLEFT")
+	focus:SetPoint("BOTTOMRIGHT")
+	focus:SetHeight(1)
+	focus:Hide()
+	box:HookScript("OnEditFocusGained", function()
+		focus:SetColorTexture(UI.Accent())
+		focus:Show()
+	end)
+	box:HookScript("OnEditFocusLost", function()
+		focus:Hide()
+	end)
 	local hint = makeText(box, "GameFontDisable", 0.5, 0.5, 0.5)
 	hint:SetText(L.SEARCH_HINT)
 	hint:SetPoint("LEFT", box, "LEFT", skinned and 8 or 2, 0)
 	return box, hint
 end
+
+-- For Strip, which puts the same search on Blizzard's window.
+Page.widgets = {
+	baseRow = baseRow,
+	drawSelected = drawSelected,
+	makeBox = makeBox,
+	makeButton = makeButton,
+	makePanel = makePanel,
+	refreshTip = refreshTip,
+	tipOnHover = tipOnHover,
+	DOT = DOT,
+	GREY = GREY,
+	WHITE = WHITE,
+}
 
 function Page.Refresh()
 	if view then
@@ -182,54 +392,71 @@ local hooked -- once per session: a rebuilt page is reached through view
 
 function Page.build(parent)
 	-- Also skillLine (nil: all professions), recipeID, and wanted: a skillLine asked for before anyone is known to have it.
-	local state = { view = "recipes", query = "" }
-	local professions, main, panel, render
+	-- closed: the headings whose recipes are hidden.
+	local state = { query = "", closed = {} }
+	local professions, main, panel, reagents, render
 	local typing = 0
 
 	local box, hint = makeBox(parent)
-	local switch = {}
-	for i, key in ipairs({ "recipes", "crafters" }) do
-		local button = makeButton(parent, key == "recipes" and L.RECIPES or L.CRAFTERS, 90, 24, "Tab")
-		button:SetPoint("TOPRIGHT", parent, "TOPLEFT", RIGHT_X + RIGHT_W - (2 - i) * 94, -8)
-		button:SetScript("OnClick", function()
-			state.view = key
-			render(true)
-		end)
-		switch[key] = button
-	end
 
 	local side = makePanel(parent)
 	side:SetPoint("TOPLEFT")
 	side:SetPoint("BOTTOMLEFT")
 	side:SetWidth(SIDE_W)
-	local sideW = SIDE_W - 4 - SCROLLBAR
 	professions = UI.List(side, {
-		rowHeight = ROWH,
-		rows = UI.Skinned() and 18 or 17,
+		rowHeight = PROF_ROWH,
+		rows = PROF_ROWS,
 		create = function(row)
 			baseRow(row, function(line)
-				state.skillLine, state.wanted, state.recipeID = line.skillLine, nil, nil
-				render(true)
+				if line.kind ~= "section" then
+					state.skillLine, state.wanted, state.recipeID = line.skillLine, nil, nil
+					render(true)
+				end
 			end)
-			row.info:SetPoint("RIGHT", row, "RIGHT", -4, 0)
-			row.name:SetPoint("RIGHT", row.info, "LEFT", -4, 0)
+			row.share = makeText(row, "GameFontHighlightSmall", 1, 1, 1)
+			row.share:SetPoint("RIGHT", row, "RIGHT", -8, 0)
+			row.info:SetPoint("LEFT", row, "LEFT", NAME_X, -8)
+			row.info:SetPoint("RIGHT", row.share, "LEFT", -4, -8)
+			row.info:SetJustifyH("LEFT")
+			row.section = makeText(row, "GameFontNormalSmall", 1, 0.82, 0)
+			row.section:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", ICON_X, 5) -- low in its row: the gap above parts the sections
 		end,
 		draw = function(row, line)
 			row.line = line
-			drawSelected(row, line.skillLine == state.skillLine)
-			row.icon:SetShown(line.icon ~= nil)
+			local section = line.kind == "section"
+			local selected = not section and line.skillLine == state.skillLine
+			drawSelected(row, selected)
+			for _, part in ipairs({ row.icon, row.name, row.info, row.hover }) do
+				part:SetShown(not section)
+			end
+			row.section:SetShown(section)
+			row.share:SetText(line.share or "")
+			if section then
+				row.section:SetText(line.text)
+				row.share:SetTextColor(unpack(GREY))
+				row.share:SetPoint("RIGHT", row, "RIGHT", -8, -7)
+				return
+			end
+			-- Bright rows are the professions you have; a bright share is one above zero.
+			local shade = (selected or line.mine or line.kind == "all") and 1 or 0.6
 			row.icon:SetTexture(line.icon)
-			row.name:SetPoint("LEFT", row, "LEFT", line.icon and NAME_X or ICON_X, 0)
+			row.icon:SetAlpha(shade)
+			row.name:SetPoint("LEFT", row, "LEFT", NAME_X, 7)
+			row.name:SetPoint("RIGHT", row.share, "LEFT", -4, 7)
 			row.name:SetText(line.text)
-			row.info:SetText(line.count or "")
+			row.name:SetTextColor(shade, shade, shade)
+			row.info:SetText(line.detail)
+			row.info:SetTextColor(unpack(selected and WHITE or GREY))
+			row.share:SetPoint("RIGHT", row, "RIGHT", -8, 0)
+			row.share:SetTextColor(unpack((selected or line.known > 0) and WHITE or GREY))
 		end,
 	})
-	professions.frame:SetPoint("TOPLEFT", side, "TOPLEFT", 4, -10)
-	professions.frame:SetWidth(sideW)
+	professions.frame:SetPoint("TOPLEFT", side, "TOPLEFT", 4, -8)
+	professions.frame:SetWidth(SIDE_W - 8) -- every row fits, so no room is kept for a scroll bar
 
 	local header = CreateFrame("Frame", nil, parent)
 	header:SetPoint("TOPLEFT", parent, "TOPLEFT", RIGHT_X, -BAR_H)
-	header:SetSize(RIGHT_W - SCROLLBAR, HEADER_H)
+	header:SetSize(RIGHT_W - UI.ScrollBarRoom(), HEADER_H)
 	for _, column in ipairs({ { L.RECIPES, ICON_X }, { L.CRAFTERS, WHO_X } }) do
 		local label = makeText(header, "GameFontNormalSmall", 1, 0.82, 0)
 		label:SetPoint("LEFT", header, "LEFT", column[2], 0)
@@ -239,26 +466,36 @@ function Page.build(parent)
 	local panelFrame = makePanel(parent)
 	panelFrame:SetPoint("TOPLEFT", parent, "TOPLEFT", RIGHT_X, -PANEL_Y)
 	panelFrame:SetPoint("BOTTOMRIGHT")
-	local heading = CreateFrame("Frame", nil, panelFrame)
-	heading:SetPoint("TOPLEFT", panelFrame, "TOPLEFT", 4, -2)
-	heading:SetSize(RIGHT_W - 4 - SCROLLBAR, ROWH)
-	heading.icon = makeIcon(heading)
-	heading.name = makeText(heading, "GameFontNormal", 1, 1, 1)
-	heading.name:SetPoint("LEFT", heading, "LEFT", NAME_X, 0)
-	heading.name:SetPoint("RIGHT")
-	panel = UI.List(panelFrame, { rowHeight = ROWH, rows = PANEL_ROWS, create = lineRow, draw = drawLine })
+	local heading = makeHeading(panelFrame)
+	local body = CreateFrame("Frame", nil, panelFrame)
+	body:SetAllPoints()
+	local function label(text, x)
+		local fs = makeText(body, "GameFontNormalSmall", 1, 0.82, 0)
+		fs:SetPoint("TOPLEFT", body, "TOPLEFT", x + ICON_X, -(TITLE_H + 6))
+		fs:SetText(text)
+		return fs
+	end
+	local madeBy, needed = label(L.MADE_BY, 4), label(L.REAGENTS, REAGENTS_X)
+	local rows = PANEL_ROWS[UI.Skinned() and 2 or 1]
+	panel = UI.List(body, { rowHeight = PERSON_H, rows = rows, create = personRow, draw = drawPerson })
 	panel.heading = heading
-	panel.frame:SetPoint("TOPLEFT", heading, "BOTTOMLEFT")
-	panel.frame:SetWidth(RIGHT_W - 4 - SCROLLBAR)
+	panel.frame:SetPoint("TOPLEFT", body, "TOPLEFT", 4, -LISTS_Y)
+	panel.frame:SetWidth(CRAFTERS_W)
+	reagents = UI.List(body, { rowHeight = REAGENT_H, rows = rows + 1, create = reagentRow, draw = drawReagent })
+	reagents.frame:SetPoint("TOPLEFT", body, "TOPLEFT", REAGENTS_X, -LISTS_Y)
+	reagents.frame:SetWidth(RIGHT_W - REAGENTS_X - UI.ScrollBarRoom())
 
 	-- line is the selected recipe's, nil when there is none.
 	local function showPanel(line, resetScroll)
 		heading:SetShown(line ~= nil)
 		if line then
-			heading.icon:SetTexture(line.icon)
-			heading.name:SetText(line.text)
+			drawHeading(heading, line)
 		end
+		local needs = line and Lines.Reagents(line.entry) or {}
+		madeBy:SetShown(line ~= nil)
+		needed:SetShown(#needs > 0)
 		panel:SetLines(line and Lines.Panel(line) or {}, resetScroll)
+		reagents:SetLines(needs, resetScroll)
 	end
 
 	main = UI.List(parent, {
@@ -270,6 +507,9 @@ function Page.build(parent)
 					state.recipeID = line.entry.recipeID
 					main:Redraw()
 					showPanel(line, true)
+				elseif line.kind == "group" and not Lines.IsSearch(state.query) then
+					state.closed[line.key] = not state.closed[line.key] or nil
+					render()
 				end
 			end)
 		end,
@@ -277,21 +517,28 @@ function Page.build(parent)
 			drawLine(row, line, state.recipeID)
 		end,
 	})
-	main.frame:SetWidth(RIGHT_W - SCROLLBAR)
+	main.frame:SetPoint("TOPLEFT", parent, "TOPLEFT", RIGHT_X, -(BAR_H + HEADER_H))
+	main.frame:SetWidth(RIGHT_W - UI.ScrollBarRoom())
 
-	-- Keeps the selected recipe if it is listed, else takes the first; returns its line and index, nil when none are.
-	local function selectRecipe(lines)
-		local selected, at = lines[1], 1
-		if selected.kind ~= "recipe" then
-			state.recipeID = nil
-			return nil
-		end
-		for i, line in ipairs(lines) do
-			if line.entry.recipeID == state.recipeID then
-				selected, at = line, i
+	-- Keeps the selected recipe if it is among recipes, even under a closed heading, else takes the first one shown.
+	-- Returns its line and its index in lines (nil when hidden); nil when there are no recipes.
+	local function selectRecipe(recipes, lines)
+		local selected, first, at
+		for _, line in ipairs(recipes) do
+			if line.kind == "recipe" and line.entry.recipeID == state.recipeID then
+				selected = line
 			end
 		end
-		state.recipeID = selected.entry.recipeID
+		for i, line in ipairs(lines) do
+			if line.kind == "recipe" then
+				first = first or line
+				if line == (selected or first) then
+					at = i
+				end
+			end
+		end
+		selected = selected or first
+		state.recipeID = selected and selected.entry.recipeID or nil
 		return selected, at
 	end
 
@@ -300,7 +547,7 @@ function Page.build(parent)
 		local list, known = Lines.Professions(), false
 		for _, line in ipairs(list) do
 			if state.wanted and line.skillLine == state.wanted then
-				state.skillLine, state.wanted, state.recipeID = state.wanted, nil, nil
+				state.skillLine, state.wanted, state.recipeID = state.wanted, nil, state.wantedRecipe
 				resetScroll = true
 			end
 			known = known or line.skillLine == state.skillLine
@@ -310,25 +557,12 @@ function Page.build(parent)
 		end
 		professions:SetLines(list)
 
-		local recipes, selectedAt = state.view == "recipes", nil
-		for key, button in pairs(switch) do
-			button:SetEnabled(key ~= state.view)
-			UI.Skin("SetTabSelection", button, key == state.view)
-		end
-		header:SetShown(recipes)
-		panelFrame:SetShown(recipes)
-		main.frame:SetPoint("TOPLEFT", parent, "TOPLEFT", RIGHT_X, -(BAR_H + (recipes and HEADER_H or 0)))
-		if recipes then
-			local lines = Lines.Recipes(state.query, state.skillLine)
-			local before = state.recipeID
-			local selected
-			selected, selectedAt = selectRecipe(lines) -- first: drawing the rows marks it
-			main:SetLines(lines, resetScroll)
-			showPanel(selected, resetScroll or state.recipeID ~= before)
-		else
-			main:SetLines(Lines.Members(state.skillLine), resetScroll)
-		end
-		main:SetRows(recipes and RECIPE_ROWS or MEMBER_ROWS)
+		local found = Lines.Recipes(state.query, state.skillLine)
+		local lines = Lines.Grouped(found, state.skillLine, not Lines.IsSearch(state.query) and state.closed or nil)
+		local before = state.recipeID
+		local selected, selectedAt = selectRecipe(found, lines) -- first: drawing the rows marks it
+		main:SetLines(lines, resetScroll)
+		showPanel(selected, resetScroll or state.recipeID ~= before)
 		if resetScroll and selectedAt then
 			main:ShowLine(selectedAt)
 		end
@@ -340,7 +574,7 @@ function Page.build(parent)
 		if not userInput then
 			return
 		end
-		state.view, state.query, state.wanted, state.recipeID = "recipes", text, nil, nil
+		state.query, state.wanted, state.recipeID = text, nil, nil
 		typing = typing + 1
 		local mine = typing
 		C_Timer.After(TYPING_DELAY, function()
@@ -353,8 +587,14 @@ function Page.build(parent)
 	parent:HookScript("OnShow", function()
 		render()
 	end)
+	parent:RegisterEvent("BAG_UPDATE_DELAYED") -- the panel counts the reagents you have
+	parent:HookScript("OnEvent", function(_, event)
+		if event == "BAG_UPDATE_DELAYED" and parent:IsVisible() then
+			reagents:Redraw()
+		end
+	end)
 
-	view = { professions = professions, main = main, panel = panel }
+	view = { professions = professions, main = main, panel = panel, reagents = reagents }
 
 	function view.SetFilter(filter)
 		if type(filter) == "string" then
@@ -369,7 +609,7 @@ function Page.build(parent)
 		else
 			return
 		end
-		state.view, state.recipeID = "recipes", nil
+		state.recipeID, state.wantedRecipe = filter.recipeID, filter.recipeID -- selected if the list has it
 		typing = typing + 1 -- drops a search still waiting on the typing delay
 		box:SetText(state.query)
 		hint:SetShown(state.query == "")
@@ -396,9 +636,10 @@ function Page.build(parent)
 	end
 
 	function view.State()
-		return { view = state.view, query = state.query, skillLine = state.skillLine, recipeID = state.recipeID }
+		return { query = state.query, skillLine = state.skillLine, recipeID = state.recipeID }
 	end
 
+	Index.LoadNames()
 	render()
 	if not hooked and ChatFrameUtil and ChatFrameUtil.InsertLink then
 		hooked = true

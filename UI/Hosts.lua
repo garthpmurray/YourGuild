@@ -81,12 +81,31 @@ function UI.Accent()
 	return 1, 0.82, 0
 end
 
+-- A faint light over a frame while the mouse is on it, strong enough to tell from a selected row. The game shows and
+-- hides a HIGHLIGHT texture itself; the frame must take the mouse. Call it after UI.Skin, which clears textures.
+function UI.Hover(target)
+	local hover = target:CreateTexture(nil, "HIGHLIGHT")
+	hover:SetAllPoints()
+	hover:SetColorTexture(1, 1, 1, 0.12)
+	hover:SetBlendMode("ADD") -- it is drawn over the text, which must stay readable
+	return hover
+end
+
 -- The skin arrives after login (never, when the player turned skinning off); the window reads it when it is built.
 function UI.SkinRegister()
 	if not skinRegistered and EllesmereUI and EllesmereUI.RegisterSkin then
 		skinRegistered = true
 		EllesmereUI.RegisterSkin(addonName, function(S)
 			skin = S
+			if S and S.OnLooksChanged then -- what we colour ourselves follows the theme; skinned frames do so on their own
+				S.OnLooksChanged(function()
+					for _, view in pairs(views) do
+						if view.Refresh then
+							view.Refresh()
+						end
+					end
+				end)
+			end
 		end)
 	end
 end

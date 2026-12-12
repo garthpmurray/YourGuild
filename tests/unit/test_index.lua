@@ -84,6 +84,61 @@ local function base()
 	}
 end
 return {
+	test_search_order = function(t)
+		local env = base()
+		local Index, roster, alts = boot(t, env)
+		env.items = { [101] = "Silk Vest", [102] = "Bolt of Silk", [103] = "Silk Bag", [104] = "Black Silk Pack" }
+		-- The hardest is Silk Vest; only the pack (recipe 4) has a crafter.
+		env.ns.Prof.Catalog = {
+			[164] = { 1, 101, 7, 90, "", 2, 102, 7, 80, "", 3, 103, 7, 10, "", 4, 104, 7, 5, "" },
+		}
+		Index.Rebuild({ a = rec({ [164] = { [4] = 104 } }) }, roster, alts)
+		local function names(list)
+			local out = {}
+			for n, e in ipairs(list) do
+				out[n] = e.name
+			end
+			return table.concat(out, ", ")
+		end
+		t.eq(
+			names(Index.List("silk")),
+			"Black Silk Pack, Silk Bag, Silk Vest, Bolt of Silk",
+			"one someone can make, then those starting with it, then A to Z"
+		)
+		t.eq(
+			names(Index.List("", 164)),
+			"Black Silk Pack, Silk Vest, Bolt of Silk, Silk Bag",
+			"browsing stays hardest first"
+		)
+	end,
+	test_catalog = function(t)
+		local env = base()
+		local Index, roster, alts = boot(t, env)
+		env.ns.Prof.Catalog = { [164] = { 1, 100, 7, 50, "", 4, 104, 7, 60, "" }, [185] = { 3, 103, 8, 1, "" } }
+		-- 3 is a cooking recipe an earlier version also stored under 164.
+		Index.Rebuild({ a = rec({ [164] = { [1] = 100, [3] = 103 }, [185] = { [3] = 103 } }) }, roster, alts)
+		t.eq(ids(Index.List("", 164)), "item100,item104", "lists recipes nobody has, and no foreign ones")
+		t.eq(#Index.List("cooking thing")[1].owners, 1, "an owner counts once")
+		local s = Index.Stats()[164]
+		t.eq(s.known .. "/" .. s.total, "1/2")
+		t.eq(#Index.CraftersFor(104), 0, "an item nobody makes has no crafters, but is known")
+		t.eq(table.concat(env.requests, ","), "103", "only known items are asked for")
+		Index.LoadNames()
+		t.eq(table.concat(env.requests, ","), "103,104", "until the page opens")
+		env.items[104] = "Aaa"
+		env.frame.onEvent(env.frame, "ITEM_DATA_LOAD_RESULT", 104, true)
+		local list = Index.List("", 164)
+		t.eq(list[1].id .. " " .. list[2].name, "100 Aaa", "a late name shows, after the recipes someone can make")
+		Index.Rebuild({}, roster, alts)
+		t.eq(Index.List("", 164)[1].id, 104, "hardest first, before names")
+		t.eq(Index.ItemName(555), nil, "an item that isn't loaded")
+		t.eq(env.requests[#env.requests], 555, "is asked for")
+		local fired = #env.requests
+		env.items[555] = "Thread"
+		env.frame.onEvent(env.frame, "ITEM_DATA_LOAD_RESULT", 555, true)
+		t.eq(Index.ItemName(555), "Thread")
+		t.eq(#env.requests, fired, "and not again once it is there")
+	end,
 	test_item_and_recipe_name_match = function(t)
 		local env = base()
 		local Index, roster, alts = boot(t, env)

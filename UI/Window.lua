@@ -159,6 +159,7 @@ local function layoutTabs()
 				Window.Show(key)
 			end)
 			UI.Skin("Tab", button)
+			UI.Hover(button)
 			tabs[key] = button
 		end
 		button:ClearAllPoints()
@@ -176,7 +177,7 @@ local function build()
 	if not skinned then
 		ok, created = pcall(CreateFrame, "Frame", FRAME_NAME, UIParent, "ButtonFrameTemplate")
 	end
-	local close, titleBar
+	local close, titleBar, title
 	if ok then
 		frame = created
 		close = frame.CloseButton
@@ -184,7 +185,7 @@ local function build()
 		-- Skinned, or the template is unavailable: plain frame with its own title and close button.
 		frame = CreateFrame("Frame", FRAME_NAME, UIParent)
 		titleBar = CreateFrame("Frame", nil, frame)
-		local title = titleBar:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+		title = titleBar:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
 		UI.Skin("Font", title)
 		title:SetPoint("CENTER")
 		title:SetText(L.ADDON_TITLE)
@@ -208,18 +209,26 @@ local function build()
 	if titleBar then
 		-- Blizzard's border sits at level 500 and would cover the title; its own title bar is at 510, 20 high, 1 down.
 		titleBar:SetFrameLevel(510)
+		if bronze then
+			title:SetTextColor(1, 0.82, 0) -- gold, as that style's own windows have it
+		end
 		titleBar:SetHeight(bronze and 20 or 25) -- 25 is the skin's top strip
 		titleBar:SetPoint("TOPLEFT", frame, "TOPLEFT", 30, bronze and -1 or 0)
 		titleBar:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -24, bronze and -1 or 0)
 	end
 	frame:Hide()
-	frame:SetSize(860, 540)
+	frame:SetSize(860, 620)
 	local saved = savedPosition()
 	if saved then
 		frame:SetPoint(saved.point, UIParent, saved.relPoint, saved.x, saved.y)
 	else
 		frame:SetPoint("CENTER")
 	end
+	-- One piece among other windows: the border art sits hundreds of levels above our contents, so a window in between
+	-- would show through. Flattened, we draw as a single layer [speculation: unproven until seen in game].
+	frame:SetFlattensRenderLayers(true)
+	frame:SetToplevel(true) -- a click brings it to the front
+	frame:SetScript("OnShow", frame.Raise)
 	frame:SetClampedToScreen(true)
 	frame:SetMovable(true)
 	frame:EnableMouse(true)
@@ -246,6 +255,7 @@ local function build()
 	gear:SetFrameLevel(510) -- the border art sits at 500
 	if bronze then
 		close:SetFrameLevel(510)
+		close:SetPoint("TOPRIGHT", frame, "TOPRIGHT", 1, 0) -- set into the border's corner, as on Blizzard's windows
 	end
 	gear:SetScript("OnClick", UI.OpenSettings)
 	gear:SetScript("OnEnter", function(self)
@@ -265,7 +275,9 @@ local function build()
 	message:Hide()
 	layoutTabs()
 	UI.Skin("Shell", frame, { noBorder = bronze })
-	UI.Skin("CloseButton", close)
+	if not bronze then -- that border goes with Blizzard's red button, not the skin's plain X
+		UI.Skin("CloseButton", close)
+	end
 	table.insert(UISpecialFrames, FRAME_NAME) -- last: a build that fails must not leave an entry
 end
 

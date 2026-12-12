@@ -2,7 +2,7 @@
 ## AllowLoadGameType: camelot
 ## Title: Hearthstead
 ## Notes: Guild profession lookup and shared guild tools.
-## Version: 0.1.0
+## Version: 0.2.0
 ## SavedVariables: HearthsteadDB
 ## OptionalDeps: EllesmereUI
 ## AddonCompartmentFunc: Hearthstead_OnAddonCompartmentClick
@@ -28,9 +28,11 @@ UI\Hosts.lua
 UI\List.lua
 UI\Window.lua
 UI\Launchers.lua
+Modules\Professions\Catalog.lua
 Modules\Professions\Scan.lua
 Modules\Professions\Index.lua
 Modules\Professions\Lines.lua
 Modules\Professions\Page.lua
+Modules\Professions\Strip.lua
 Modules\Professions\Hooks.lua
 Modules\Professions\Professions.lua

@@ -74,6 +74,26 @@ return {
 		t.eq(k[197][2], nil)
 	end,
 
+	test_recipes_of_another_profession = function(t)
+		local env = {
+			profs = { 1, 2 },
+			info = {
+				{ name = "Tailoring", rank = 1, max = 75, line = 197 },
+				{ name = "Cooking", rank = 1, max = 75, line = 185 },
+			},
+			base = { professionID = 197 },
+			ids = { 1, 2 },
+			recipes = { [1] = { learned = true, item = 10 }, [2] = { learned = true, item = 20 } },
+		}
+		local ns = boot(t, env)
+		ns.Prof.CatalogLine = { [1] = 197, [2] = 185, [3] = 185 }
+		local k = ns.Prof.Scan.Record({ k = { [197] = { [3] = 30 }, [185] = { [3] = 30 } } }).k
+		t.eq(k[197][1], 10)
+		t.eq(k[197][2], nil, "a cooking recipe in the list is not stored under Tailoring")
+		t.eq(k[197][3], nil, "one stored earlier is removed")
+		t.eq(k[185][3], 30, "its own profession keeps it")
+	end,
+
 	test_enchant_zero_item = function(t)
 		local env = { base = { professionID = 333 }, ids = { 7 }, recipes = { [7] = { learned = true } } }
 		t.eq(boot(t, env).Prof.Scan.Recipes({})[333][7], 0)

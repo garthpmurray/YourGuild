@@ -5,6 +5,11 @@ local addonName, ns = ... -- luacheck: ignore 211
 local UI = ns.UI
 local WHEEL_ROWS = 3
 
+-- The room a list's scroll bar takes to the right of it: the skin's is a thin line, Blizzard's has arrows.
+function UI.ScrollBarRoom()
+	return UI.Skinned() and 14 or 18
+end
+
 -- opts = { rowHeight, rows, create(row), draw(row, line) }; the caller positions list.frame.
 function UI.List(parent, opts)
 	local rowHeight = opts.rowHeight
@@ -17,6 +22,9 @@ function UI.List(parent, opts)
 	local bar = scroll.ScrollBar
 	if type(bar) == "table" then
 		UI.Skin("ScrollBar", bar)
+		bar:ClearAllPoints()
+		bar:SetPoint("TOPLEFT", scroll, "TOPRIGHT", 5, 0)
+		bar:SetPoint("BOTTOMLEFT", scroll, "BOTTOMRIGHT", 5, 0)
 		bar:SetHideIfUnscrollable(true)
 	end
 

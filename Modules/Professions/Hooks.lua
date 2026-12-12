@@ -1,13 +1,14 @@
 local addonName, ns = ... -- luacheck: ignore 211
--- Hooks into Blizzard UI: a "Guild crafters" tooltip line, and a button on the profession window.
+-- Hooks into Blizzard UI: a "Crafted by" block in item tooltips, Alt-click on an item, and a tab on the profession window.
 ns.Prof = ns.Prof or {}
 local Hooks = {}
 ns.Prof.Hooks = Hooks
 local L, Core, UI = ns.L, ns.Core, ns.UI
-local Index, Scan = ns.Prof.Index, ns.Prof.Scan
+local Index, Lines, Scan = ns.Prof.Index, ns.Prof.Lines, ns.Prof.Scan
 
-local NAME, MAX_NAMES = "professions", 3
-local ICON = "Interface\\Icons\\INV_Misc_QuestionMark" -- same as the TOC IconTexture
+local NAME, MAX_NAMES = "professions", 5
+local GREEN, GREY = { 0.2, 0.9, 0.2 }, { 0.5, 0.5, 0.5 }
+local TAB_ICON = "Interface\\Icons\\INV_Misc_Book_09"
 
 local function usable(v)
 	return v ~= nil and not issecretvalue(v)
@@ -38,87 +39,104 @@ function Hooks.OnTooltip(tooltip, data)
 	if type(id) ~= "number" or issecretvalue(id) then
 		return
 	end
-	local crafters = Index.CraftersFor(id)
+	local crafters, entry = Index.CraftersFor(id)
 	if not crafters then
 		return
 	end
-	local names, seen = {}, {}
+	local people, seen = {}, {}
 	for _, c in ipairs(crafters) do
 		local name = nameOf(c)
 		if name and not seen[name] then
 			seen[name] = true
-			names[#names + 1] = name
+			people[#people + 1] = { name = name, online = c.status ~= "offline" }
 		end
 	end
-	if #names == 0 then
+	tooltip:AddLine(" ")
+	tooltip:AddDoubleLine(L.CRAFTED_BY, Lines.Source(entry), 1, 0.82, 0, 0.5, 0.5, 0.5)
+	if #people == 0 then
+		tooltip:AddLine(L.NO_CRAFTER, 0.5, 0.5, 0.5)
 		return
 	end
-	local shown = {}
-	for i = 1, math.min(#names, MAX_NAMES) do
-		shown[i] = names[i]
+	for i = 1, math.min(#people, MAX_NAMES) do
+		local shade = people[i].online and 1 or 0.5
+		local status = people[i].online and L.ONLINE or L.OFFLINE
+		tooltip:AddDoubleLine(people[i].name, status, shade, shade, shade, unpack(people[i].online and GREEN or GREY))
 	end
-	local text = table.concat(shown, ", ")
-	if #names > MAX_NAMES then
-		text = L.TOOLTIP_MORE_FMT:format(text, #names - MAX_NAMES)
+	if #people > MAX_NAMES then
+		tooltip:AddLine(L.MORE_FMT:format(#people - MAX_NAMES), 0.5, 0.5, 0.5)
 	end
-	tooltip:AddLine(L.TOOLTIP_FMT:format(text))
+	tooltip:AddLine(L.ALT_CLICK, 0.5, 0.5, 0.5)
 end
 
+-- Alt-click on an item anywhere opens the window on its recipe, with everyone who can make it, be that one or a hundred.
+function Hooks.OnItemClick(link)
+	if not IsAltKeyDown() or IsShiftKeyDown() or IsControlKeyDown() then
+		return
+	elseif not active() or Core:ModuleDB(NAME).tooltip == false then
+		return
+	end
+	local id = type(link) == "string" and not issecretvalue(link) and tonumber(link:match("|Hitem:(%d+)"))
+	local crafters, entry = Index.CraftersFor(id or 0)
+	if crafters and #crafters > 0 then
+		UI.Open(NAME, { skillLine = entry.skillLine, recipeID = entry.recipeID })
+	end
+end
+
+if HandleModifiedItemClick then ---@diagnostic disable-line: undefined-global
+	hooksecurefunc("HandleModifiedItemClick", Hooks.OnItemClick)
+end
+
+-- Addons' lines appear in the order they signed up; a frame after login puts ours at the bottom, under all the others.
 if TooltipDataProcessor and Enum and Enum.TooltipDataType then
-	TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Item, Hooks.OnTooltip)
+	local signUp = CreateFrame("Frame")
+	signUp:RegisterEvent("PLAYER_LOGIN")
+	signUp:SetScript("OnEvent", function()
+		C_Timer.After(0, function()
+			TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Item, Hooks.OnTooltip)
+		end)
+	end)
 end
 
--- Profession window button: our own plain Button, parented to Blizzard's frame, no Blizzard fields touched.
-local buttons = {}
+-- Our tab under Blizzard's on the right of the profession window, at the bottom, where theirs never reach. It is our
+-- own frame from their template: no Blizzard field is written, and it opens our window instead of a page of theirs.
+local tabs = {}
 
-function Hooks.AttachButton(frame)
-	if not frame then
-		return nil
+function Hooks.AttachTab(frame)
+	if not frame or tabs[frame] then
+		return tabs[frame]
 	end
-	if buttons[frame] then
-		return buttons[frame]
+	---@type any
+	local tab = CreateFrame("Frame", nil, frame, "LargeSideTabButtonTemplate")
+	tabs[frame] = tab
+	tab:SetPoint("BOTTOMLEFT", frame, "BOTTOMRIGHT", 0, 6)
+	tab.tooltipText = L.TAB_TOOLTIP -- shown by the template
+	if type(tab.Icon) == "table" then
+		local overviewTab = frame.ProfessionsOverviewTab
+		local theirs = overviewTab and overviewTab.Icon
+		tab.Icon:SetTexture(TAB_ICON)
+		tab.Icon:SetTexCoord(0.03125, 0.96875, 0.03125, 0.96875)
+		tab.Icon:SetSize(theirs and theirs:GetWidth() or 30, theirs and theirs:GetHeight() or 30)
 	end
-	local btn = CreateFrame("Button", nil, frame)
-	buttons[frame] = btn
-	btn:SetSize(22, 22)
-	btn:SetFrameLevel(510)
-	btn:SetNormalTexture(ICON)
-	btn:SetHighlightTexture(ICON, "ADD")
-	-- Blizzard anchors its maximize button left of the close button; sit left of whichever is outermost.
-	local anchor = frame.MaximizeMinimize or frame.CloseButton
-	if anchor then
-		btn:SetPoint("RIGHT", anchor, "LEFT", -2, 0)
-	else
-		btn:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -30, -4)
+	if tab.SetChecked then
+		tab:SetChecked(false) -- the template starts out drawn as selected
 	end
-	btn:SetScript("OnClick", function()
-		local line = active() and Scan.OwnLine()
-		if line then
-			UI.Open(NAME, { skillLine = line })
+	tab:HookScript("OnMouseUp", function(_, button, upInside)
+		if button == "LeftButton" and upInside and active() then
+			local overview = frame.BookPage and frame.BookPage:IsShown()
+			local line = not overview and Scan.OwnLine()
+			UI.Open(NAME, line and { skillLine = line } or nil)
 		end
 	end)
-	btn:SetScript("OnEnter", function(self)
-		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-		---@diagnostic disable-next-line: missing-parameter
-		GameTooltip:SetText(L.TAB_TOOLTIP)
-		GameTooltip:Show()
-	end)
-	btn:SetScript("OnLeave", function()
-		GameTooltip:Hide()
-	end)
 	local function update()
-		btn:SetShown(active() and Scan.OwnLine() ~= nil)
+		tab:SetShown(active())
 	end
 	frame:HookScript("OnShow", update)
-	btn:RegisterEvent("TRADE_SKILL_SHOW")
-	btn:RegisterEvent("TRADE_SKILL_DATA_SOURCE_CHANGED") -- view switches (linked, NPC) without hiding the frame
-	btn:SetScript("OnEvent", update)
 	update()
-	return btn
+	return tab
 end
 
 if EventUtil and EventUtil.ContinueOnAddOnLoaded then
 	EventUtil.ContinueOnAddOnLoaded("Blizzard_Professions", function()
-		Hooks.AttachButton(ProfessionsFrame)
+		Hooks.AttachTab(ProfessionsFrame)
 	end)
 end

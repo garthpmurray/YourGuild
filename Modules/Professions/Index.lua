@@ -6,10 +6,12 @@ local Index = {}
 ns.Prof.Index = Index
 local L = ns.L
 local MIN_QUERY = 2
+local NAMES_PER_FRAME = 50
 local MAX_PROFS, MAX_RECIPES = 20, 2000 -- per record: records come from any guildmate
 ---@type table, table
 local roster, alts = {}, {}
-local entries, byItem, byProf = {}, {}, {}
+local entries, byItem, byProf, stats = {}, {}, {}, {}
+local sorted = false -- entries are in list order: those someone can make first, then hardest first
 local records, recordProf = {}, {} -- the store as of the last Rebuild, and its browse rows by profession
 local requested, listeners, firePending = {}, {}, false
 local STATUS_RANK = { online = 1, alt = 2, offline = 3 }
@@ -25,6 +27,7 @@ local function itemName(id)
 end
 local function setItemName(e, name)
 	e.iname, e.ilower = name, lower(name)
+	sorted = false
 end
 -- Asks the client for an uncached item once per item id; ITEM_DATA_LOAD_RESULT fills the name in.
 local function request(id)
@@ -44,13 +47,15 @@ end
 local frame = CreateFrame("Frame")
 frame:RegisterEvent("ITEM_DATA_LOAD_RESULT")
 frame:SetScript("OnEvent", function(_, _, id, success)
-	local list = success and usable(id) and byItem[id] or nil
-	local name = list and itemName(id)
-	if not list or not name then
+	if not success or not usable(id) or not (byItem[id] or requested[id]) then
+		return
+	end
+	local name = itemName(id)
+	if not name then
 		return
 	end
 	requested[id] = nil
-	for _, e in ipairs(list) do
+	for _, e in ipairs(byItem[id] or {}) do
 		setItemName(e, name)
 	end
 	-- One batch of item results notifies listeners once.
@@ -64,6 +69,14 @@ frame:SetScript("OnEvent", function(_, _, id, success)
 end)
 function Index.OnNamesLoaded(fn)
 	listeners[#listeners + 1] = fn
+end
+-- An item's name, or nil while the client fetches it: OnNamesLoaded tells when it is there.
+function Index.ItemName(id)
+	local name = itemName(id)
+	if not name then
+		request(id)
+	end
+	return name
 end
 local function nameOf(e)
 	return e.iname or e.rname or L.RECIPE_FMT:format(e.recipeID)
@@ -132,10 +145,46 @@ local function browseRows(store, rows, rosterApi)
 	end
 	return out
 end
+-- Every recipe in the game is listed, known to someone or not; records add their owners, and recipes we don't ship.
 function Index.Rebuild(store, rosterApi, altsApi)
 	local newEntries, newByItem = {}, {} -- swapped in at the end, so an error keeps the old index
 	local byRecipe, rows = {}, {}
 	store = store or {}
+	local function add(recipeID, line)
+		local raw = C_Spell.GetSpellName(recipeID)
+		local rname = usable(raw) and raw ~= "" and raw or nil
+		local e = {
+			kind = "recipe",
+			id = recipeID,
+			recipeID = recipeID,
+			skillLine = line,
+			rname = rname,
+			rlower = lower(rname),
+			level = 0,
+			owners = {},
+		}
+		byRecipe[recipeID] = e
+		newEntries[#newEntries + 1] = e
+		return e
+	end
+	local function setItem(e, itemID)
+		e.kind, e.id = "item", itemID
+		newByItem[itemID] = newByItem[itemID] or {}
+		table.insert(newByItem[itemID], e)
+		local name = itemName(itemID)
+		if name then
+			setItemName(e, name)
+		end
+	end
+	for line, list in pairs(ns.Prof.Catalog or {}) do
+		for i = 1, #list, 5 do
+			local e = add(list[i], line)
+			e.group, e.level, e.reagents = list[i + 2], list[i + 3], list[i + 4]
+			if list[i + 1] ~= 0 then
+				setItem(e, list[i + 1]) -- not asked for here: LoadNames does that when the page opens
+			end
+		end
+	end
 	for owner, rec in pairs(store) do
 		if type(owner) == "string" and validRecord(rec) then
 			local profs = 0
@@ -148,35 +197,17 @@ function Index.Rebuild(store, rosterApi, altsApi)
 						if count >= MAX_RECIPES then
 							break
 						end
-						if num(recipeID) and num(itemID) then
+						local e = byRecipe[recipeID]
+						-- Earlier versions could also store a recipe under a second profession: only its own counts.
+						if num(recipeID) and num(itemID) and (not e or e.skillLine == line) then
 							count = count + 1
-							local e = byRecipe[recipeID]
-							if not e then
-								local raw = C_Spell.GetSpellName(recipeID)
-								local rname = usable(raw) and raw ~= "" and raw or nil
-								e = {
-									kind = "recipe",
-									id = recipeID,
-									recipeID = recipeID,
-									skillLine = line,
-									rname = rname,
-									rlower = lower(rname),
-									owners = {},
-								}
-								byRecipe[recipeID] = e
-								newEntries[#newEntries + 1] = e
-							end
+							e = e or add(recipeID, line)
 							-- Records can disagree (0 = the owner's schematic read failed): the first non-zero item wins.
 							if itemID ~= 0 and e.kind ~= "item" then
-								e.kind, e.id = "item", itemID
-								newByItem[itemID] = newByItem[itemID] or {}
-								table.insert(newByItem[itemID], e)
-								local name = itemName(itemID)
-								if name then
-									setItemName(e, name)
-								else
-									request(itemID)
-								end
+								setItem(e, itemID)
+							end
+							if e.kind == "item" and not e.iname then
+								request(e.id)
 							end
 							e.owners[#e.owners + 1] = owner -- ts is read from the store when rendering
 						end
@@ -190,7 +221,14 @@ function Index.Rebuild(store, rosterApi, altsApi)
 	end
 	local newByProf = browseRows(store, rows, rosterApi)
 	roster, alts, records, recordProf = rosterApi, altsApi, store, rows
-	entries, byItem, byProf = newEntries, newByItem, newByProf
+	entries, byItem, byProf, sorted = newEntries, newByItem, newByProf, false
+	stats = {}
+	for _, e in ipairs(entries) do
+		local s = stats[e.skillLine] or { known = 0, total = 0 }
+		stats[e.skillLine] = s
+		s.total = s.total + 1
+		s.known = s.known + (#e.owners > 0 and 1 or 0)
+	end
 end
 -- After a roster change: redo the roster-only browse rows; recipes and names are left alone.
 function Index.RefreshRoster(rosterApi)
@@ -199,6 +237,28 @@ function Index.RefreshRoster(rosterApi)
 end
 function Index.ByProfession()
 	return byProf
+end
+-- { [skillLine] = { known, total } }: recipes someone in the guild can make, of all there are.
+function Index.Stats()
+	return stats
+end
+-- Asks for the items whose names aren't loaded yet, so search finds them by name; a few each frame.
+function Index.LoadNames()
+	local ids = {}
+	for id, list in pairs(byItem) do
+		if not list[1].iname and not requested[id] then
+			ids[#ids + 1] = id
+		end
+	end
+	local function nextBatch()
+		for _ = 1, math.min(#ids, NAMES_PER_FRAME) do
+			request(table.remove(ids))
+		end
+		if #ids > 0 then
+			C_Timer.After(0, nextBatch)
+		end
+	end
+	nextBatch()
 end
 -- Online, then online as another character, then offline by most recent sighting (roster lastOnline is seconds ago).
 local function crafterList(owners)
@@ -254,14 +314,16 @@ function Index.MayCraft(e, crafters)
 	table.sort(out)
 	return out
 end
--- Cheap per-item lookup for tooltips (no search, no name sort): sorted crafters of an item, or nil when unknown.
+-- Cheap per-item lookup for tooltips (no search, no name sort): sorted crafters of an item (none when nobody can
+-- make it) and the recipe, one somebody can make if there is one; nil when no recipe makes the item.
 function Index.CraftersFor(itemID)
 	local list = byItem[itemID]
 	if not list then
 		return nil
 	end
-	local owners, seen = {}, {}
+	local owners, seen, entry = {}, {}, nil
 	for _, e in ipairs(list) do -- several recipes can make one item
+		entry = entry or (#e.owners > 0 and e) or nil
 		for _, o in ipairs(e.owners) do
 			if not seen[o] then
 				seen[o] = true
@@ -269,9 +331,10 @@ function Index.CraftersFor(itemID)
 			end
 		end
 	end
-	return crafterList(owners)
+	return crafterList(owners), entry or list[1]
 end
--- Entries matching query (and skillLine when given), sorted by name; a short query matches all.
+-- Entries matching query (and skillLine when given), those someone can make first, then hardest first as in the game's
+-- own window, then by name; a short query matches all. A search goes by name instead, those starting with it first.
 -- They are shared (callers must not change them); crafters are worked out on request by Crafters.
 function Index.List(query, skillLine)
 	local q = type(query) == "string" and query:match("^%s*(.-)%s*$") or ""
@@ -280,6 +343,25 @@ function Index.List(query, skillLine)
 	link = tonumber(link)
 	local short = not link and #q < MIN_QUERY
 	q = q:lower()
+	if not sorted then
+		for _, e in ipairs(entries) do
+			e.name = nameOf(e)
+		end
+		table.sort(entries, function(a, b)
+			local x, y = #a.owners > 0, #b.owners > 0
+			if x ~= y then
+				return x
+			end
+			if a.level ~= b.level then
+				return a.level > b.level
+			end
+			if a.name ~= b.name then
+				return a.name < b.name
+			end
+			return a.recipeID < b.recipeID
+		end)
+		sorted = true
+	end
 	for _, e in ipairs(entries) do
 		if skillLine == nil or e.skillLine == skillLine then
 			local hit = short
@@ -289,17 +371,27 @@ function Index.List(query, skillLine)
 				hit = (e.ilower and e.ilower:find(q, 1, true)) or (e.rlower and e.rlower:find(q, 1, true))
 			end
 			if hit then
-				e.name = nameOf(e)
 				hits[#hits + 1] = e
 			end
 		end
 	end
-	table.sort(hits, function(a, b)
-		if a.name ~= b.name then
-			return a.name < b.name
-		end
-		return a.recipeID < b.recipeID
-	end)
+	if not short then
+		table.sort(hits, function(a, b)
+			local x, y = #a.owners > 0, #b.owners > 0
+			if x ~= y then
+				return x
+			end
+			local m, n = a.name:lower(), b.name:lower()
+			x, y = m:find(q, 1, true) == 1, n:find(q, 1, true) == 1
+			if x ~= y then
+				return x
+			end
+			if m ~= n then
+				return m < n
+			end
+			return a.recipeID < b.recipeID
+		end)
+	end
 	return hits
 end
 function Index.Crafters(e)

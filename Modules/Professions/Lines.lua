@@ -1,5 +1,5 @@
 local addonName, ns = ... -- luacheck: ignore 211
--- What the Professions lists show, as plain line tables with no frames: professions, recipes, crafters, members.
+-- What the Professions lists show, as plain line tables with no frames: professions, recipes, crafters.
 ns.Prof = ns.Prof or {}
 local Lines = {}
 ns.Prof.Lines = Lines
@@ -8,6 +8,8 @@ local Index = ns.Prof.Index
 
 local MIN_QUERY, MAY_NAMES = 2, 3
 local UNKNOWN_ICON = 134400
+local GATHERING, SECONDARY = { [182] = true, [186] = true, [393] = true }, { [129] = true, [185] = true, [356] = true }
+local ALL_ICON = "Interface\\Icons\\INV_Misc_Book_09"
 
 local function usable(v)
 	return v ~= nil and not issecretvalue(v)
@@ -38,18 +40,6 @@ local function age(seconds)
 	return L.AGE_DAYS_FMT:format(math.floor(seconds / 86400))
 end
 
-local function statusOf(guid)
-	local m = ns.Roster.Get(guid)
-	if m and m.online then
-		return "online"
-	end
-	local via = ns.Alts.OnlineAs(guid)
-	if via then
-		return "alt", via
-	end
-	return "offline"
-end
-
 -- The character to whisper right now: the crafter, or the online character of the same player; never ourselves.
 function Lines.WhisperTarget(line)
 	if line.status == "offline" then
@@ -60,7 +50,7 @@ function Lines.WhisperTarget(line)
 end
 
 -- Item link for item entries, spell link for item-less recipes; nil when the client has none (yet).
-local function linkFor(entry)
+function Lines.Link(entry)
 	local link
 	if not entry then
 		return nil
@@ -78,7 +68,7 @@ function Lines.Whisper(line)
 		return
 	end
 	ChatFrameUtil.SendTell(name)
-	local link = linkFor(line.entry)
+	local link = Lines.Link(line.entry)
 	if link and ChatFrameUtil.InsertLink then
 		ChatFrameUtil.InsertLink(link)
 	end
@@ -106,35 +96,195 @@ local function mayCraftText(guids)
 	return L.MAY_CRAFT_FMT:format(text)
 end
 
--- "All", then each profession that has anyone, by name; count is everyone who has it, recorded or roster-only.
+local function percent(s)
+	local p = math.floor(s.known / s.total * 100)
+	return p == 0 and s.known > 0 and "<1%" or p .. "%"
+end
+
+-- How many have a profession, and whether you are one of them.
+local function crafterCount(rows)
+	local count, me, mine = #rows, UnitGUID("player"), false
+	for _, row in ipairs(rows) do
+		mine = mine or row.guid == me
+	end
+	if not mine then
+		return count == 1 and L.ONE_CRAFTER or L.CRAFTERS_FMT:format(count), false
+	elseif count == 1 then
+		return L.ONLY_YOU, true
+	end
+	return count == 2 and L.YOU_AND_ONE or L.YOU_AND_FMT:format(count - 1), true
+end
+
+-- "All", then every profession by name under the game's own split: crafting, gathering, secondary. The crafters are
+-- everyone who has it, recorded or roster-only; the share is of its recipes that someone who shares theirs can make.
 function Lines.Professions()
-	local byProf, ids = Index.ByProfession(), {}
-	for line, members in pairs(byProf) do
+	local byProf, stats = Index.ByProfession(), Index.Stats()
+	local all, lines = { known = 0, total = 0 }, {}
+	for line in pairs(byProf) do
+		lines[line] = true
+	end
+	for line, s in pairs(stats) do
+		lines[line] = true
+		all.known, all.total = all.known + s.known, all.total + s.total
+	end
+	local sections = { { text = L.CRAFTING }, { text = L.GATHERING }, { text = L.SECONDARY } }
+	for line in pairs(lines) do
+		local rows, s = byProf[line] or {}, stats[line]
+		local detail, mine = crafterCount(rows)
 		local icon = C_TradeSkillUI.GetTradeSkillTexture(line)
-		ids[#ids + 1] = {
+		table.insert(sections[GATHERING[line] and 2 or SECONDARY[line] and 3 or 1], {
+			kind = "profession",
 			skillLine = line,
 			text = profName(line),
 			icon = usable(icon) and icon or UNKNOWN_ICON,
-			count = #members,
-		}
+			count = #rows,
+			detail = detail,
+			mine = mine,
+			known = s and s.known or 0,
+			share = s and percent(s) or "",
+		})
 	end
-	table.sort(ids, function(a, b)
-		return a.text < b.text
-	end)
-	table.insert(ids, 1, { text = L.ALL })
-	return ids
+	local out = {
+		{
+			kind = "all",
+			text = L.ALL,
+			icon = ALL_ICON,
+			detail = L.KNOWN_FMT:format(all.known, all.total),
+			known = all.known,
+		},
+	}
+	for _, section in ipairs(sections) do
+		table.sort(section, function(a, b)
+			return a.text < b.text
+		end)
+		if #section > 0 then
+			-- The first heading says what the percentages under it are.
+			out[#out + 1] = { kind = "section", text = section.text, share = #out == 1 and L.RECIPES_KNOWN or nil }
+		end
+		for _, line in ipairs(section) do
+			out[#out + 1] = line
+		end
+	end
+	return out
 end
 
 function Lines.Recipes(query, skillLine)
 	local out = {}
 	for i, e in ipairs(Index.List(query, skillLine)) do
-		out[i] = { kind = "recipe", entry = e, text = e.name, icon = entryIcon(e) }
+		out[i] = { kind = "recipe", entry = e, text = e.name }
 	end
 	if #out == 0 then
-		local q = type(query) == "string" and query:match("^%s*(.-)%s*$") or ""
-		out[1] = { kind = "note", text = #q >= MIN_QUERY and L.NO_RESULTS or L.NO_RECIPES }
+		out[1] = { kind = "note", text = Lines.IsSearch(query) and L.NO_RESULTS or L.NO_RECIPES }
 	end
 	return out
+end
+
+function Lines.IsSearch(query)
+	return type(query) == "string" and #query:match("^%s*(.-)%s*$") >= MIN_QUERY
+end
+
+local function groupName(id)
+	local T = C_TradeSkillUI
+	local info = id and T.GetCategoryInfo and T.GetCategoryInfo(id) -- not in the API docs, but Blizzard's window uses it
+	local name = type(info) == "table" and info.name
+	if usable(name) and type(name) == "string" and name ~= "" then
+		return name
+	end
+	return ns.Prof.Groups[id][2]
+end
+
+-- The recipes under headings: the profession window's groups and order for one profession, professions for all of them.
+-- A single group needs no heading. closed = { [heading key] = true } leaves out what is under those headings; nil (a
+-- search) shows everything.
+function Lines.Grouped(recipes, skillLine, closed)
+	if recipes[1].kind ~= "recipe" then
+		return recipes
+	end
+	local groups, list = {}, {}
+	for _, line in ipairs(recipes) do
+		local e = line.entry
+		local id = ns.Prof.Groups and ns.Prof.Groups[e.group] and e.group or nil
+		local key = skillLine and (id or 0) or e.skillLine
+		local g = groups[key]
+		if not g then
+			g = { kind = "group", key = key, known = 0, recipes = {} }
+			if skillLine then
+				g.order, g.text = id and ns.Prof.Groups[id][1] or math.huge, id and groupName(id) or L.OTHER
+			else
+				g.order, g.text = 0, profName(key)
+			end
+			groups[key] = g
+			list[#list + 1] = g
+		end
+		g.recipes[#g.recipes + 1] = line
+		g.known = g.known + (#e.owners > 0 and 1 or 0)
+	end
+	if #list == 1 then
+		return recipes
+	end
+	table.sort(list, function(a, b)
+		if a.order ~= b.order then
+			return a.order < b.order
+		elseif a.text ~= b.text then
+			return a.text < b.text
+		end
+		return a.key < b.key
+	end)
+	local out = {}
+	for _, g in ipairs(list) do
+		g.detail = L.GROUP_FMT:format(g.known, #g.recipes)
+		g.open = not (closed and closed[g.key])
+		out[#out + 1] = g
+		for _, line in ipairs(g.open and g.recipes or {}) do
+			out[#out + 1] = line
+		end
+	end
+	return out
+end
+
+function Lines.Reagents(entry)
+	local out = {}
+	for idText, need in (entry.reagents or ""):gmatch("(%d+),(%d+)") do
+		local id = tonumber(idText)
+		---@cast id -nil
+		local icon = C_Item.GetItemIconByID(id)
+		out[#out + 1] = { id = id, need = tonumber(need), icon = usable(icon) and icon or UNKNOWN_ICON }
+	end
+	return out
+end
+
+-- A reagent's name, "have/need", and whether you have enough. Read when drawn: names load late and bags change.
+function Lines.Reagent(r)
+	local have = C_Item.GetItemCount(r.id, true, false, true) -- bags, bank and reagent bank
+	have = usable(have) and have or 0
+	return Index.ItemName(r.id) or "...", L.REAGENT_FMT:format(have, r.need), have >= r.need
+end
+
+-- "Tailoring, Bags": where the recipe is found in the game's own window.
+function Lines.Source(entry)
+	local prof = profName(entry.skillLine)
+	local group = ns.Prof.Groups and ns.Prof.Groups[entry.group] and groupName(entry.group)
+	return group and group ~= prof and L.SOURCE_FMT:format(prof, group) or prof
+end
+
+-- The item's quality colour (r, g, b); nil for a recipe that makes no item, or one not loaded yet.
+function Lines.QualityColor(entry)
+	local quality = entry.kind == "item" and C_Item.GetItemQualityByID(entry.id)
+	if type(quality) ~= "number" or issecretvalue(quality) then
+		return nil
+	end
+	local r, g, b = C_Item.GetItemQualityColor(quality)
+	return r, g, b
+end
+
+function Lines.IsMe(line)
+	return line.guid ~= nil and line.guid == UnitGUID("player")
+end
+
+-- Looked up when a row is drawn: a list can be every recipe in the game.
+function Lines.Icon(line)
+	line.icon = line.icon or entryIcon(line.entry)
+	return line.icon
 end
 
 -- Worked out once per line: sorting crafters is the costly part, and a redraw asks again.
@@ -160,68 +310,17 @@ function Lines.Panel(line)
 			entry = line.entry,
 		}
 	end
+	if #crafters == 0 then
+		out[#out + 1] = { kind = "note", text = L.NO_CRAFTER, detail = L.NO_CRAFTER_WHY }
+	end
 	if #may > 0 then
 		out[#out + 1] = { kind = "may", text = mayCraftText(may) }
 	end
 	return out
 end
 
--- Each profession (or just skillLine) as a heading, then its members by rank and name.
-function Lines.Members(skillLine)
-	local byProf, ids, out = Index.ByProfession(), {}, {}
-	for line in pairs(byProf) do
-		if not skillLine or line == skillLine then
-			ids[#ids + 1] = { line, profName(line) }
-		end
-	end
-	table.sort(ids, function(a, b)
-		return a[2] < b[2]
-	end)
-	for _, p in ipairs(ids) do
-		out[#out + 1] = { kind = "prof", text = p[2], skillLine = p[1] }
-		local list = {}
-		for i, m in ipairs(byProf[p[1]]) do
-			list[i] = { name = Lines.Name(m.guid), m = m }
-		end
-		table.sort(list, function(a, b)
-			local x, y = a.m.rank or -1, b.m.rank or -1
-			if x ~= y then
-				return x > y
-			end
-			return a.name < b.name
-		end)
-		for _, e in ipairs(list) do
-			local status, via = statusOf(e.m.guid)
-			out[#out + 1] = {
-				kind = "member",
-				guid = e.m.guid,
-				status = status,
-				via = via,
-				rank = e.m.rank,
-				recipes = e.m.recipes,
-			}
-		end
-	end
-	if #out == 0 then
-		out[1] = { kind = "note", text = L.NO_RESULTS }
-	end
-	return out
-end
-
 function Lines.Info(line)
 	local parts = {}
-	if line.kind == "member" then
-		if line.rank then
-			parts[#parts + 1] = L.RANK_FMT:format(line.rank)
-		end
-		if line.recipes then
-			parts[#parts + 1] = L.RECIPES_FMT:format(line.recipes)
-		end
-		if line.status == "alt" then
-			parts[#parts + 1] = L.ONLINE_AS_FMT:format(Lines.Name(line.via))
-		end
-		return table.concat(parts, " - ")
-	end
 	if line.status == "alt" then
 		parts[1] = L.ONLINE_AS_FMT:format(Lines.Name(line.via))
 	elseif line.status == "offline" then
