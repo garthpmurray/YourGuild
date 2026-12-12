@@ -36,10 +36,11 @@ local function world(t)
 		end
 		w.now = stop
 	end
-	function w.node(guid)
+	function w.node(guid, accept)
 		local n = { store = {} }
 		n.e = w.Sync.New({
 			self = guid,
+			accept = accept,
 			now = function()
 				return w.now
 			end,
@@ -293,5 +294,27 @@ return {
 		b.p, a.n = 1, 2
 		t.eq(Sync.Hash(a), Sync.Hash(b))
 		t.ok(Sync.Hash(a):match("^%x%x%x%x%x%x%x%x$"), "8-digit hex")
+	end,
+
+	test_accept_filters_owners = function(t)
+		local w = world(t)
+		local a = w.node("A", function(o)
+			return o ~= "GONE"
+		end)
+		a.e:Receive("B", w.rec("GONE", 5))
+		t.eq(a.store.GONE, nil, "REC about an unaccepted owner is dropped")
+		a.e:Receive("B", { t = "ANN", d = D, o = "GONE", ts = 5, h = "00000000" })
+		a.e:Receive("B", { t = "BKT", d = D, k = 1, l = { GONE = 5, KEPT = 7 } })
+		w.run(30)
+		local pulled = {}
+		for _, m in ipairs(w.sent) do
+			for _, o in ipairs(m.t == "PULL" and m.o or {}) do
+				pulled[o] = true
+			end
+		end
+		t.ok(not pulled.GONE, "never pulls an unaccepted owner")
+		t.ok(pulled.KEPT, "still pulls accepted owners from the same BKT")
+		a.e:Receive("B", w.rec("OK", 5))
+		t.eq(a.store.OK.ts, 5, "accepted owner applies")
 	end,
 }

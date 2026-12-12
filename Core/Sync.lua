@@ -137,6 +137,7 @@ Engine.__index = Engine
 -- opts = { self = guid, send = fn(msg), now = fn() -> seconds, after = fn(seconds, fn) -> cancel,
 --   random = fn() -> float in [0, 1) (math.random works), onlineCount = optional fn() -> online guildmates }
 -- Without onlineCount the relay window assumes 1 online, i.e. 2-6 s.
+-- accept = optional fn(owner) -> bool: false drops ANN/BKT entries and RECs about that owner (e.g. not on the roster).
 function Sync.New(opts)
 	return setmetatable({
 		me = opts.self,
@@ -147,6 +148,7 @@ function Sync.New(opts)
 			return 1
 		end,
 		after = opts.after,
+		accept = opts.accept,
 		domains = {},
 		queue = {},
 		deferred = {}, -- timer callbacks that came due while paused
@@ -226,7 +228,7 @@ end
 
 -- Asks for owner o's record at ts or newer, batched into one jittered PULL.
 function Engine:want(D, o, ts)
-	if o == self.me or D.dropped[o] or ts <= held(D, o) then
+	if o == self.me or D.dropped[o] or ts <= held(D, o) or (self.accept and not self.accept(o)) then
 		return
 	end
 	D.want[o] = math.max(D.want[o] or NONE, ts)
@@ -343,6 +345,9 @@ end
 function handle.REC(E, D, _, m)
 	local o, ts, h, data = m.o, m.ts, m.h, m.data
 	if type(o) ~= "string" or not isNum(ts) or type(h) ~= "string" or type(data) ~= "table" or o == E.me then
+		return
+	end
+	if E.accept and not E.accept(o) then
 		return
 	end
 	local mine = held(D, o)
