@@ -27,7 +27,7 @@ local function boot(t, env, files)
 			return { outputItemID = env.recipes[id].item }
 		end,
 	}
-	return t.load(files or { "Modules/Professions/Scan.lua" }, {
+	return t.load(files or { "YourGuild_Professions/Scan.lua" }, {
 		C_TradeSkillUI = api,
 		GetProfessions = function()
 			return unpack(env.profs or {}, 1, 5)
@@ -209,7 +209,7 @@ return {
 			return seed
 		end
 		local env = { profs = { 1, 2, 3, 4, 5 }, info = {}, recipes = {} }
-		local files = { "Core/Codec.lua", "Core/Sync.lua", "Modules/Professions/Scan.lua" }
+		local files = { "YourGuild/Core/Codec.lua", "YourGuild/Core/Sync.lua", "YourGuild_Professions/Scan.lua" }
 		local ns = boot(t, env, files)
 		local record
 		for i = 1, 5 do
@@ -234,7 +234,7 @@ return {
 			{ t = "REC", d = "prof", o = "Player-4444-0ABCDEF0", ts = 2 ^ 31 - 1, h = "ffffffff", data = record }
 		local chunks = ns.Codec.Chunk(ns.Codec.Encode(msg), string.rep("z", 16))
 		t.ok(#chunks <= ns.Codec.MAX_PARTS, #chunks .. " chunks")
-		local size = #t.lib("Hearthstead-LibSerialize"):SerializeEx({ stable = true }, record)
+		local size = #t.lib("YourGuild-LibSerialize"):SerializeEx({ stable = true }, record)
 		t.ok(size <= ns.Sync.MAX_RECORD, size .. " serialized bytes fit Sync.MAX_RECORD")
 		local rx, out = ns.Codec.NewReassembler(), nil
 		for _, c in ipairs(chunks) do

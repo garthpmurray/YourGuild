@@ -67,7 +67,7 @@ local function boot(t, members, extra)
 	for k, v in pairs(extra or {}) do
 		stubs[k] = v
 	end
-	local ns = t.load({ "Core/DB.lua", "Core/Roster.lua" }, stubs)
+	local ns = t.load({ "YourGuild/Core/DB.lua", "YourGuild/Core/Roster.lua" }, stubs)
 	function env.flush()
 		local q = env.timers
 		env.timers = {}

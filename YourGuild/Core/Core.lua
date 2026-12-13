@@ -3,6 +3,7 @@ local addonName, ns = ...
 
 local Core = {}
 ns.Core = Core
+YourGuild = ns -- feature addons build on this table (their Init.lua)
 
 local modules, byName, prepared, active = {}, {}, {}, {}
 local loggedIn = false
@@ -60,9 +61,10 @@ local function syncEvents()
 end
 
 -- Spec fields: defaults (table), schema (number, default 1), migrate(db, fromSchema),
--- sync = { domain, collect(), apply(owner, data, ts) }, page = { title, build(parent, host) },
+-- sync = { domain, collect(), apply(owner, data, ts) } (a feature's domain is declared in Domains.lua), page = { title, build(parent, host) },
 -- events = { [EVENT] = fn(...) }, onEnable(), onDisable(),
 -- PLAYER_LOGIN and ADDON_LOADED are Core's own: they are skipped as module events (use onEnable),
+-- search = true: its page's filter takes { query = text }, so a slash command search goes there,
 -- core = true: internal module, always enabled; SetEnabled refuses to disable it.
 function Core:RegisterModule(name, spec)
 	assert(not byName[name], "module registered twice: " .. tostring(name))

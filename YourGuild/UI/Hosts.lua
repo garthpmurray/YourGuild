@@ -1,10 +1,10 @@
 local addonName, ns = ...
 local L = ns.L
 
--- Views and settings. Pages live in UI/Window.lua; EllesmereUI holds only the settings module.
+-- Views and settings. Pages live in UI/Window.lua; EllesmereUI holds only the settings.
 -- page.build(parent) -> view: view.SetFilter(f), view.Refresh(), optional view.Focus().
 -- spec.settings = { { label, get(), set(on) }, ... } (extra toggles listed on the Settings page).
-local UI = {}
+local UI = { ICON = "Interface\\Icons\\INV_Misc_Book_09" } -- same as the TOC IconTexture
 ns.UI = UI
 
 local registered, skin, skinRegistered
@@ -47,7 +47,7 @@ end
 
 -- A filter for a page that is not built or is switched off waits for it.
 function UI.SetFilter(name, filter)
-	if filter == nil then
+	if name == nil or filter == nil then
 		return
 	end
 	if views[name] and ns.Core:IsEnabled(name) then
@@ -110,14 +110,17 @@ function UI.SkinRegister()
 	end
 end
 
--- Toggles shown on the Settings page, in the window and in EllesmereUI: { label, get, set }.
-function UI.SettingRows()
-	local rows = {}
+-- The settings in groups, shown alike in our window and in EllesmereUI: { key, title, rows = { { label, get, set } } }.
+-- First which features are on, then each feature's own.
+function UI.SettingGroups()
+	local features = { key = "features", title = L.FEATURES, rows = {} }
+	local groups = { features }
 	for _, m in ipairs(ns.Core:Modules()) do
 		if not m.spec.core then
 			local name = m.name
-			rows[#rows + 1] = {
-				m.spec.page and m.spec.page.title or name,
+			local title = m.spec.page and m.spec.page.title or name
+			features.rows[#features.rows + 1] = {
+				title,
 				function()
 					return ns.Core:IsEnabled(name)
 				end,
@@ -126,36 +129,41 @@ function UI.SettingRows()
 					UI.Window.Refresh()
 				end,
 			}
-			for _, row in ipairs(m.spec.settings or {}) do
-				rows[#rows + 1] = row
+			if m.spec.settings then
+				groups[#groups + 1] = { key = name, title = title, rows = m.spec.settings }
 			end
 		end
 	end
-	return rows
+	return groups
 end
 
-local function euiSettings()
-	return {
-		key = "settings",
-		title = L.SETTINGS,
-		pages = { L.SETTINGS },
-		buildPage = function(_, parent, yOffset)
-			local W, y = EllesmereUI.Widgets, yOffset
-			local _, h = W:SectionHeader(parent, L.MODULES, y)
-			y = y - h
-			for _, row in ipairs(UI.SettingRows()) do
-				_, h = W:Toggle(parent, row[1], y, row[2], row[3])
+-- One EllesmereUI page per group, together in our section of its panel.
+local function euiPages()
+	local out = {}
+	for i, group in ipairs(UI.SettingGroups()) do
+		out[i] = {
+			key = group.key,
+			title = group.title,
+			pages = { group.title },
+			buildPage = function(_, parent, yOffset)
+				local W, y = EllesmereUI.Widgets, yOffset
+				local _, h = W:SectionHeader(parent, #group.rows > 0 and group.title or L.NO_FEATURES_SHORT, y)
 				y = y - h
-			end
-			return math.abs(y)
-		end,
-	}
+				for _, row in ipairs(group.rows) do
+					_, h = W:Toggle(parent, row[1], y, row[2], row[3])
+					y = y - h
+				end
+				return math.abs(y)
+			end,
+		}
+	end
+	return out
 end
 
 function UI.Init()
 	UI.SkinRegister()
 	if not registered and EllesmereUI and EllesmereUI.RegisterPlugin then
-		registered = EllesmereUI.RegisterPlugin(addonName, { label = L.ADDON_TITLE, modules = { euiSettings() } })
+		registered = EllesmereUI.RegisterPlugin(addonName, { label = L.ADDON_TITLE, modules = euiPages() })
 	end
 end
 
@@ -166,7 +174,7 @@ local function inCombat()
 	end
 end
 
--- Opens the window on a module's page; filter (optional) goes to that page's view.
+-- Opens the window on a module's page, or on the last one used; filter (optional) goes to that page's view.
 function UI.Open(name, filter)
 	if inCombat() then
 		return
@@ -186,7 +194,7 @@ function UI.OpenSettings()
 	if inCombat() then
 		return
 	end
-	if not (registered and EllesmereUI and EllesmereUI.OpenPlugin(addonName, "settings")) then
+	if not (registered and EllesmereUI and EllesmereUI.OpenPlugin(addonName, "features")) then
 		UI.Window.ToggleSettings()
 	end
 end

@@ -1,0 +1,19 @@
+## Interface: 16001
+## AllowLoadGameType: camelot
+## Title: <Your Guild> Professions
+## Notes: Find who in your guild can craft any item. Matches EllesmereUI if you use it.
+## Version: 0.3.0
+## Group: YourGuild
+## Dependencies: YourGuild
+## IconTexture: Interface\Icons\INV_Misc_Book_09
+
+Init.lua
+Locales\enUS.lua
+Catalog.lua
+Scan.lua
+Index.lua
+Lines.lua
+Page.lua
+Strip.lua
+Hooks.lua
+Professions.lua

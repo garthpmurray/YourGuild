@@ -1,0 +1,5 @@
+<Bindings>
+	<Binding name="YOURGUILD_TOGGLE" header="YOURGUILD" category="ADDONS">
+		SlashCmdList.YOURGUILD("")
+	</Binding>
+</Bindings>

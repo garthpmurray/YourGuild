@@ -4,7 +4,7 @@ local function boot(t, env)
 	env.refreshed = 0
 	local noop = function() end
 	local frame = { RegisterEvent = noop, UnregisterEvent = noop, SetScript = noop }
-	local ns = t.load({ "Core/DB.lua", "Core/Core.lua", "Core/Alts.lua" }, {
+	local ns = t.load({ "YourGuild/Core/DB.lua", "YourGuild/Core/Core.lua", "YourGuild/Core/Alts.lua" }, {
 		CreateFrame = function()
 			return frame
 		end,

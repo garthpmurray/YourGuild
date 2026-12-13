@@ -83,7 +83,8 @@ Core:RegisterModule(NAME, {
 	defaults = { tooltip = true },
 	schema = 1,
 	page = Page,
-	sync = { domain = DOMAIN, collect = collect, apply = scheduleRebuild, validate = Index.Valid },
+	search = true,
+	sync = { domain = DOMAIN, collect = collect, apply = scheduleRebuild },
 	events = {
 		TRADE_SKILL_SHOW = rescan,
 		TRADE_SKILL_LIST_UPDATE = onListUpdate,

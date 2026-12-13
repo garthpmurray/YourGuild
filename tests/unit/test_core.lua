@@ -1,4 +1,4 @@
-local FILES = { "Core/DB.lua", "Core/Core.lua" }
+local FILES = { "YourGuild/Core/DB.lua", "YourGuild/Core/Core.lua" }
 
 -- Loads the addon files with a fake frame; returns ns, fire(event, ...), and the registered-event set.
 local function boot(t, stubs)
@@ -46,16 +46,16 @@ return {
 	end,
 
 	test_defaults_merge = function(t)
-		local ns, fire = boot(t, { HearthsteadDB = { modules = { one = { keep = 5 } } } })
+		local ns, fire = boot(t, { YourGuildDB = { modules = { one = { keep = 5 } } } })
 		ns.Core:RegisterModule("one", { defaults = { keep = 1, fill = { a = 1 } } })
-		fire("ADDON_LOADED", "Hearthstead")
+		fire("ADDON_LOADED", "YourGuild")
 		local db = ns.Core:ModuleDB("one")
 		t.eq(db.keep, 5)
 		t.eq(db.fill.a, 1)
 	end,
 
 	test_migrate_called = function(t)
-		local ns, fire = boot(t, { HearthsteadDB = { modules = { one = { _schema = 1 } } } })
+		local ns, fire = boot(t, { YourGuildDB = { modules = { one = { _schema = 1 } } } })
 		local calls = {}
 		ns.Core:RegisterModule("one", {
 			schema = 2,
@@ -63,7 +63,7 @@ return {
 				calls[#calls + 1] = from
 			end,
 		})
-		fire("ADDON_LOADED", "Hearthstead")
+		fire("ADDON_LOADED", "YourGuild")
 		ns.Core:ModuleDB("one")
 		ns.Core:ModuleDB("one")
 		t.eq(#calls, 1)
@@ -93,7 +93,7 @@ return {
 				end,
 			},
 		})
-		fire("ADDON_LOADED", "Hearthstead")
+		fire("ADDON_LOADED", "YourGuild")
 		fire("PLAYER_LOGIN")
 		t.eq(enabled, 1)
 		fire("FOO")
@@ -113,7 +113,7 @@ return {
 	test_core_module_cannot_disable = function(t)
 		local ns, fire = boot(t)
 		ns.Core:RegisterModule("alts", { core = true })
-		fire("ADDON_LOADED", "Hearthstead")
+		fire("ADDON_LOADED", "YourGuild")
 		ns.Core:SetEnabled("alts", false)
 		t.ok(ns.Core:IsEnabled("alts"))
 		t.eq(#ns.Core:Modules(), 1)
@@ -135,14 +135,14 @@ return {
 				order[#order + 1] = "enable"
 			end,
 		})
-		fire("ADDON_LOADED", "Hearthstead")
+		fire("ADDON_LOADED", "YourGuild")
 		fire("PLAYER_LOGIN")
 		t.eq(table.concat(order, ","), "Comm,Roster,SyncWiring,UI,enable")
 	end,
 
 	test_register_after_login_enables = function(t)
 		local ns, fire = boot(t)
-		fire("ADDON_LOADED", "Hearthstead")
+		fire("ADDON_LOADED", "YourGuild")
 		fire("PLAYER_LOGIN")
 		local n = 0
 		ns.Core:RegisterModule("late", {
@@ -155,7 +155,7 @@ return {
 
 	test_migrate_failure_retries = function(t)
 		local db = { modules = { one = { _schema = 1 } } }
-		local ns, fire, _, errors = boot(t, { HearthsteadDB = db })
+		local ns, fire, _, errors = boot(t, { YourGuildDB = db })
 		local fail, calls = true, 0
 		ns.Core:RegisterModule("one", {
 			schema = 2,
@@ -166,20 +166,20 @@ return {
 				end
 			end,
 		})
-		fire("ADDON_LOADED", "Hearthstead")
+		fire("ADDON_LOADED", "YourGuild")
 		ns.Core:ModuleDB("one")
 		t.eq(#errors, 1)
 		t.eq(db.modules.one._schema, 1, "failed migrate keeps the old schema")
 		-- next load: a fresh Core retries against the same saved data
 		fail = false
-		local ns2, fire2 = boot(t, { HearthsteadDB = db })
+		local ns2, fire2 = boot(t, { YourGuildDB = db })
 		ns2.Core:RegisterModule("one", {
 			schema = 2,
 			migrate = function()
 				calls = calls + 1
 			end,
 		})
-		fire2("ADDON_LOADED", "Hearthstead")
+		fire2("ADDON_LOADED", "YourGuild")
 		ns2.Core:ModuleDB("one")
 		t.eq(calls, 2)
 		t.eq(db.modules.one._schema, 2)
@@ -192,7 +192,7 @@ return {
 			hits = hits + 1
 		end
 		ns.Core:RegisterModule("one", { events = { PLAYER_LOGIN = hit, ADDON_LOADED = hit, FOO = hit } })
-		fire("ADDON_LOADED", "Hearthstead")
+		fire("ADDON_LOADED", "YourGuild")
 		fire("PLAYER_LOGIN")
 		t.eq(hits, 0, "lifecycle events never reach modules")
 		t.ok(frame.events.FOO)

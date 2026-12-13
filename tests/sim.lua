@@ -5,7 +5,7 @@
 -- Phase 3: A logs back in (half with changed records) while B logs out; A's last wave learns B by relay.
 -- After each phase every online client must hold the newest ts of every owner within 15 virtual minutes.
 local env = dofile("tests/env.lua")
-local ns = env.load({ "Core/Codec.lua", "Core/Sync.lua" })
+local ns = env.load({ "YourGuild/Core/Codec.lua", "YourGuild/Core/Sync.lua" })
 local Codec, Sync = ns.Codec, ns.Sync
 
 local CLIENTS = 300

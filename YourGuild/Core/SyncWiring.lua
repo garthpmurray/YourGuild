@@ -53,18 +53,35 @@ local function evaluate()
 	end
 end
 
--- Sync modules, in registration order: { name, spec } with spec.sync set, and the module is on.
-local function syncModules()
+-- What the engine carries: [domain] = { validate, module }. Every domain in Domains.lua, with or without a module that
+-- uses it, and whatever else the enabled modules sync.
+local function carried()
 	local out = {}
+	for domain, rules in pairs(ns.Domains) do
+		out[domain] = { validate = rules.validate }
+	end
 	for _, m in ipairs(ns.Core:Modules()) do
-		if m.spec.sync and ns.Core:IsEnabled(m.name) then
-			out[#out + 1] = m
+		local sync = m.spec.sync
+		if sync and ns.Core:IsEnabled(m.name) then
+			out[sync.domain] = out[sync.domain] or { validate = sync.validate }
+			out[sync.domain].module = m
 		end
 	end
 	return out
 end
 
--- Drops every stored owner who is neither on a complete roster nor me, in every sync module's store, enabled or not:
+-- Every domain with a store: those we carry and those of modules that are off.
+local function allDomains()
+	local out = carried()
+	for _, m in ipairs(ns.Core:Modules()) do
+		if m.spec.sync then
+			out[m.spec.sync.domain] = out[m.spec.sync.domain] or {}
+		end
+	end
+	return out
+end
+
+-- Drops every stored owner who is neither on a complete roster nor me, in every store, its module enabled or not:
 -- members who left while we were offline never show up as a departure.
 local function purge()
 	local self, key = UnitGUID("player"), ns.DB.GuildKey()
@@ -72,11 +89,11 @@ local function purge()
 		return
 	end
 	purgedKey = key
-	for _, m in ipairs(ns.Core:Modules()) do
-		local store = m.spec.sync and ns.DB.Store(m.spec.sync.domain)
+	for domain in pairs(allDomains()) do
+		local store = ns.DB.Store(domain)
 		for owner in pairs(store or {}) do
 			if owner ~= self and not ns.Roster.Get(owner) then
-				if engine and added[m.spec.sync.domain] then
+				if engine and added[domain] then
 					engine:Drop(owner) -- keeps the engine's bucket index in step
 				end
 				store[owner] = nil
@@ -113,10 +130,10 @@ local function start()
 		return
 	end
 	purge()
-	local mods, stores = syncModules(), {}
-	for _, m in ipairs(mods) do
-		stores[m.name] = ns.DB.Store(m.spec.sync.domain)
-		if not stores[m.name] then
+	local domains = carried()
+	for domain, d in pairs(domains) do
+		d.store = ns.DB.Store(domain)
+		if not d.store then
 			return
 		end
 	end
@@ -155,14 +172,14 @@ local function start()
 		end,
 	})
 	engine = e
-	for _, m in ipairs(mods) do
-		local domain = m.spec.sync.domain
-		local sync = m.spec.sync
-		e:AddDomain(domain, { store = stores[m.name], onApply = sync.apply, validate = sync.validate })
+	for domain, d in pairs(domains) do
+		e:AddDomain(domain, { store = d.store, onApply = d.module and d.module.spec.sync.apply, validate = d.validate })
 		added[domain] = true
 	end
-	for _, m in ipairs(mods) do
-		collect(m)
+	for _, d in pairs(domains) do
+		if d.module then
+			collect(d.module)
+		end
 	end
 	evaluate()
 	e:Login()
@@ -189,7 +206,7 @@ function SyncWiring.Refresh(moduleName)
 		return
 	end
 	for _, m in ipairs(ns.Core:Modules()) do
-		if m.name == moduleName and m.spec.sync and added[m.spec.sync.domain] then
+		if m.name == moduleName and m.spec.sync and added[m.spec.sync.domain] and ns.Core:IsEnabled(m.name) then
 			return collect(m)
 		end
 	end
@@ -220,8 +237,8 @@ function SyncWiring.Init()
 			return
 		end
 		engine:Drop(guid)
-		for _, m in ipairs(syncModules()) do
-			local store = ns.DB.Store(m.spec.sync.domain)
+		for domain in pairs(allDomains()) do
+			local store = ns.DB.Store(domain)
 			if store then
 				store[guid] = nil
 			end

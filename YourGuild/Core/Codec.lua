@@ -9,7 +9,7 @@ local MAX_ID = 16 -- chunk id bytes
 local MAX_PARTS = Codec.MAX_PARTS
 local MAX_PENDING = 8 -- unfinished messages kept per sender
 local MAX_RAW = 65536 -- decompressed bytes a receiver accepts
-ns.LIBSERIALIZE = "Hearthstead-LibSerialize" -- our private LibSerialize copy, also used by Sync
+ns.LIBSERIALIZE = "YourGuild-LibSerialize" -- our private LibSerialize copy, also used by Sync
 local LS = LibStub(ns.LIBSERIALIZE)
 local LD = LibStub("LibDeflate")
 

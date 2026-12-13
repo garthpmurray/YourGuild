@@ -568,7 +568,7 @@ The type byte uses the following formats to implement the above:
 [Writer protocol]: #writer-protocol
 END_README --]]
 
-local MAJOR, MINOR = "Hearthstead-LibSerialize", 7
+local MAJOR, MINOR = "YourGuild-LibSerialize", 7
 local LibSerialize
 if LibStub then
     LibSerialize = LibStub:NewLibrary(MAJOR, MINOR)

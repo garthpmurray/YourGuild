@@ -42,8 +42,8 @@ local function lockdown_retry()
 	for i, c in ipairs(sent) do
 		ordered = ordered and (i == 1 or c.text:match("^M[^:]+:(%d+):") == tostring(i))
 		check(
-			c.prio == "BULK" and c.prefix == "HEARTHSTEAD" and c.chatType == "GUILD",
-			"chunk " .. i .. " uses BULK / HEARTHSTEAD / GUILD"
+			c.prio == "BULK" and c.prefix == "YOURGUILD" and c.chatType == "GUILD",
+			"chunk " .. i .. " uses BULK / YOURGUILD / GUILD"
 		)
 	end
 	check(ordered, "chunks went out in order despite the hold")
@@ -66,15 +66,15 @@ end
 
 local function newer_nudge()
 	print("scenario newer_nudge")
-	local LD, LS = env.LibStub("LibDeflate"), env.LibStub("Hearthstead-LibSerialize")
+	local LD, LS = env.LibStub("LibDeflate"), env.LibStub("YourGuild-LibSerialize")
 	local text = "S" .. LD:EncodeForWoWAddonChannel(LD:CompressDeflate(LS:Serialize({ v = 2, t = "ANN" })))
 	local printed = {}
 	local realPrint = env.print
 	env.print = function(...)
 		printed[#printed + 1] = table.concat({ tostring((...)) }, " ")
 	end
-	fire("CHAT_MSG_ADDON", "HEARTHSTEAD", text, "GUILD", "Someone")
-	fire("CHAT_MSG_ADDON", "HEARTHSTEAD", text, "GUILD", "Someone")
+	fire("CHAT_MSG_ADDON", "YOURGUILD", text, "GUILD", "Someone")
+	fire("CHAT_MSG_ADDON", "YOURGUILD", text, "GUILD", "Someone")
 	env.print = realPrint
 	local n = 0
 	for _, line in ipairs(printed) do
@@ -155,7 +155,7 @@ local function wire()
 	local function deliver(senderName, msg)
 		n = n + 1
 		for _, text in ipairs(ns.Codec.Chunk(ns.Codec.Encode(msg), "t" .. n)) do
-			fire("CHAT_MSG_ADDON", "HEARTHSTEAD", text, "GUILD", senderName)
+			fire("CHAT_MSG_ADDON", "YOURGUILD", text, "GUILD", senderName)
 		end
 	end
 	return outbox, deliver
@@ -172,7 +172,8 @@ end
 -- The stub "prof" module below owns the domain for the sync scenarios; professions_page turns the real module back on.
 ns.Core:SetEnabled("professions", false)
 local applied = {}
-local professions = { k = { [185] = { [2550] = 6238 } } }
+local RANKS = { [171] = { r = 1, m = 75 }, [185] = { r = 1, m = 75 }, [197] = { r = 1, m = 75 } }
+local professions = { p = RANKS, k = { [185] = { [2550] = 6238 } } }
 ns.Core:RegisterModule("prof", {
 	sync = {
 		domain = "prof",
@@ -213,7 +214,7 @@ local function two_peers_sync()
 	check(store[ME] and store[ME].data == professions, "own record collected into the guild store")
 
 	-- the peer announces; we pull and apply its record
-	local peerData = { k = { [171] = { [3000] = 0 } } }
+	local peerData = { p = RANKS, k = { [171] = { [3000] = 0 } } }
 	local peerRec = { t = "REC", d = "prof", o = PEER, ts = 100, h = ns.Sync.Hash(peerData), data = peerData }
 	deliver("Peer-Two", { t = "ANN", d = "prof", o = PEER, ts = 100, h = peerRec.h })
 	flushTimers("pull")
@@ -229,7 +230,7 @@ local function two_peers_sync()
 
 	-- unknown sender, own echo and departed owners never reach the store
 	local before = #outbox
-	local ghostData = { k = {} }
+	local ghostData = { p = {}, k = {} }
 	local ghost =
 		{ t = "REC", d = "prof", o = "Player-1-00000009", ts = 5, h = ns.Sync.Hash(ghostData), data = ghostData }
 	deliver("Peer-Two", ghost)
@@ -242,7 +243,7 @@ local function two_peers_sync()
 
 	-- combat pauses sync until it ends
 	fire("PLAYER_REGEN_DISABLED")
-	local changed = { k = { [185] = { [2550] = 6238, [2551] = 6239 } } }
+	local changed = { p = RANKS, k = { [185] = { [2550] = 6238, [2551] = 6239 } } }
 	professions = changed
 	ns.SyncWiring.Refresh("prof")
 	flushTimers("paused")
@@ -257,7 +258,7 @@ local function two_peers_sync()
 		return locked
 	end)
 	fire("PLAYER_REGEN_ENABLED")
-	professions = { k = {} }
+	professions = { p = RANKS, k = {} }
 	ns.SyncWiring.Refresh("prof")
 	flushTimers("chat lockdown")
 	check(countOf(outbox, "ANN") == annAt, "chat lockdown holds sync after combat ends")
@@ -265,17 +266,24 @@ local function two_peers_sync()
 	fire("ADDON_RESTRICTION_STATE_CHANGED") -- the harness fires poll timers at once, so end it by event
 	check(countOf(outbox, "ANN") > annAt, "sync resumes once lockdown ends")
 
-	-- disabling the module at runtime stops its domain; enabling brings it back
+	-- a disabled module collects and applies nothing, but the core still passes guildmates' records on
 	ns.Core:SetEnabled("prof", false)
 	flushTimers("disabled")
 	local off = #outbox
 	local appliedBefore = #applied
-	professions = { k = { [197] = { [1] = 0 } } }
+	professions = { p = RANKS, k = { [197] = { [9001] = 0 } } }
 	ns.SyncWiring.Refresh("prof")
 	deliver("Peer-Two", peerRec)
 	flushTimers("disabled refresh")
 	check(#outbox == off, "disabled module sends nothing")
+	local newer = { t = "REC", d = "prof", o = PEER, ts = 150, h = peerRec.h, data = peerData }
+	deliver("Peer-Two", newer)
 	check(#applied == appliedBefore, "disabled module applies nothing")
+	check(store[PEER].ts == 150, "but a guildmate's newer record is still stored")
+	local recs = countOf(outbox, "REC")
+	deliver("Peer-Two", { t = "PULL", d = "prof", o = { PEER } })
+	flushTimers("disabled relay")
+	check(countOf(outbox, "REC") == recs + 1, "and passed on to whoever asks for it")
 	ns.Core:SetEnabled("prof", true)
 	flushTimers("enabled")
 	check(countOf(outbox, "ANN") > 0 and #outbox > off, "re-enabled module syncs again")
@@ -502,7 +510,7 @@ local function standalone_window()
 	focused = 0
 	ns.UI.Init()
 	ns.UI.Toggle()
-	local frame = env.HearthsteadFrame
+	local frame = env.YourGuildFrame
 	seen.noTemplate = nil
 	check(frame ~= nil and frame:IsShown(), "Toggle shows the window")
 	local closeBtn = false
@@ -616,26 +624,31 @@ local function eui_settings_only()
 	ns.UI.Init()
 	ns.UI.Init()
 	check(
-		#calls.registered == 1 and calls.registered[1].id == "Hearthstead",
+		#calls.registered == 1 and calls.registered[1].id == "YourGuild",
 		"RegisterPlugin called once over two Init calls"
 	)
-	check(#skinIds == 1 and skinIds[1] == "Hearthstead", "RegisterSkin called once over two Init calls")
+	check(#skinIds == 1 and skinIds[1] == "YourGuild", "RegisterSkin called once over two Init calls")
 	local mods = calls.registered[1].spec.modules
-	check(#mods == 1 and mods[1].key == "settings", "the only EllesmereUI module is settings")
+	check(mods[1].key == "features", "EllesmereUI's first page switches features on and off")
+	local own
+	for _, m in ipairs(mods) do
+		own = own or (m.key == "professions" and m)
+	end
+	check(own and own.title == ns.L.PROFESSIONS, "a feature with settings gets a page of its own")
 
 	ns.UI.Open("pagestub", "iron")
-	check(env.HearthsteadFrame:IsShown(), "Open shows the window, not EllesmereUI")
+	check(env.YourGuildFrame:IsShown(), "Open shows the window, not EllesmereUI")
 	check(#calls.opened == 0, "Open does not call OpenPlugin")
 	check(viewFilters[#viewFilters] == "iron", "the filter reaches the page's view")
 	ns.UI.OpenSettings()
 	local o = calls.opened[1]
 	check(
-		#calls.opened == 1 and o[1] == "Hearthstead" and o[2] == "settings",
+		#calls.opened == 1 and o[1] == "YourGuild" and o[2] == "features",
 		"OpenSettings opens EllesmereUI's settings"
 	)
 
 	local parent = env.CreateFrame("Frame")
-	mods[1].buildPage("Settings", parent, -10)
+	mods[1].buildPage(ns.L.FEATURES, parent, -10)
 	local t = toggles.Stub
 	check(t ~= nil, "settings page has a toggle for the stub module")
 	check(t.get() == true, "toggle reads enabled")
@@ -644,6 +657,11 @@ local function eui_settings_only()
 	t.set(true)
 	check(ns.Core:IsEnabled("pagestub"), "toggle re-enables the module")
 	check(toggles.alts == nil and toggles[ns.L.SETTINGS] == nil, "core modules get no toggle")
+	check(toggles[ns.L.TOOLTIP_SETTING] == nil, "a feature's own settings are not on the first page")
+	if own then
+		own.buildPage(own.title, parent, -10)
+	end
+	check(toggles[ns.L.TOOLTIP_SETTING] ~= nil, "but on its own")
 
 	local realCombat = env.InCombatLockdown
 	env.InCombatLockdown = function()
@@ -698,9 +716,11 @@ local function window_tabs()
 end
 
 local function settingRow(title)
-	for _, r in ipairs(ns.UI.SettingRows()) do
-		if r[1] == title then
-			return r
+	for _, group in ipairs(ns.UI.SettingGroups()) do
+		for _, r in ipairs(group.rows) do
+			if r[1] == title then
+				return r
+			end
 		end
 	end
 end
@@ -815,7 +835,7 @@ local function window_skin()
 	end
 
 	local seen = open(fakeSkin(), true)
-	local frame = env.HearthsteadFrame
+	local frame = env.YourGuildFrame
 	check(#madeWith(seen, "ButtonFrameTemplate") == 0, "a skin gets a plain frame, not ButtonFrameTemplate")
 	check(
 		calls.Shell[1][1] == frame and calls.Shell[1][2].noBorder == true,
@@ -843,8 +863,9 @@ local function window_skin()
 	)
 	local title
 	for _, fs in ipairs(seen.strings) do
-		title = title or (fs.__text == ns.L.ADDON_TITLE and fs)
+		title = title or (fs.__text == "<" .. ns.DB.GuildKey() .. "> Stub" and fs)
 	end
+	check(title, "the title names the guild and the page")
 	check(title and title.__parent.__level == 510, "the title sits above the border")
 	ns.UI.Open("settings")
 	check(#calls.Checkbox > 0, "settings checkboxes go through the skin")
@@ -860,12 +881,12 @@ local function window_skin()
 
 	open(fakeSkin(), true, true)
 	check(not calls.Shell[1][2].noBorder, "border frame fails: the skin keeps its own border")
-	check(env.HearthsteadFrame:IsShown(), "border frame fails: the window still shows")
+	check(env.YourGuildFrame:IsShown(), "border frame fails: the window still shows")
 
 	seen = open(fakeSkin(), "raises")
 	check(not calls.Shell[1][2].noBorder, "ForeverLookMajority fails: the skin paints its own border")
 	check(#madeWith(seen, "NineSlicePanelTemplate") == 0, "ForeverLookMajority fails: no Blizzard border frame")
-	check(env.HearthsteadFrame:IsShown(), "ForeverLookMajority fails: the window still shows")
+	check(env.YourGuildFrame:IsShown(), "ForeverLookMajority fails: the window still shows")
 
 	seen = open(nil, true)
 	check(#madeWith(seen, "ButtonFrameTemplate") == 1, "skins off: the window uses ButtonFrameTemplate")
@@ -897,7 +918,7 @@ end
 
 -- Two attempts, both reported with the original error and where it was raised.
 local function bothReported(caught, text)
-	return #caught == 2 and caught[1]:find("tests/smoke.lua:%d+: " .. text) ~= nil and caught[2] == caught[1]
+	return #caught == 2 and caught[1]:find("tests/smoke_[%w_]+%.lua:%d+: " .. text) ~= nil and caught[2] == caught[1]
 end
 
 local function window_build_failure()
@@ -907,7 +928,7 @@ local function window_build_failure()
 	local function escapeEntries()
 		local n = 0
 		for _, name in ipairs(env.UISpecialFrames) do
-			n = n + (name == "HearthsteadFrame" and 1 or 0)
+			n = n + (name == "YourGuildFrame" and 1 or 0)
 		end
 		return n
 	end
@@ -926,19 +947,19 @@ local function window_build_failure()
 		local entries = escapeEntries()
 		local caught, try, stop = catchErrors()
 		try(ns.UI.Open, "pagestub", stage)
-		local failed = env.HearthsteadFrame
+		local failed = env.YourGuildFrame
 		try(ns.UI.Window.Refresh)
 		check(not failed:IsShown(), stage .. " fails: no window is left showing")
 		try(ns.UI.Open, "pagestub")
 		check(bothReported(caught, "boom " .. stage), stage .. " fails: every open reports the real error")
-		check(env.HearthsteadFrame ~= failed, stage .. " fails: the next open builds from scratch")
+		check(env.YourGuildFrame ~= failed, stage .. " fails: the next open builds from scratch")
 		check(escapeEntries() == entries, stage .. " fails: no Escape entry is left")
 		broken = false
 		local seen = watchWindow()
 		try(ns.UI.Open, "pagestub")
 		seen.stop()
 		stop()
-		local frame, tab = env.HearthsteadFrame, tabsByText(seen).Stub
+		local frame, tab = env.YourGuildFrame, tabsByText(seen).Stub
 		check(#caught == 2 and frame:IsShown(), stage .. " works again: the window opens")
 		check(tab ~= nil and tab.__parent == frame, stage .. " works again: the tabs are the new window's")
 		check(escapeEntries() == entries + 1, stage .. " works again: one Escape entry")
@@ -1035,7 +1056,7 @@ local function window_position()
 	local realCreate = env.CreateFrame
 	env.CreateFrame = function(kind, name, ...)
 		local f = realCreate(kind, name, ...)
-		if name == "HearthsteadFrame" then
+		if name == "YourGuildFrame" then
 			f.SetPoint = function(_, ...)
 				points[#points + 1] = { ... }
 			end
@@ -1052,7 +1073,7 @@ local function window_position()
 	settings.window = nil
 	ns.UI.Window.Reset()
 	ns.UI.Window.Show()
-	local frame = env.HearthsteadFrame
+	local frame = env.YourGuildFrame
 	check(points[#points][1] == "CENTER", "no saved position: the window opens centred")
 	frame.GetPoint = function()
 		return "TOPLEFT", nil, "TOPLEFT", 40, -60
@@ -1075,7 +1096,7 @@ local function window_position()
 	check(p[2] == env.UIParent, "the saved position is relative to UIParent")
 	settings.window = nil
 	stops = 0
-	local shown = env.HearthsteadFrame
+	local shown = env.YourGuildFrame
 	shown.GetPoint = function()
 		return "BOTTOM", nil, "BOTTOM", 7, 8
 	end
@@ -1111,7 +1132,7 @@ local function window_combat()
 	local restore = onlyEnabled("pagestub")
 	ns.UI.Window.Reset()
 	ns.UI.Open("pagestub")
-	local frame = env.HearthsteadFrame
+	local frame = env.YourGuildFrame
 	check(frame:IsShown(), "open before combat")
 	fire("PLAYER_REGEN_DISABLED")
 	check(not frame:IsShown(), "combat hides the window")
@@ -1138,9 +1159,9 @@ local function window_combat()
 	fire("PLAYER_REGEN_DISABLED")
 	ns.UI.Window.Reset()
 	ns.UI.Window.Show()
-	env.HearthsteadFrame:Hide()
+	env.YourGuildFrame:Hide()
 	fire("PLAYER_REGEN_ENABLED")
-	check(not env.HearthsteadFrame:IsShown(), "Reset clears the reopen memory")
+	check(not env.YourGuildFrame:IsShown(), "Reset clears the reopen memory")
 	restore()
 end
 
@@ -1158,11 +1179,8 @@ local function launchers()
 		calls[#calls + 1] = { name, filter }
 	end
 
-	check(
-		env.SLASH_HEARTHSTEAD1 == "/hearthstead" and env.SLASH_HEARTHSTEAD2 == "/hstead",
-		"both slash names registered"
-	)
-	local slash = env.SlashCmdList.HEARTHSTEAD
+	check(env.SLASH_YOURGUILD1 == "/yourguild" and env.SLASH_YOURGUILD2 == "/yg", "both slash names registered")
+	local slash = env.SlashCmdList.YOURGUILD
 	slash("")
 	check(calls[1] == "toggle", "no arguments toggles")
 	local said = {}
@@ -1172,18 +1190,18 @@ local function launchers()
 	end
 	slash("help")
 	env.print = realPrint
-	check(said[1] == ns.L.HELP_FMT:format("/hearthstead", "/hearthstead"), "help prints usage with the slash command")
+	check(said[1] == ns.L.HELP_FMT:format("/yourguild", "/yourguild"), "help prints usage with the slash command")
 	slash("bread")
 	check(
 		type(calls[2]) == "table" and calls[2][1] == "professions" and calls[2][2].query == "bread",
 		"other text opens the directory as a search"
 	)
 
-	check(type(env.Hearthstead_OnAddonCompartmentClick) == "function", "addon compartment function exists")
-	env.Hearthstead_OnAddonCompartmentClick()
+	check(type(env.YourGuild_OnAddonCompartmentClick) == "function", "addon compartment function exists")
+	env.YourGuild_OnAddonCompartmentClick()
 	check(calls[3] == "toggle", "compartment click toggles")
 
-	local obj = env.LibStub("LibDataBroker-1.1"):GetDataObjectByName("Hearthstead")
+	local obj = env.LibStub("LibDataBroker-1.1"):GetDataObjectByName("YourGuild")
 	check(obj ~= nil and obj.type == "launcher", "LDB launcher exists")
 	obj.OnClick()
 	check(calls[4] == "toggle", "LDB click toggles")
@@ -1194,7 +1212,7 @@ local function launchers()
 		end,
 	})
 	check(lines[1] == ns.L.ADDON_TITLE and lines[2] == ns.L.LAUNCHER_HINT, "LDB tooltip has title and hint")
-	check(env.BINDING_HEADER_HEARTHSTEAD ~= nil and env.BINDING_NAME_HEARTHSTEAD_TOGGLE ~= nil, "binding labels set")
+	check(env.BINDING_HEADER_YOURGUILD ~= nil and env.BINDING_NAME_YOURGUILD_TOGGLE ~= nil, "binding labels set")
 
 	-- Guild window tab: fake the Communities frame with two Blizzard tabs, then fire the load.
 	local made, realCreate = {}, env.CreateFrame
@@ -1230,7 +1248,7 @@ local function launchers()
 	cf:UpdateCommunitiesTabs()
 	check(tab:IsShown(), "tab returns when the guild is selected again")
 	tab.__scripts.OnClick(tab)
-	check(type(calls[5]) == "table" and calls[5][1] == "professions", "click opens the professions page")
+	check(type(calls[5]) == "table" and calls[5][1] == nil, "click opens the window where it was left")
 
 	env.CommunitiesFrame = nil
 	ns.UI.Toggle, ns.UI.Open = realToggle, realOpen
@@ -1338,7 +1356,7 @@ local function professions_page()
 	local seen = watchWindow()
 	ns.UI.Open("professions", { query = "bracer" })
 	seen.stop()
-	check(env.HearthsteadFrame:IsShown(), "Open shows the window on the professions page")
+	check(env.YourGuildFrame:IsShown(), "Open shows the window on the professions page")
 	local view = ns.UI.BuildView("professions")
 	local found = view.main:Lines()
 	check(#found == 1 and found[1].kind == "recipe" and found[1].entry.recipeID == 1, "the search finds one recipe")
@@ -1476,10 +1494,7 @@ local function professions_page()
 	check(store[ME] ~= nil, "and rescan when it ends")
 	helpers.fake(env.C_Timer, "NewTimer", realTimer)
 
-	local row
-	for _, r in ipairs(ns.UI.SettingRows()) do
-		row = row or (r[1] == ns.L.TOOLTIP_SETTING and r)
-	end
+	local row = settingRow(ns.L.TOOLTIP_SETTING)
 	check(row and row[2]() == true, "tooltip setting row defaults on")
 	if row then
 		row[3](false)
@@ -1811,10 +1826,10 @@ local function prof_window_focus()
 	flushTimers("focus")
 	check(foci == 1, "the box gets the focus once timers run")
 	view.Focus()
-	env.HearthsteadFrame:Hide()
+	env.YourGuildFrame:Hide()
 	flushTimers("focus, hidden")
 	check(foci == 1, "a window hidden first gets no focus")
-	env.HearthsteadFrame:Show()
+	env.YourGuildFrame:Show()
 	view.Focus()
 	local realCombat = env.InCombatLockdown
 	env.InCombatLockdown = function()

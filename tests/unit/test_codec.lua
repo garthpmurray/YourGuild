@@ -26,7 +26,7 @@ local function bigPayload(n)
 end
 
 local function codec(t)
-	return t.load({ "Core/Codec.lua" }).Codec
+	return t.load({ "YourGuild/Core/Codec.lua" }).Codec
 end
 
 return {
@@ -159,7 +159,7 @@ return {
 		local C = codec(t)
 		local LD = t.lib("LibDeflate")
 		local enc = LD:EncodeForWoWAddonChannel(
-			LD:CompressDeflate(t.lib("Hearthstead-LibSerialize"):Serialize({ v = 2, t = "ANN" }))
+			LD:CompressDeflate(t.lib("YourGuild-LibSerialize"):Serialize({ v = 2, t = "ANN" }))
 		)
 		local msg, err = C.Decode(enc)
 		t.eq(msg, nil)
@@ -192,7 +192,7 @@ return {
 
 	test_decode_rejects_oversized_and_wrong_shape = function(t)
 		local C = codec(t)
-		local LD, LS = t.lib("LibDeflate"), t.lib("Hearthstead-LibSerialize")
+		local LD, LS = t.lib("LibDeflate"), t.lib("YourGuild-LibSerialize")
 		local function enc(value)
 			return LD:EncodeForWoWAddonChannel(LD:CompressDeflate(LS:Serialize(value)))
 		end
@@ -216,7 +216,7 @@ return {
 
 	test_version_must_be_whole_and_positive = function(t)
 		local C = codec(t)
-		local LD, LS = t.lib("LibDeflate"), t.lib("Hearthstead-LibSerialize")
+		local LD, LS = t.lib("LibDeflate"), t.lib("YourGuild-LibSerialize")
 		for _, v in ipairs({ 0, -1, 0.5, 0 / 0, -math.huge }) do
 			local msg, err =
 				C.Decode(LD:EncodeForWoWAddonChannel(LD:CompressDeflate(LS:Serialize({ v = v, t = "ANN" }))))

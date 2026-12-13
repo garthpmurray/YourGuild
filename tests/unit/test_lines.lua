@@ -1,6 +1,12 @@
 -- Professions page lines against fake game APIs, roster and alts.
 local function boot(t, env)
-	local ns = t.load({ "Locales/enUS.lua", "Modules/Professions/Index.lua", "Modules/Professions/Lines.lua" }, {
+	local ns = t.load({
+		"YourGuild/Locales/enUS.lua",
+		"YourGuild_Professions/Locales/enUS.lua",
+		"YourGuild/Core/Domains.lua",
+		"YourGuild_Professions/Index.lua",
+		"YourGuild_Professions/Lines.lua",
+	}, {
 		CreateFrame = function()
 			return { RegisterEvent = function() end, SetScript = function() end }
 		end,

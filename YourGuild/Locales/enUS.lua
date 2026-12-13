@@ -1,0 +1,25 @@
+local _, ns = ...
+-- Fixed text, for places that can't follow the player's guild; the window title uses the guild's real name.
+local TITLE = "<Your Guild>"
+
+-- Missing keys fall back to the key itself, so untranslated strings stay readable. Each feature addon has its own text.
+ns.L = setmetatable({
+	ADDON_TITLE = TITLE,
+	IN_COMBAT = "The guild window can't open during combat.",
+	SETTINGS = "Settings",
+	FEATURES = "Features",
+	NO_FEATURES = "No features are turned on.\nPick some in the game's AddOns list, such as "
+		.. TITLE
+		.. " Professions.",
+	NO_FEATURES_SHORT = "No features are turned on",
+	MODULE_OFF_FMT = "%s is turned off. Use the gear to turn it on.", -- %s: the page title
+	HELP_FMT = "%s toggles the window. %s <text> searches the guild directory.", -- %s: the slash command
+	LAUNCHER_HINT = "Click to open or close.",
+	TAB_TOOLTIP = "Open the " .. TITLE .. " window",
+	BINDING_TOGGLE = "Toggle window",
+	NEWER_VERSION = "A guildmate runs a newer " .. TITLE .. ". Update the addon to keep syncing with them.",
+}, {
+	__index = function(_, key)
+		return key
+	end,
+})

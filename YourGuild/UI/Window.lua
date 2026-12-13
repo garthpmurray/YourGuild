@@ -5,13 +5,14 @@ local UI = ns.UI
 -- The one window: a page per enabled module, tabs below it when there are two or more, a gear for settings.
 local Window = {}
 UI.Window = Window
-local FRAME_NAME = "HearthsteadFrame" -- the one named global frame (Escape closes it through UISpecialFrames)
+local FRAME_NAME = "YourGuildFrame" -- the one named global frame (Escape closes it through UISpecialFrames)
 
 ---@type any ButtonFrameTemplate mixins (SetTitle, portrait) are not typed in the API stubs
 local frame
 ---@type Frame
 local content
 local message ---@type FontString
+local setTitle ---@type fun(text: string)
 local tabs, current, origin = {}, nil, nil
 local pages = {} -- key -> container frame
 local syncSettings
@@ -31,7 +32,7 @@ local function validPosition(p)
 end
 
 local function savedPosition()
-	local settings = HearthsteadDB and HearthsteadDB.settings
+	local settings = YourGuildDB and YourGuildDB.settings
 	local p = settings and settings.window
 	return validPosition(p) and p or nil
 end
@@ -41,8 +42,8 @@ local function onDragStop(self)
 	self:SetUserPlaced(false) -- our own saved place is the only one
 	local point, _, relPoint, x, y = self:GetPoint()
 	local p = { point = point, relPoint = relPoint, x = x, y = y } -- relPoint is relative to UIParent
-	if validPosition(p) and HearthsteadDB and HearthsteadDB.settings then
-		HearthsteadDB.settings.window = p
+	if validPosition(p) and YourGuildDB and YourGuildDB.settings then
+		YourGuildDB.settings.window = p
 	end
 end
 
@@ -50,7 +51,9 @@ local function onEvent(self, event)
 	if self ~= frame then
 		return -- a window dropped by Reset
 	end
-	if event == "PLAYER_REGEN_DISABLED" then
+	if event == "PLAYER_GUILD_UPDATE" then
+		Window.UpdateTitle()
+	elseif event == "PLAYER_REGEN_DISABLED" then
 		hiddenByCombat = self:IsShown() and true or false
 		self:Hide()
 	elseif hiddenByCombat then
@@ -61,7 +64,14 @@ end
 
 local function buildSettings(parent)
 	local checks, y = {}, -8
-	for _, row in ipairs(UI.SettingRows()) do
+	local function heading(text)
+		local label = parent:CreateFontString(nil, "ARTWORK", "GameFontNormalLarge")
+		UI.Skin("Font", label)
+		label:SetPoint("TOPLEFT", parent, "TOPLEFT", 8, y)
+		label:SetText(text)
+		y = y - 26
+	end
+	local function toggle(row)
 		local check = CreateFrame("CheckButton", nil, parent, "UICheckButtonTemplate")
 		check:SetPoint("TOPLEFT", parent, "TOPLEFT", 8, y)
 		check:SetScript("OnClick", function(self)
@@ -74,6 +84,13 @@ local function buildSettings(parent)
 		label:SetText(row[1])
 		checks[#checks + 1] = { check, row[2] }
 		y = y - 28
+	end
+	for _, group in ipairs(UI.SettingGroups()) do
+		heading(#group.rows > 0 and group.title or L.NO_FEATURES_SHORT)
+		for _, row in ipairs(group.rows) do
+			toggle(row)
+		end
+		y = y - 12
 	end
 	return function()
 		for _, c in ipairs(checks) do
@@ -90,6 +107,17 @@ local function moduleFor(key)
 	end
 end
 
+-- "<Night Watch> Professions": the player's guild, as the game writes it, and the page being shown.
+function Window.UpdateTitle()
+	if not frame then
+		return
+	end
+	local guild = ns.DB.GuildKey()
+	local m = moduleFor(current)
+	local page = current == "settings" and L.SETTINGS or m and m.spec.page.title
+	setTitle((guild and "<" .. guild .. ">" or L.ADDON_TITLE) .. (page and " " .. page or ""))
+end
+
 -- Hidden until its page is built, so one whose build fails never shows; the next open starts again with a new one.
 local function newContainer()
 	local container = CreateFrame("Frame", nil, content)
@@ -100,6 +128,7 @@ end
 
 local function showPage(key)
 	current = key
+	Window.UpdateTitle()
 	for k, button in pairs(tabs) do
 		button:SetEnabled(k ~= key)
 		UI.Skin("SetTabSelection", button, k == key)
@@ -120,7 +149,7 @@ local function showPage(key)
 	end
 	local m = moduleFor(key)
 	if not (m and ns.Core:IsEnabled(key)) then
-		message:SetText(L.MODULE_OFF_FMT:format(m and m.spec.page.title or key))
+		message:SetText(m and L.MODULE_OFF_FMT:format(m.spec.page.title) or L.NO_FEATURES)
 		message:Show()
 		return
 	end
@@ -188,7 +217,9 @@ local function build()
 		title = titleBar:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
 		UI.Skin("Font", title)
 		title:SetPoint("CENTER")
-		title:SetText(L.ADDON_TITLE)
+		setTitle = function(text)
+			title:SetText(text)
+		end
 		close = CreateFrame("Button", nil, frame, "UIPanelCloseButton")
 		close:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -2, -2)
 	end
@@ -238,14 +269,17 @@ local function build()
 	frame:SetScript("OnHide", onDragStop) -- a hidden window never gets OnDragStop (combat, Escape), so a drag would stick
 	frame:RegisterEvent("PLAYER_REGEN_DISABLED")
 	frame:RegisterEvent("PLAYER_REGEN_ENABLED")
+	frame:RegisterEvent("PLAYER_GUILD_UPDATE") -- the guild's name can arrive, or change, while we are open
 	frame:SetScript("OnEvent", onEvent)
 	if ok then
-		---@diagnostic disable-next-line: param-type-mismatch
-		frame:SetTitle(L.ADDON_TITLE)
+		local own = frame
+		setTitle = function(text)
+			own:SetTitle(text)
+		end
 	end
 	if ok and frame.SetPortraitToAsset then
 		---@diagnostic disable-next-line: param-type-mismatch
-		frame:SetPortraitToAsset("Interface\\Icons\\INV_Misc_QuestionMark")
+		frame:SetPortraitToAsset(UI.ICON)
 	end
 	local gear = CreateFrame("Button", nil, frame)
 	gear:SetSize(18, 18)
@@ -319,13 +353,14 @@ function Window.Refresh()
 	end
 end
 
--- The first enabled page; with none on, the first page there is, so the window says it is switched off.
+-- The first enabled page; with none on, the first page there is, so the window says it is switched off. With no feature
+-- addon at all, "none": a page nobody has, so the window says how to get one.
 local function firstPage()
 	local first = UI.PagedModules()[1]
 	for _, m in ipairs(ns.Core:Modules()) do
 		first = first or (m.spec.page and m)
 	end
-	return first and first.name or "settings"
+	return first and first.name or "none"
 end
 
 function Window.Show(key)

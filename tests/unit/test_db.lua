@@ -1,4 +1,4 @@
-local FILES = { "Core/DB.lua" }
+local FILES = { "YourGuild/Core/DB.lua" }
 
 local function setup(stubs)
 	stubs = stubs or {}
@@ -41,7 +41,7 @@ return {
 
 	test_init_shape_keeps_existing = function(t)
 		local _, stubs = setup()
-		stubs.HearthsteadDB = { account = { chars = { g1 = { name = "A B" } } } }
+		stubs.YourGuildDB = { account = { chars = { g1 = { name = "A B" } } } }
 		local ns = t.load(FILES, stubs)
 		ns.DB.Init()
 		local db = ns.DB.Root()

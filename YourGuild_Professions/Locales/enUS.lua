@@ -1,17 +1,8 @@
-local addonName, ns = ...
-local TITLE = addonName
+local _, ns = ...
 
--- Missing keys fall back to the key itself, so untranslated strings stay readable.
+-- This feature's own text; anything else comes from the core's.
 ns.L = setmetatable({
-	ADDON_TITLE = TITLE,
-	IN_COMBAT = TITLE .. " can't open during combat.",
-	SETTINGS = "Settings",
-	MODULES = "Modules",
-	MODULE_OFF_FMT = "%s is turned off. Use the gear to turn it on.", -- %s: the page title
-	HELP_FMT = "%s toggles the window. %s <text> searches the guild directory.", -- %s: the slash command
-	LAUNCHER_HINT = "Click to open or close.",
-	TAB_TOOLTIP = TITLE .. ": guild professions",
-	BINDING_TOGGLE = "Toggle " .. TITLE,
+	TAB_TOOLTIP = "Guild professions",
 	RECIPE_FMT = "Recipe %d",
 	PROFESSIONS = "Professions",
 	CRAFTING = "Crafting",
@@ -59,9 +50,4 @@ ns.L = setmetatable({
 	MORE_FMT = "and %d more",
 	ALT_CLICK = "Alt-click to see and whisper crafters",
 	TOOLTIP_SETTING = "Show crafters in item tooltips",
-	NEWER_VERSION = "A guildmate runs a newer " .. TITLE .. ". Update the addon to keep syncing with them.",
-}, {
-	__index = function(_, key)
-		return key
-	end,
-})
+}, { __index = YourGuild.L })

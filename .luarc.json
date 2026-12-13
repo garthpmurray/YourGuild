@@ -1,6 +1,6 @@
 {
   "runtime.version": "Lua 5.1",
   "workspace.library": ["../wow-forever-dev/ketho/Core", "../wow-forever-dev/ketho/FrameXML", "../wow-forever-dev/ForeverAPI.lua"],
-  "workspace.ignoreDir": ["Libs"],
-  "diagnostics.globals": ["HearthsteadDB", "SLASH_HEARTHSTEAD1", "EllesmereUI"]
+  "workspace.ignoreDir": ["YourGuild/Libs"],
+  "diagnostics.globals": ["YourGuild", "YourGuildDB", "SLASH_YOURGUILD1", "EllesmereUI"]
 }

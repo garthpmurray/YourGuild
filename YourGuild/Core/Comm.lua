@@ -4,8 +4,8 @@ local addonName, ns = ... -- luacheck: ignore 211
 local Comm = { lastError = nil }
 ns.Comm = Comm
 
-local PREFIX = "HEARTHSTEAD"
-local QUEUE = "Hearthstead"
+local PREFIX = "YOURGUILD"
+local QUEUE = "YourGuild"
 local RETRY_HELD = 2 -- seconds between tries while addon messages are locked down
 local BACKOFF = { 1, 2, 4, 8 } -- seconds before each retry of a throttled chunk, then drop
 local MAX_QUEUED = 500 -- chunks held in memory; past this the oldest whole messages are dropped

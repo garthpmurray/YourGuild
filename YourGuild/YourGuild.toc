@@ -1,12 +1,14 @@
 ## Interface: 16001
 ## AllowLoadGameType: camelot
-## Title: Hearthstead
-## Notes: Guild profession lookup and shared guild tools.
-## Version: 0.2.0
-## SavedVariables: HearthsteadDB
+## Title: <Your Guild>
+## Notes: The core of <Your Guild>: guild syncing, the window and settings. Turn on the features you like beside it.
+## Version: 0.3.0
+## Group: YourGuild
+## SavedVariables: YourGuildDB
 ## OptionalDeps: EllesmereUI
-## AddonCompartmentFunc: Hearthstead_OnAddonCompartmentClick
-## IconTexture: Interface\Icons\INV_Misc_QuestionMark
+## AddonCompartmentFunc: YourGuild_OnAddonCompartmentClick
+## IconTexture: Interface\Icons\INV_Misc_Book_09
+## X-Globals: YourGuild
 
 Libs\LibStub\LibStub.lua
 Libs\CallbackHandler-1.0\CallbackHandler-1.0.lua
@@ -21,6 +23,7 @@ Core\Comm.lua
 Core\DB.lua
 Core\Roster.lua
 Core\Sync.lua
+Core\Domains.lua
 Core\SyncWiring.lua
 Core\Core.lua
 Core\Alts.lua
@@ -28,11 +31,3 @@ UI\Hosts.lua
 UI\List.lua
 UI\Window.lua
 UI\Launchers.lua
-Modules\Professions\Catalog.lua
-Modules\Professions\Scan.lua
-Modules\Professions\Index.lua
-Modules\Professions\Lines.lua
-Modules\Professions\Page.lua
-Modules\Professions\Strip.lua
-Modules\Professions\Hooks.lua
-Modules\Professions\Professions.lua

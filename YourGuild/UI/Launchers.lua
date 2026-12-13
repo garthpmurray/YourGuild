@@ -2,32 +2,39 @@ local addonName, ns = ...
 local L = ns.L
 local UI = ns.UI
 
-local ICON = "Interface\\Icons\\INV_Misc_QuestionMark" -- same as the TOC IconTexture
+-- The first feature whose page can search; when it is off, the window says so.
+local function searchable()
+	for _, m in ipairs(ns.Core:Modules()) do
+		if m.spec.search then
+			return m.name
+		end
+	end
+end
 
 -- Slash commands: no argument toggles, "help" prints usage, anything else searches the directory.
-SLASH_HEARTHSTEAD1 = "/hearthstead"
-SLASH_HEARTHSTEAD2 = "/hstead"
-SlashCmdList["HEARTHSTEAD"] = function(msg)
+SLASH_YOURGUILD1 = "/yourguild"
+SLASH_YOURGUILD2 = "/yg"
+SlashCmdList["YOURGUILD"] = function(msg)
 	local text = strtrim(msg or "")
 	if text == "" then
 		UI.Toggle()
 	elseif text:lower() == "help" then
-		print(L.HELP_FMT:format(SLASH_HEARTHSTEAD1, SLASH_HEARTHSTEAD1))
+		print(L.HELP_FMT:format(SLASH_YOURGUILD1, SLASH_YOURGUILD1))
 	else
-		UI.Open("professions", { query = text })
+		UI.Open(searchable(), { query = text })
 	end
 end
 
-BINDING_HEADER_HEARTHSTEAD = L.ADDON_TITLE
-BINDING_NAME_HEARTHSTEAD_TOGGLE = L.BINDING_TOGGLE
+BINDING_HEADER_YOURGUILD = L.ADDON_TITLE
+BINDING_NAME_YOURGUILD_TOGGLE = L.BINDING_TOGGLE
 
-function Hearthstead_OnAddonCompartmentClick()
+function YourGuild_OnAddonCompartmentClick()
 	UI.Toggle()
 end
 
 LibStub("LibDataBroker-1.1"):NewDataObject(addonName, {
 	type = "launcher",
-	icon = ICON,
+	icon = UI.ICON,
 	label = L.ADDON_TITLE,
 	OnClick = function()
 		UI.Toggle()
@@ -52,11 +59,11 @@ function UI.AttachGuildTab()
 	local tab = CreateFrame("CheckButton", nil, frame, "RightSideTabTemplate")
 	tab:SetFrameLevel(510)
 	if type(tab.Icon) == "table" then -- RightSideTabTemplate provides it
-		tab.Icon:SetTexture(ICON)
+		tab.Icon:SetTexture(UI.ICON)
 	end
 	tab:SetScript("OnClick", function(self)
 		self:SetChecked(false)
-		UI.Open("professions")
+		UI.Open()
 	end)
 	tab:SetScript("OnEnter", function(self)
 		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")

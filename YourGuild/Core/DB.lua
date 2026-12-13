@@ -15,8 +15,8 @@ end
 
 -- Creates the SavedVariables shape (see the plan's "Data shapes"); existing values are kept.
 function DB.Init()
-	HearthsteadDB = type(HearthsteadDB) == "table" and HearthsteadDB or {}
-	local db = HearthsteadDB
+	YourGuildDB = type(YourGuildDB) == "table" and YourGuildDB or {}
+	local db = YourGuildDB
 	db.version = db.version or VERSION
 	ensure(ensure(db, "account"), "chars")
 	ensure(ensure(db, "settings"), "modules")
@@ -25,7 +25,7 @@ function DB.Init()
 end
 
 function DB.Root()
-	return HearthsteadDB
+	return YourGuildDB
 end
 
 -- Guild name (Forever has no realm suffix), or nil when unguilded or the value is secret.
@@ -40,9 +40,9 @@ end
 -- The sync table for a domain in the current guild; nil when not in a guild.
 function DB.Store(domain)
 	local key = DB.GuildKey()
-	if not key or not HearthsteadDB then
+	if not key or not YourGuildDB then
 		return nil
 	end
-	local guild = ensure(HearthsteadDB.guilds, key)
+	local guild = ensure(YourGuildDB.guilds, key)
 	return ensure(ensure(guild, "sync"), domain)
 end

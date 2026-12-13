@@ -7,7 +7,12 @@ local function boot(t, env)
 		end,
 	}
 	env.timers, env.requests = {}, {}
-	local ns = t.load({ "Locales/enUS.lua", "Modules/Professions/Index.lua" }, {
+	local ns = t.load({
+		"YourGuild/Locales/enUS.lua",
+		"YourGuild_Professions/Locales/enUS.lua",
+		"YourGuild/Core/Domains.lua",
+		"YourGuild_Professions/Index.lua",
+	}, {
 		CreateFrame = function()
 			return frame
 		end,
@@ -333,10 +338,15 @@ return {
 	end,
 
 	test_valid_record = function(t)
-		local Index = boot(t, base())
+		local ns = t.load({ "YourGuild/Core/Domains.lua" }, {
+			issecretvalue = function()
+				return false
+			end,
+		})
+		local validate = ns.Domains.prof.validate
 		local ok =
 			{ p = { [164] = { r = 200, m = 300 }, [356] = { r = 1, m = 75 } }, k = { [164] = { [1] = 100, [2] = 0 } } }
-		t.ok(Index.Valid(ok), "a Scan-shaped record passes")
+		t.ok(validate(ok), "a Scan-shaped record passes")
 		local bad = {
 			nan = { p = { [164] = { r = 0 / 0, m = 300 } }, k = {} },
 			frac = { p = { [164] = { r = 1, m = 300 } }, k = { [164] = { [1.5] = 0 } } },
@@ -348,13 +358,13 @@ return {
 			rankNotTable = { p = { [164] = 5 }, k = {} },
 		}
 		for name, data in pairs(bad) do
-			t.ok(not Index.Valid(data), name)
+			t.ok(not validate(data), name)
 		end
 		local many = { p = {}, k = {} }
 		for line = 1, 21 do
 			many.p[line] = { r = 1, m = 75 }
 		end
-		t.ok(not Index.Valid(many), "more than 20 professions")
+		t.ok(not validate(many), "more than 20 professions")
 	end,
 
 	test_roster_refresh_without_rebuild = function(t)

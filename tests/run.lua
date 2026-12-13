@@ -42,7 +42,7 @@ end
 local passed, failed = 0, 0
 for _, file in ipairs(files) do
 	local ok, tests = pcall(function()
-		return assert(loadfile(file))("Hearthstead", {})
+		return assert(loadfile(file))("YourGuild", {})
 	end)
 	if not ok then
 		failed = failed + 1

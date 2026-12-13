@@ -15,8 +15,8 @@ The wowace SVN has no tags, so those three are pinned by the version number insi
 
 ## Local change: LibSerialize LibStub major
 
-`Libs/LibSerialize/LibSerialize.lua` line 571 registers as `"Hearthstead-LibSerialize"` instead of `"LibSerialize"`.
-Use it only through `LibStub("Hearthstead-LibSerialize")`.
+`Libs/LibSerialize/LibSerialize.lua` line 571 registers as `"YourGuild-LibSerialize"` instead of `"LibSerialize"`.
+Use it only through `LibStub("YourGuild-LibSerialize")`.
 Reason: LibStub hands the highest minor to every addon sharing a major, and DBM-Core ships an older LibSerialize
 that divides by zero. WoW Forever raises on any division by zero, so with DBM loaded nothing would serialize.
 A private major keeps our copy isolated.

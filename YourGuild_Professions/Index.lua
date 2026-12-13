@@ -7,7 +7,8 @@ ns.Prof.Index = Index
 local L = ns.L
 local MIN_QUERY = 2
 local NAMES_PER_FRAME = 50
-local MAX_PROFS, MAX_RECIPES = 20, 2000 -- per record: records come from any guildmate
+local Rules = ns.Domains.prof -- the caps and number check the core gates received records with
+local MAX_PROFS, MAX_RECIPES, num = Rules.MAX_PROFS, Rules.MAX_RECIPES, Rules.num
 ---@type table, table
 local roster, alts = {}, {}
 local entries, byItem, byProf, stats = {}, {}, {}, {}
@@ -81,46 +82,11 @@ end
 local function nameOf(e)
 	return e.iname or e.rname or L.RECIPE_FMT:format(e.recipeID)
 end
-local function num(v)
-	-- NaN fails >= 0; ids are whole numbers in the 31-bit range
-	return type(v) == "number" and not issecretvalue(v) and v >= 0 and v < 2 ^ 31 and v % 1 == 0
-end
 local function validRecord(rec)
 	return type(rec) == "table"
 		and type(rec.data) == "table"
 		and type(rec.data.p) == "table"
 		and type(rec.data.k) == "table"
-end
--- Sync's gate for a received record: exactly Scan's shape, within the caps Rebuild reads, every number a whole id.
-function Index.Valid(data)
-	if type(data.p) ~= "table" or type(data.k) ~= "table" then
-		return false
-	end
-	for key in pairs(data) do
-		if key ~= "p" and key ~= "k" then
-			return false
-		end
-	end
-	local profs = 0
-	for line, rank in pairs(data.p) do
-		profs = profs + 1
-		if profs > MAX_PROFS or not num(line) or type(rank) ~= "table" or not num(rank.r) or not num(rank.m) then
-			return false
-		end
-	end
-	for line, recipes in pairs(data.k) do
-		if data.p[line] == nil or type(recipes) ~= "table" then
-			return false
-		end
-		local n = 0
-		for recipeID, itemID in pairs(recipes) do
-			n = n + 1
-			if n > MAX_RECIPES or not num(recipeID) or not num(itemID) then
-				return false
-			end
-		end
-	end
-	return true
 end
 -- Browse rows: each profession's record rows whose owner is still stored, then roster members with no record for it.
 local function browseRows(store, rows, rosterApi)

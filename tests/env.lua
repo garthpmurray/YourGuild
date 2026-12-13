@@ -1,14 +1,14 @@
 -- Shared by tests/run.lua and tests/sim.lua: loads the libraries once and runs addon files against stubs.
-local ADDON = "Hearthstead"
+local ADDON = "YourGuild"
 
 -- Pure-Lua and WoW-light libraries, loaded once into a shared env so LibStub registrations persist.
 -- ChatThrottleLib is not loaded: it needs CreateFrame/GetTime/C_ChatInfo; add stubs when a test needs it.
 local LIBS = {
-	"Libs/LibStub/LibStub.lua",
-	"Libs/CallbackHandler-1.0/CallbackHandler-1.0.lua",
-	"Libs/LibSerialize/LibSerialize.lua",
-	"Libs/LibDeflate/LibDeflate.lua",
-	"Libs/LibDataBroker-1.1/LibDataBroker-1.1.lua",
+	"YourGuild/Libs/LibStub/LibStub.lua",
+	"YourGuild/Libs/CallbackHandler-1.0/CallbackHandler-1.0.lua",
+	"YourGuild/Libs/LibSerialize/LibSerialize.lua",
+	"YourGuild/Libs/LibDeflate/LibDeflate.lua",
+	"YourGuild/Libs/LibDataBroker-1.1/LibDataBroker-1.1.lua",
 }
 
 -- Blizzard's global aliases for string/table/math functions, which the libraries use.
@@ -56,8 +56,8 @@ end
 -- Runs addon files in order with one shared ns; env falls back to stubs, then loaded Libs, then _G.
 function M.load(paths, stubs)
 	stubs = stubs or {}
-	local ns = {}
-	local env = setmetatable({}, {
+	local ns = {} -- one table for the core and its features, which is what Init.lua makes it look like in the game
+	local env = setmetatable({ YourGuild = ns }, {
 		__index = function(_, k)
 			local v = stubs[k]
 			if v == nil then

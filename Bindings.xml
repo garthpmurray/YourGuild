@@ -1,5 +1,0 @@
-<Bindings>
-	<Binding name="HEARTHSTEAD_TOGGLE" header="HEARTHSTEAD" category="ADDONS">
-		SlashCmdList.HEARTHSTEAD("")
-	</Binding>
-</Bindings>
