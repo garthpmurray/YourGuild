@@ -48,10 +48,12 @@ The CurseForge app does it for you. By hand: quit the game, delete the three old
 | Open or close the window | `/yg`, the minimap icon, the addon menu by the minimap, or the tab on the guild window |
 | Move or hide the minimap icon | Drag it around the edge, or turn it off in the settings |
 | Find who can make something | `/yg` and its name, such as `/yg silk bag` |
+| Search from the game's Professions window | Type in its search box, pick a result with the arrow keys and press Enter. A recipe you know opens ready to craft |
 | See who can make an item or do an enchant | Hold the mouse over it, or Alt-click it |
 | See how a reagent is made | Click it in a recipe. **Back** returns you |
 | Ask the guild for a craft | **Ask guild** on a recipe. It fills in the chat box, and you press Enter |
 | Sort the roster | Click a column's heading, again to reverse it, and a third time to undo it |
+| Find an officer | Look for a crown in the roster: gold for the guild master, silver for officers. It's bright when they're on, with any character |
 | Invite, whisper or promote someone | Right-click them in the roster, or under a recipe they can make |
 | Make someone a guild crafter (officers) | Right-click them in the roster, then **Guild crafter** and the profession. The guild's tabard shows by their name |
 | Choose your main | Click your character in the roster, then **Make main** |
