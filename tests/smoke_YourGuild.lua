@@ -137,7 +137,67 @@ local function toast()
 	env.CreateFrame = realCreate
 end
 
+local function settingsScroll()
+	local scroll, page, height, width
+	local realCreate, realGroups = env.CreateFrame, ns.UI.SettingGroups
+	env.CreateFrame = function(kind, ...)
+		local f = realCreate(kind, ...)
+		if kind == "ScrollFrame" then
+			scroll = f
+			f.SetScrollChild = function(_, child)
+				page = child
+				child.SetHeight = function(_, h)
+					height = h
+				end
+				child.SetWidth = function(_, w)
+					width = w
+				end
+			end
+		elseif kind == "CheckButton" then
+			check(f.__parent == page, "a switch sits on the part that scrolls")
+		end
+		return f
+	end
+	ns.UI.SettingGroups = function()
+		local groups = realGroups()
+		return { groups[#groups], groups[#groups] }
+	end
+	ns.UI.Window.Reset()
+	ns.UI.OpenSettings()
+	check(height == 8 + 2 * (26 + 28 + 12), "the settings page is as tall as everything on it")
+	scroll.__scripts.OnSizeChanged(scroll, 800)
+	check(width == 800, "and as wide as the room there is")
+	env.CreateFrame, ns.UI.SettingGroups = realCreate, realGroups
+	ns.UI.Window.Reset()
+end
+
+local function minimap()
+	local lib = env.LibStub("LibDBIcon-1.0")
+	local button, db = lib:GetMinimapButton("YourGuild"), ns.DB.Root().settings.minimap
+	check(button and button:IsShown(), "the minimap icon shows until it is turned off")
+	check(button.db == db, "its position is saved with our settings")
+	ns.UI.Init()
+	check(lib:GetMinimapButton("YourGuild") == button, "a second start keeps the same icon")
+	local groups = ns.UI.SettingGroups()
+	local row = groups[#groups].rows[1]
+	check(row[1] == ns.L.MINIMAP_ICON and row[2]() == true, "the settings end with its switch, on")
+	row[3](false)
+	check(not button:IsShown() and db.hide == true and row[2]() == false, "off hides it, and is saved")
+	row[3](true)
+	check(button:IsShown() and not db.hide and row[2]() == true, "on shows it again")
+	local toggled
+	local realToggle = ns.UI.Toggle
+	ns.UI.Toggle = function()
+		toggled = true
+	end
+	button.__scripts.OnClick(button, "LeftButton")
+	ns.UI.Toggle = realToggle
+	check(toggled, "a click opens or closes the window")
+end
+
 check(#ns.UI.PagedModules() == 0, "no feature is loaded")
 relay()
 window()
+minimap()
+settingsScroll()
 toast()

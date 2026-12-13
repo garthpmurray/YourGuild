@@ -752,7 +752,11 @@ local function gear_from_settings()
 	local function settingsShown()
 		for _, made in ipairs(seen.made) do
 			if made[1] == "UICheckButtonTemplate" then
-				return made[3]:IsShown()
+				local f = made[3] -- on the part that scrolls; showing means every frame up to the window shows
+				while f ~= env.YourGuildFrame and f:IsShown() do
+					f = f.__parent
+				end
+				return f:IsShown()
 			end
 		end
 		return false

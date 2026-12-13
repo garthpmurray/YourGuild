@@ -10,6 +10,7 @@ Third-party code, excluded from luacheck, stylua and lua-language-server. Do not
 | LibSerialize | v1.2.3 (aa6e50d), LibStub MINOR 7 | https://github.com/rossnichols/LibSerialize | MIT (`LibSerialize/LICENSE`) |
 | LibDeflate | 1.0.2-release (6831eda) | https://github.com/SafeteeWoW/LibDeflate | zlib (`LibDeflate/LICENSE.txt`) |
 | LibDataBroker-1.1 | commit 1a63ede (2008-07-31, only revision) | https://github.com/tekkub/libdatabroker-1-1 | none shipped; public by convention |
+| LibDBIcon-1.0 | v12.1.2, DBICON10_MINOR 57 | https://www.wowace.com/projects/libdbicon-1-0/files/9278071 | BSD-style, no stand-alone redistribution (`LibDBIcon-1.0/LICENSE.txt`) |
 
 The wowace SVN has no tags, so those three are pinned by the version number inside the file.
 
