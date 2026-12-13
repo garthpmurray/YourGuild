@@ -1237,6 +1237,13 @@ local function launchers()
 	check(tab:IsShown(), "tab returns when the guild is selected again")
 	tab.__scripts.OnClick(tab)
 	check(type(calls[5]) == "table" and calls[5][1] == nil, "click opens the window where it was left")
+	local realPaged = ns.UI.PagedModules
+	ns.UI.PagedModules = function()
+		return { { name = "people", spec = { members = true } }, { name = "professions", spec = {} } }
+	end
+	tab.__scripts.OnClick(tab)
+	check(calls[6][1] == "people", "or on the member list when there is one")
+	ns.UI.PagedModules = realPaged
 
 	env.CommunitiesFrame = nil
 	ns.UI.Toggle, ns.UI.Open = realToggle, realOpen

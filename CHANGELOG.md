@@ -2,6 +2,7 @@
 
 ## 0.0.0
 
+- Our tab on the guild window now opens the Guild Roster instead of the page you used last.
 - Fixed our tab on Blizzard's Professions window covering, or hiding under, the one from What's Training?. It now sits right under Blizzard's own tabs.
 
 ## 0.5.0
