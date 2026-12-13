@@ -4,6 +4,7 @@ local function boot(t, env)
 		"YourGuild/Locales/enUS.lua",
 		"YourGuild_Professions/Locales/enUS.lua",
 		"YourGuild/Core/Domains.lua",
+		"YourGuild/Core/Text.lua",
 		"YourGuild_Professions/Index.lua",
 		"YourGuild_Professions/Lines.lua",
 	}, {

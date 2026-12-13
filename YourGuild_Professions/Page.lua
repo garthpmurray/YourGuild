@@ -8,96 +8,21 @@ local L, UI = ns.L, ns.UI
 local Index, Lines = ns.Prof.Index, ns.Prof.Lines
 
 local TYPING_DELAY = 0.25
-local WHITE, GREY = { 1, 1, 1 }, { 0.5, 0.5, 0.5 }
-local DOT = { online = { 0.2, 0.9, 0.2 }, alt = { 0.95, 0.8, 0.2 }, offline = { 0.5, 0.5, 0.5 } }
+local W = UI.Widgets
+local WHITE, GREY, DOT = W.WHITE, W.GREY, W.DOT
+local makeText, makeButton, makePanel, makeIcon = W.makeText, W.makeButton, W.makePanel, W.makeIcon
+local baseRow, drawSelected = W.baseRow, W.drawSelected
 
 -- The content area is 836 wide and 568 high with a skin, 544 without.
 local ROWH, PROF_ROWH = 26, 32
 local SIDE_W, RIGHT_X, RIGHT_W = 190, 200, 636
 local BAR_H, HEADER_H, PANEL_Y = 40, 20, 354
 local PROF_ROWS, RECIPE_ROWS, PANEL_ROWS = 16, 11, { 3, 4 } -- All, 3 headings, 12 professions; the panel without and with a skin
-local ICON_X, NAME_X, WHO_X = 6, 32, 430 -- inside a row
+local ICON_X, NAME_X, WHO_X = W.ICON_X, 32, 430 -- inside a row
 local PERSON_H, REAGENT_H, TITLE_H, LISTS_Y = 34, 28, 46, 66 -- the panel: crafters left, reagents right
 local CRAFTERS_W, REAGENTS_X = 330, 384
 
 local view
-
-local function makeText(parent, font, r, g, b)
-	local fs = parent:CreateFontString(nil, "ARTWORK", font)
-	UI.Skin("Font", fs)
-	fs:SetTextColor(r, g, b)
-	fs:SetJustifyH("LEFT")
-	fs:SetWordWrap(false)
-	return fs
-end
-
--- UIPanelButtonTemplate redraws Blizzard's art on show, enable and press, so a skinned button does without it.
-local function makeButton(parent, text, w, h, kind)
-	local skinned = UI.Skinned()
-	local button = CreateFrame("Button", nil, parent, not skinned and "UIPanelButtonTemplate" or nil)
-	button:SetSize(w, h)
-	if skinned then
-		button:SetNormalFontObject("GameFontHighlightSmall") -- a plain button has no label until it has a font
-	end
-	button:SetText(text)
-	UI.Skin(kind, button)
-	if skinned then
-		button:SetPushedTextOffset(1, -1)
-		if kind == "Tab" then -- the skin gives buttons a hover look, but not tabs
-			UI.Hover(button)
-		end
-	end
-	return button
-end
-
--- The skin fades any texture put on a panel itself: ours go on child frames.
-local function makePanel(parent)
-	local panel = CreateFrame("Frame", nil, parent, not UI.Skinned() and "InsetFrameTemplate" or nil)
-	UI.Skin("Panel", panel)
-	return panel
-end
-
-local function makeIcon(parent)
-	local icon = parent:CreateTexture(nil, "ARTWORK")
-	icon:SetSize(20, 20)
-	icon:SetPoint("LEFT", parent, "LEFT", ICON_X, 0)
-	UI.Skin("SquareIcon", icon)
-	return icon
-end
-
--- What every row has: the selection behind it, a light under the mouse, an icon and a name. onClick(line) runs on a left
--- click.
-local function baseRow(row, onClick)
-	row.selected = row:CreateTexture(nil, "BACKGROUND")
-	row.selected:SetAllPoints()
-	row.bar = row:CreateTexture(nil, "BORDER")
-	row.bar:SetPoint("TOPLEFT")
-	row.bar:SetPoint("BOTTOMLEFT")
-	row.bar:SetWidth(3)
-	row:EnableMouse(true)
-	row.hover = UI.Hover(row)
-	row.icon = makeIcon(row)
-	row.name = makeText(row, "GameFontHighlight", 1, 1, 1)
-	row.info = makeText(row, "GameFontDisableSmall", 0.5, 0.5, 0.5)
-	row.info:SetJustifyH("RIGHT")
-	if onClick then
-		row:SetScript("OnMouseDown", function(self, button)
-			if button == "LeftButton" and not (IsModifiedClick() and self.hasTip) then
-				onClick(self.line)
-			end
-		end)
-	end
-end
-
-local function drawSelected(row, on)
-	row.selected:SetShown(on)
-	row.bar:SetShown(on)
-	if on then
-		local r, g, b = UI.Accent()
-		row.selected:SetColorTexture(r, g, b, 0.35)
-		row.bar:SetColorTexture(r, g, b, 1)
-	end
-end
 
 -- The game's own tooltip for a recipe's item, or for the spell when it makes none.
 local function showTip(owner, entry)
@@ -326,51 +251,8 @@ local function drawHeading(heading, line)
 	heading.wash:SetGradient("HORIZONTAL", CreateColor(r, g, b, 0.1), CreateColor(r, g, b, 0))
 end
 
-local function makeBox(parent)
-	local skinned = UI.Skinned()
-	local box = CreateFrame("EditBox", nil, parent, "InputBoxTemplate")
-	box:SetSize(RIGHT_W - (skinned and 0 or 6), 24)
-	box:SetPoint("TOPLEFT", parent, "TOPLEFT", RIGHT_X + (skinned and 0 or 6), -8) -- Blizzard's art starts 5 to the left
-	box:SetAutoFocus(false)
-	box:SetMaxLetters(255) -- a full item link is longer than 60
-	box:SetScript("OnEscapePressed", box.ClearFocus)
-	box:SetScript("OnEnterPressed", box.ClearFocus)
-	UI.Skin("EditBox", box)
-	if skinned then
-		box:SetTextInsets(8, 8, 0, 0)
-	end
-	UI.Hover(box)
-	local focus = box:CreateTexture(nil, "OVERLAY") -- an accent line under the box while it has the keyboard
-	focus:SetPoint("BOTTOMLEFT")
-	focus:SetPoint("BOTTOMRIGHT")
-	focus:SetHeight(1)
-	focus:Hide()
-	box:HookScript("OnEditFocusGained", function()
-		focus:SetColorTexture(UI.Accent())
-		focus:Show()
-	end)
-	box:HookScript("OnEditFocusLost", function()
-		focus:Hide()
-	end)
-	local hint = makeText(box, "GameFontDisable", 0.5, 0.5, 0.5)
-	hint:SetText(L.SEARCH_HINT)
-	hint:SetPoint("LEFT", box, "LEFT", skinned and 8 or 2, 0)
-	return box, hint
-end
-
 -- For Strip, which puts the same search on Blizzard's window.
-Page.widgets = {
-	baseRow = baseRow,
-	drawSelected = drawSelected,
-	makeBox = makeBox,
-	makeButton = makeButton,
-	makePanel = makePanel,
-	refreshTip = refreshTip,
-	tipOnHover = tipOnHover,
-	DOT = DOT,
-	GREY = GREY,
-	WHITE = WHITE,
-}
+Page.widgets = { refreshTip = refreshTip, tipOnHover = tipOnHover }
 
 function Page.Refresh()
 	if view then
@@ -397,7 +279,10 @@ function Page.build(parent)
 	local professions, main, panel, reagents, render
 	local typing = 0
 
-	local box, hint = makeBox(parent)
+	local box, hint = W.makeBox(parent, L.SEARCH_HINT)
+	local inset = UI.Skinned() and 0 or 6 -- Blizzard's art starts 5 to the left
+	box:SetSize(RIGHT_W - inset, 24)
+	box:SetPoint("TOPLEFT", parent, "TOPLEFT", RIGHT_X + inset, -8)
 
 	local side = makePanel(parent)
 	side:SetPoint("TOPLEFT")

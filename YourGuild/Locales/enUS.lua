@@ -17,6 +17,14 @@ ns.L = setmetatable({
 	LAUNCHER_HINT = "Click to open or close.",
 	TAB_TOOLTIP = "Open the " .. TITLE .. " window",
 	BINDING_TOGGLE = "Toggle window",
+	YOU = "You",
+	LAST_ONLINE_FMT = "last online %s ago",
+	WHISPER = "Whisper",
+	AGE_UNDER_HOUR = "under 1h",
+	AGE_HOURS_FMT = "%dh",
+	AGE_DAYS_FMT = "%dd",
+	ONLINE = "online",
+	OFFLINE = "offline",
 	NEWER_VERSION = "A guildmate runs a newer " .. TITLE .. ". Update the addon to keep syncing with them.",
 }, {
 	__index = function(_, key)

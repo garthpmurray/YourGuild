@@ -18,6 +18,7 @@ Libs\LibDeflate\LibDeflate.lua
 Libs\LibDataBroker-1.1\LibDataBroker-1.1.lua
 
 Locales\enUS.lua
+Core\Text.lua
 Core\Codec.lua
 Core\Comm.lua
 Core\DB.lua
@@ -28,6 +29,7 @@ Core\SyncWiring.lua
 Core\Core.lua
 Core\Alts.lua
 UI\Hosts.lua
+UI\Widgets.lua
 UI\List.lua
 UI\Window.lua
 UI\Launchers.lua

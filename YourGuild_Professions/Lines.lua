@@ -29,17 +29,6 @@ local function profName(line)
 	return usable(name) and name ~= "" and name or L.PROFESSION_FMT:format(line)
 end
 
-local function age(seconds)
-	if type(seconds) ~= "number" then
-		return "?"
-	elseif seconds < 3600 then
-		return L.AGE_UNDER_HOUR
-	elseif seconds < 172800 then
-		return L.AGE_HOURS_FMT:format(math.floor(seconds / 3600))
-	end
-	return L.AGE_DAYS_FMT:format(math.floor(seconds / 86400))
-end
-
 -- The character to whisper right now: the crafter, or the online character of the same player; never ourselves.
 function Lines.WhisperTarget(line)
 	if line.status == "offline" then
@@ -324,10 +313,10 @@ function Lines.Info(line)
 	if line.status == "alt" then
 		parts[1] = L.ONLINE_AS_FMT:format(Lines.Name(line.via))
 	elseif line.status == "offline" then
-		parts[1] = L.LAST_ONLINE_FMT:format(age(line.lastOnline))
+		parts[1] = L.LAST_ONLINE_FMT:format(ns.Age(line.lastOnline))
 	end
 	if type(line.ts) == "number" then
-		parts[#parts + 1] = L.UPDATED_FMT:format(age(GetServerTime() - line.ts))
+		parts[#parts + 1] = L.UPDATED_FMT:format(ns.Age(GetServerTime() - line.ts))
 	end
 	return table.concat(parts, " - ")
 end

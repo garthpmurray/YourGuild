@@ -5,7 +5,7 @@ ns.Prof = ns.Prof or {}
 local Strip = {}
 ns.Prof.Strip = Strip
 local L, UI, Core = ns.L, ns.UI, ns.Core
-local Index, Lines, W = ns.Prof.Index, ns.Prof.Lines, ns.Prof.Page.widgets
+local Index, Lines, W, Tips = ns.Prof.Index, ns.Prof.Lines, UI.Widgets, ns.Prof.Page.widgets
 
 local NAME = "professions"
 local STRIP_H, WIDTH = 62, 648
@@ -32,7 +32,7 @@ local function createRow(row, open)
 			open(line.entry.recipeID)
 		end
 	end)
-	W.tipOnHover(row, function(self)
+	Tips.tipOnHover(row, function(self)
 		return self.line.kind == "recipe" and self.line.entry or nil
 	end)
 	W.drawSelected(row, false)
@@ -63,7 +63,7 @@ local function drawRow(row, line)
 		crafter, canWhisper, count = pick(line)
 		row.icon:SetTexture(Lines.Icon(line))
 	end
-	W.refreshTip(row, recipe and line.entry or nil)
+	Tips.refreshTip(row, recipe and line.entry or nil)
 	local color = crafter and W.WHITE or W.GREY
 	row.icon:SetShown(recipe)
 	row.hover:SetShown(recipe)
@@ -87,8 +87,7 @@ local function build(page)
 	bar:SetSize(WIDTH, STRIP_H)
 	bar:SetPoint("BOTTOM", page, "BOTTOM", 0, 2)
 
-	local box, hint = W.makeBox(bar)
-	box:ClearAllPoints()
+	local box, hint = W.makeBox(bar, L.SEARCH_HINT)
 	box:SetPoint("LEFT", bar, "LEFT", 6, 0)
 	box:SetSize(WIDTH - 160, 28)
 	hint:SetText(L.WHO_CAN_MAKE)
