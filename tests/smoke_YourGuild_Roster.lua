@@ -27,12 +27,22 @@ end)
 helpers.fake(env.C_ClassColor, "GetClassColor", function()
 	return { r = 0.2, g = 0.8, b = 1 }
 end)
-local chat, sent = {}, {}
-helpers.fake(env, "print", function(text)
-	chat[#chat + 1] = text
+local toasts, sent = {}, {}
+helpers.fake(ns.UI, "Toast", function(text)
+	toasts[#toasts + 1] = text
 end)
 helpers.fake(env.C_ChatInfo, "SendChatMessage", function(text, kind)
 	sent[#sent + 1] = { text, kind }
+end)
+
+-- The prompt's own time limit is kept apart: read() runs every other timer at once.
+local timers, realAfter = {}, env.C_Timer.After
+helpers.fake(env.C_Timer, "After", function(seconds, fn)
+	if seconds == 30 then
+		timers[#timers + 1] = fn
+	else
+		realAfter(seconds, fn)
+	end
 end)
 
 local M = ns.Members
@@ -43,13 +53,13 @@ end
 
 fire("PLAYER_GUILD_UPDATE", "player")
 read()
-check(#chat == 0 and M.Welcome.Prompt() == nil, "the members already here are not announced")
+check(#toasts == 0 and M.Welcome.Prompt() == nil, "the members already here are not announced")
 
 members[#members + 1] = { "Cy Marsh", "Player-1-00000004", "Initiate", 5 }
 read()
-check(chat[1] == ns.L.JOINED_FMT:format("Cy Marsh"), "a new member is announced to you")
 local prompt = M.Welcome.Prompt()
-check(prompt and prompt:IsShown(), "and the welcome prompt opens")
+check(prompt and prompt:IsShown(), "a new member opens the welcome prompt")
+check(#toasts == 0, "and no second notice")
 check(#sent == 0, "nothing is sent by itself")
 members[#members + 1] = { "Di Fenn", "Player-1-00000005", "Initiate", 5 }
 read()
@@ -82,22 +92,45 @@ check(prompt:IsShown(), "and opens after the fight")
 prompt.dismiss.__scripts.OnClick(prompt.dismiss)
 check(not prompt:IsShown() and #sent == 1, "Not now sends nothing")
 
+local over = true
+timers = {}
+prompt.IsMouseOver = function()
+	return over
+end
+M.Welcome.Offer({ "Ed Holt" })
+M.Welcome.Offer({ "Cy Marsh" })
+over = false
+timers[1]()
+check(prompt:IsShown(), "another name starts the prompt's time again")
+over = true
+timers[2]()
+check(prompt:IsShown() and #timers == 3, "it stays while the mouse is on it")
+over = false
+timers[3]()
+check(not prompt:IsShown() and #sent == 1, "then closes by itself and sends nothing")
+
 ns.DB.Store("alts")["Player-1-00000002"] = { ts = 1, h = "x", data = { a = { "Player-1-00000003" } } }
 table.remove(members, 2)
 read()
 read()
 read()
-check(chat[#chat] == ns.L.LEFT_FMT:format("Ann Vale"), "a leaver is announced to you")
+check(#toasts == 1 and toasts[1] == ns.L.LEFT_FMT:format("Ann Vale"), "you get a notice of who left")
 check(ns.DB.Store("alts")["Player-1-00000002"] == nil, "and what they shared is deleted")
 local entry = M.Log.Entries()[1]
 check(entry.kind == "left" and entry.name == "Ann Vale", "their name stays in the history")
 
-ns.Core:ModuleDB("roster").notices = false
 ns.Core:ModuleDB("roster").welcome = false
-local said = #chat
+members[#members + 1] = { "Gil Reed", "Player-1-00000008", "Initiate", 5 }
+read()
+check(
+	toasts[2] == ns.L.JOINED_FMT:format("Gil Reed") and not prompt:IsShown(),
+	"without the welcome prompt, a notice says who joined"
+)
+ns.Core:ModuleDB("roster").notices = false
 members[#members + 1] = { "Flo Birch", "Player-1-00000007", "Initiate", 5 }
 read()
-check(#chat == said and not prompt:IsShown(), "both can be turned off")
+check(#toasts == 2 and not prompt:IsShown(), "both can be turned off")
+check(#sent == 1, "and none of it was sent to the guild")
 
 ns.UI.Open("roster")
 local view = ns.UI.BuildView("roster")

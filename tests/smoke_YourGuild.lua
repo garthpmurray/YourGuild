@@ -98,6 +98,46 @@ local function window()
 	ns.UI.Window.Reset()
 end
 
+local function toast()
+	local frame, text
+	local realCreate = env.CreateFrame
+	env.CreateFrame = function(...)
+		local f = realCreate(...)
+		frame = frame or f
+		f.CreateFontString = function()
+			text = realCreate("Frame")
+			text.SetText = function(_, words)
+				text.words = words
+			end
+			return text
+		end
+		return f
+	end
+	local fighting, realCombat, realAfter = false, env.InCombatLockdown, env.C_Timer.After
+	local timers = {}
+	helpers.fake(env, "InCombatLockdown", function()
+		return fighting
+	end)
+	helpers.fake(env.C_Timer, "After", function(_, fn)
+		timers[#timers + 1] = fn
+	end)
+	ns.UI.Toast("one")
+	ns.UI.Toast("two")
+	check(frame:IsShown() and text.words == "one", "a notice shows")
+	fighting = true
+	timers[1]()
+	check(not frame:IsShown(), "goes away by itself, and the next one waits for the end of a fight")
+	fighting = false
+	frame.__scripts.OnEvent(frame, "PLAYER_REGEN_ENABLED")
+	check(frame:IsShown() and text.words == "two", "then shows")
+	timers[2]()
+	check(not frame:IsShown() and #timers == 2, "until none are left")
+	helpers.fake(env, "InCombatLockdown", realCombat)
+	helpers.fake(env.C_Timer, "After", realAfter)
+	env.CreateFrame = realCreate
+end
+
 check(#ns.UI.PagedModules() == 0, "no feature is loaded")
 relay()
 window()
+toast()

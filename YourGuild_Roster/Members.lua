@@ -19,17 +19,18 @@ local function onRoster()
 	end
 	local db = Core:ModuleDB(NAME)
 	local joined, left, watching = Log.Update()
+	-- People who joined while we were away may have been welcomed hours ago: those are offered in the list instead.
+	local offer = db.welcome and watching and #joined > 0
+	if offer then
+		Welcome.Offer(names(joined))
+	end
 	if db.notices then
-		if #joined > 0 then
-			print(L.JOINED_FMT:format(Welcome.Names(names(joined))))
+		if #joined > 0 and not offer then -- the welcome prompt says so itself
+			ns.UI.Toast(L.JOINED_FMT:format(Welcome.Names(names(joined))))
 		end
 		if #left > 0 then
-			print(L.LEFT_FMT:format(Welcome.Names(names(left))))
+			ns.UI.Toast(L.LEFT_FMT:format(Welcome.Names(names(left))))
 		end
-	end
-	-- People who joined while we were away may have been welcomed hours ago: those are offered in the list instead.
-	if db.welcome and watching and #joined > 0 then
-		Welcome.Offer(names(joined))
 	end
 	Page.Refresh()
 end

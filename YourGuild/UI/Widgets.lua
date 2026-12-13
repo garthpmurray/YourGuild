@@ -154,6 +154,45 @@ local function makeTextFields(parent, row)
 	return area
 end
 
+-- A notice at the top of the screen for this player alone: nothing goes to chat. They show one at a time, and wait for the
+-- end of a fight.
+local TOAST_SECONDS = 8
+local toast
+local toasts = {}
+local function nextToast()
+	if #toasts == 0 or toast:IsShown() or InCombatLockdown() then
+		return
+	end
+	toast.text:SetText(table.remove(toasts, 1))
+	toast:Show()
+	C_Timer.After(TOAST_SECONDS, function()
+		toast:Hide()
+		nextToast()
+	end)
+end
+
+function UI.Toast(text)
+	if not toast then
+		toast = CreateFrame("Frame", nil, UIParent, not UI.Skinned() and "InsetFrameTemplate" or nil)
+		toast:SetSize(420, 52)
+		toast:SetPoint("TOP", UIParent, "TOP", 0, -80) -- just above the welcome prompt
+		toast:SetFrameStrata("FULLSCREEN_DIALOG") -- over a settings window
+		UI.Skin("Shell", toast)
+		local body = CreateFrame("Frame", nil, toast) -- the skin fades what is put on the panel itself
+		body:SetAllPoints()
+		toast.text = makeText(body, "GameFontNormal", 1, 0.82, 0)
+		toast.text:SetPoint("TOPLEFT", body, "TOPLEFT", 14, -8)
+		toast.text:SetPoint("BOTTOMRIGHT", body, "BOTTOMRIGHT", -14, 8)
+		toast.text:SetJustifyH("CENTER")
+		toast.text:SetWordWrap(true)
+		toast:Hide()
+		toast:RegisterEvent("PLAYER_REGEN_ENABLED")
+		toast:SetScript("OnEvent", nextToast)
+	end
+	toasts[#toasts + 1] = text
+	nextToast()
+end
+
 -- The menu a right click on a member gives in the game's own guild window.
 function UI.MemberMenu(guid, owner)
 	local m, clubId = ns.Roster.Get(guid), ns.Roster.ClubId()

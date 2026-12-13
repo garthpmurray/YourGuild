@@ -137,45 +137,11 @@ local function newContainer()
 	return container
 end
 
-local function showPage(key)
-	current = key
-	Window.UpdateTitle()
-	for k, button in pairs(tabs) do
-		button:SetEnabled(k ~= key)
-		UI.Skin("SetTabSelection", button, k == key)
-	end
-	for _, container in pairs(pages) do
-		container:Hide()
-	end
-	message:Hide()
-	if key == "settings" then
-		if not pages.settings then
-			local container = newContainer()
-			syncSettings = buildSettings(container)
-			pages.settings = container
-		end
-		syncSettings()
-		pages.settings:Show()
-		return
-	end
-	local m = moduleFor(key)
-	if not (m and ns.Core:IsEnabled(key)) then
-		message:SetText(m and L.MODULE_OFF_FMT:format(m.spec.page.title) or L.NO_FEATURES)
-		message:Show()
-		return
-	end
-	if not UI.HasView(key) then
-		pages[key] = newContainer()
-	end
-	local view = UI.BuildView(key, pages[key])
-	pages[key]:Show()
-	return view
-end
-
--- Tabs only appear once there is more than one page to choose between.
+-- Tabs only appear when there is somewhere else to go: a second page, or the only one while the settings are showing.
 local function tabModules()
 	local list = UI.PagedModules()
-	return #list > 1 and list or {}
+	local elsewhere = #list > 1 or (current and list[1] and list[1].name ~= current)
+	return elsewhere and list or {}
 end
 
 local function layoutTabs()
@@ -207,6 +173,42 @@ local function layoutTabs()
 		button:Show()
 		previous = button
 	end
+end
+
+local function showPage(key)
+	current = key
+	Window.UpdateTitle()
+	layoutTabs()
+	for k, button in pairs(tabs) do
+		button:SetEnabled(k ~= key)
+		UI.Skin("SetTabSelection", button, k == key)
+	end
+	for _, container in pairs(pages) do
+		container:Hide()
+	end
+	message:Hide()
+	if key == "settings" then
+		if not pages.settings then
+			local container = newContainer()
+			syncSettings = buildSettings(container)
+			pages.settings = container
+		end
+		syncSettings()
+		pages.settings:Show()
+		return
+	end
+	local m = moduleFor(key)
+	if not (m and ns.Core:IsEnabled(key)) then
+		message:SetText(m and L.MODULE_OFF_FMT:format(m.spec.page.title) or L.NO_FEATURES)
+		message:Show()
+		return
+	end
+	if not UI.HasView(key) then
+		pages[key] = newContainer()
+	end
+	local view = UI.BuildView(key, pages[key])
+	pages[key]:Show()
+	return view
 end
 
 local function build()
@@ -361,11 +363,8 @@ end
 
 -- Re-reads which modules are on: the tabs and the page being shown.
 function Window.Refresh()
-	if frame then
-		layoutTabs()
-		if current then
-			showPage(current)
-		end
+	if frame and current then
+		showPage(current)
 	end
 end
 
@@ -384,7 +383,8 @@ function Window.Show(key)
 		return
 	end
 	frame:Show()
-	local view = showPage(key or current or firstPage())
+	local last = (current == "settings" or ns.Core:IsEnabled(current)) and current
+	local view = showPage(key or last or firstPage())
 	if view and view.Focus then
 		view.Focus()
 	end
@@ -394,14 +394,16 @@ function Window.Toggle()
 	if frame and frame:IsShown() then
 		frame:Hide()
 	else
-		Window.Show()
+		UI.Open()
 	end
 end
 
--- Flips between the settings view and the page it was opened from.
+-- Flips between the settings view and the page it was opened from, or another if that one is now off.
 function Window.ToggleSettings()
 	if frame and frame:IsShown() and current == "settings" then
-		Window.Show(origin or firstPage())
+		if not UI.AllOff() then
+			Window.Show(ns.Core:IsEnabled(origin) and origin or firstPage())
+		end
 	else
 		origin = current ~= "settings" and current or origin
 		Window.Show("settings")

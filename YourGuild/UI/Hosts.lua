@@ -21,6 +21,16 @@ function UI.PagedModules()
 	return out
 end
 
+-- True when there are features but every one is switched off: no page to open, only the settings.
+function UI.AllOff()
+	for _, m in ipairs(ns.Core:Modules()) do
+		if m.spec.page then
+			return #UI.PagedModules() == 0
+		end
+	end
+	return false
+end
+
 -- Builds a module's page once, then applies any filter that arrived before it could take it.
 function UI.BuildView(name, parent)
 	if not views[name] then
@@ -128,6 +138,9 @@ function UI.SettingGroups()
 					function(on)
 						ns.Core:SetEnabled(name, on)
 						UI.Window.Refresh()
+						if UI.AllOff() then
+							UI.Toast(L.ALL_OFF)
+						end
 					end,
 				},
 			}
@@ -188,13 +201,18 @@ local function inCombat()
 	end
 end
 
--- Opens the window on a module's page, or on the last one used; filter (optional) goes to that page's view.
+-- Opens the window on a module's page, or on the last one used; filter (optional) goes to that page's view. With every
+-- feature off it opens the settings, where they go back on.
 function UI.Open(name, filter)
 	if inCombat() then
 		return
 	end
 	UI.SetFilter(name, filter)
-	UI.Window.Show(name)
+	if UI.AllOff() then
+		UI.OpenSettings()
+	else
+		UI.Window.Show(name)
+	end
 end
 
 function UI.Toggle()

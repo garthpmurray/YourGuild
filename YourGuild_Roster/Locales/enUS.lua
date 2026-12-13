@@ -45,7 +45,7 @@ ns.L = setmetatable({
 	AND_FMT = "%s and %s",
 	AND_MORE_FMT = "%s and %d more",
 	WELCOME = "Welcome",
-	WELCOME_TITLE_FMT = "%s joined the guild",
+	WELCOME_TITLE_FMT = "%s joined. Send this to guild chat?",
 	WELCOME_DEFAULT = "Welcome to the guild, {name}!",
 	WELCOME_HELP = "{name} becomes the new member's name. One message is picked at random, and nothing is sent until you "
 		.. "click.",
@@ -54,6 +54,6 @@ ns.L = setmetatable({
 	WELCOME_OTHER = "Another",
 	WELCOME_DISMISS = "Not now",
 	WELCOME_LOCKED = "The game isn't allowing addon chat right now. Try again in a moment.",
-	WELCOME_SETTING = "Offer to welcome new members",
-	NOTICE_SETTING = "Say in chat when someone joins or leaves",
+	WELCOME_SETTING = "Ask me to send a welcome when someone joins",
+	NOTICE_SETTING = "Show me a notice when someone joins or leaves",
 }, { __index = YourGuild.L })

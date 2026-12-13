@@ -449,7 +449,7 @@ local function watchWindow()
 			error("template unavailable")
 		end
 		local f = realCreate(kind, name, parent, template)
-		seen.made[#seen.made + 1] = { template, f }
+		seen.made[#seen.made + 1] = { template, f, parent }
 		local make = f.CreateFontString
 		f.CreateFontString = function(self, ...)
 			local fs = make(self, ...)
@@ -717,7 +717,7 @@ local function window_module_off()
 	print("scenario window_module_off")
 	stubPage()
 	ns.UI.Window.Reset()
-	local restore = onlyEnabled("pagestub")
+	local restore = onlyEnabled("pagestub", "professions")
 	local seen = watchWindow()
 	local row = settingRow(ns.L.USE_FMT:format("Stub"))
 	ns.UI.Open("pagestub")
@@ -749,20 +749,38 @@ local function gear_from_settings()
 	for _, m in ipairs(ns.Core:Modules()) do
 		first = first or (m.spec.page and m)
 	end
-	local off = ns.L.MODULE_OFF_FMT:format(first.spec.page.title)
+	local function settingsShown()
+		for _, made in ipairs(seen.made) do
+			if made[1] == "UICheckButtonTemplate" then
+				return made[3]:IsShown()
+			end
+		end
+		return false
+	end
+	local row = settingRow(ns.L.USE_FMT:format(first.spec.page.title))
+	local toasts, realToast = {}, ns.UI.Toast
+	ns.UI.Toast = function(text)
+		toasts[#toasts + 1] = text
+	end
 	ns.UI.Toggle()
-	check(textShown(seen, off) == true, "with no module on, the window shows the first page's switched-off message")
+	local title = first.spec.page.title
+	check(settingsShown(), "with no module on, the window opens on the settings")
 	local gear = seen.gears[1]
-	local mark = #seen.made
 	gear.__scripts.OnClick(gear)
-	local settingsPage = seen.made[mark + 1][2] -- the first frame made is the settings container
-	check(settingsPage:IsShown(), "the gear opens the settings view")
-	ns.Core:SetEnabled(first.name, true)
-	mark = #seen.made
+	check(settingsShown(), "and the gear stays there")
+	row[3](true)
+	check(#toasts == 0 and #ns.UI.Window.Tabs() == 1, "turning one on gives it a tab, while the settings show")
+	row[3](false)
+	check(toasts[1] == ns.L.ALL_OFF and #ns.UI.Window.Tabs() == 0, "turning the last one off says how to come back")
+	row[3](true)
+	local tab = tabsByText(seen)[title]
+	tab.__scripts.OnClick(tab)
+	check(not settingsShown() and #ns.UI.Window.Tabs() == 0, "the tab leaves settings for the page, and is gone there")
 	gear.__scripts.OnClick(gear)
-	local pageFrame = seen.made[mark + 1][2] -- the first frame made is the page's container
-	check(not settingsPage:IsShown() and pageFrame:IsShown(), "the gear leaves settings for the page it came from")
-	check(textShown(seen, off) == false, "and the switched-off message is gone")
+	check(settingsShown(), "the gear opens the settings view")
+	gear.__scripts.OnClick(gear)
+	check(not settingsShown(), "and leaves it again")
+	ns.UI.Toast = realToast
 	seen.stop()
 	restore()
 end
