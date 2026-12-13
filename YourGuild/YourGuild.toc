@@ -4,6 +4,7 @@
 ## Notes: The core of <Your Guild>: guild syncing, the window and settings. Turn on the features you like beside it.
 ## Version: 0.7.1
 ## Group: YourGuild
+## X-Curse-Project-ID: 1871671
 ## SavedVariables: YourGuildDB
 ## OptionalDeps: EllesmereUI
 ## AddonCompartmentFunc: YourGuild_OnAddonCompartmentClick

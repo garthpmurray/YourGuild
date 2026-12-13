@@ -1,0 +1,35 @@
+name: Upload to CurseForge
+
+on:
+  workflow_call:
+    inputs:
+      version:
+        type: string
+        required: true
+  workflow_dispatch: # to try again when the upload after a release failed
+    inputs:
+      version:
+        description: A released version, such as 0.7.2
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  upload:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Upload the release's zip
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CF_API_KEY: ${{ secrets.CF_API_KEY }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          gh release download "v$VERSION" --pattern "YourGuild-$VERSION.zip" --dir "$RUNNER_TEMP"
+          scripts/upload-curseforge.sh "$VERSION" "$RUNNER_TEMP/YourGuild-$VERSION.zip"
