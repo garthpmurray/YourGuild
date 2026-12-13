@@ -47,11 +47,19 @@ local function boot(t, members, extra)
 				env.requests = env.requests + 1
 			end,
 		},
+		C_ChatInfo = {
+			InChatMessagingLockdown = function()
+				return env.locked
+			end,
+		},
 		C_Club = {
 			GetGuildClubId = function()
 				return 7
 			end,
 			GetClubMembers = function()
+				if env.locked then
+					return "SECRET"
+				end
 				local ids = {}
 				for i in ipairs(env.members) do
 					ids[i] = i
@@ -96,6 +104,15 @@ local function three()
 end
 
 return {
+	test_chat_lockdown_keeps_professions = function(t)
+		local R, env = boot(t, three())
+		env.locked = true
+		env.members[1].online = false
+		env.update()
+		t.eq(R.Get("Player-1-A").online, false, "the roster still refreshes")
+		t.eq(R.Get("Player-1-A").profs[1], 171, "and the professions read before stay")
+	end,
+
 	test_reads_roster = function(t)
 		local R, env, frame = boot(t, three())
 		t.ok(frame.events.GUILD_ROSTER_UPDATE)

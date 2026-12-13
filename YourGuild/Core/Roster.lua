@@ -40,11 +40,20 @@ local function senderKeys(name)
 	return first, rosterKey(name)
 end
 
+-- The guild's club, or nil when its members can't be read: the game makes them secret during chat lockdown.
+function Roster.ClubId()
+	if C_ChatInfo and C_ChatInfo.InChatMessagingLockdown and C_ChatInfo.InChatMessagingLockdown() then
+		return nil
+	end
+	local id = C_Club and C_Club.GetGuildClubId and C_Club.GetGuildClubId()
+	return usable(id) and id or nil
+end
+
 -- Roster professions by GUID (skillLineIDs); secret or missing fields are skipped.
 local function readProfs()
 	local out = {}
-	local clubId = C_Club and C_Club.GetGuildClubId and C_Club.GetGuildClubId()
-	if not clubId or issecretvalue(clubId) then
+	local clubId = Roster.ClubId()
+	if not clubId then
 		return out
 	end
 	for _, id in ipairs(C_Club.GetClubMembers(clubId) or {}) do
@@ -102,7 +111,7 @@ local function rebuild()
 				name = name,
 				online = online and true or false,
 				lastOnline = not online and offlineSeconds(i) or nil,
-				profs = profsByGuid[guid] or {},
+				profs = profsByGuid[guid] or (members[guid] and members[guid].profs) or {}, -- keep them when unreadable
 				rank = orNil(rank),
 				level = orNil(level),
 				class = orNil(class), -- the class's file name, e.g. "MAGE"
