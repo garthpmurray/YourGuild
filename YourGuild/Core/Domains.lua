@@ -10,23 +10,31 @@ local function num(v)
 	return type(v) == "number" and not issecretvalue(v) and v >= 0 and v < 2 ^ 31 and v % 1 == 0
 end
 
+-- True when t has no keys but these two. Anything else would be stored, passed on and saved without being looked at, and a
+-- few bytes of tables that share tables can unfold to more than the game can save.
+local function only(t, a, b)
+	for key in pairs(t) do
+		if key ~= a and key ~= b then
+			return false
+		end
+	end
+	return true
+end
+
 -- Professions: { p = { [skillLine] = { r = rank, m = max } }, k = { [skillLine] = { [recipeID] = itemID } } }
 local MAX_PROFS, MAX_RECIPES = 20, 2000 -- per record: records come from any guildmate
 
 -- Sync's gate for a received record: exactly Scan's shape, within these caps, every number a whole id.
 local function validProf(data)
-	if type(data.p) ~= "table" or type(data.k) ~= "table" then
+	if type(data.p) ~= "table" or type(data.k) ~= "table" or not only(data, "p", "k") then
 		return false
-	end
-	for key in pairs(data) do
-		if key ~= "p" and key ~= "k" then
-			return false
-		end
 	end
 	local profs = 0
 	for line, rank in pairs(data.p) do
 		profs = profs + 1
 		if profs > MAX_PROFS or not num(line) or type(rank) ~= "table" or not num(rank.r) or not num(rank.m) then
+			return false
+		elseif not only(rank, "r", "m") then
 			return false
 		end
 	end

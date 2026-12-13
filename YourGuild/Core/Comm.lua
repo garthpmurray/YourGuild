@@ -50,6 +50,7 @@ local function dropMessage(msg)
 		end
 	end
 	queue = kept
+	msg.waiting = false
 end
 
 local pump
@@ -74,6 +75,7 @@ local function onResult(entry, didSend, result)
 	end
 	if didSend then
 		table.remove(queue, 1)
+		entry.msg.waiting = queue[1] ~= nil and queue[1].msg == entry.msg
 	elseif result == LOCKDOWN then
 		return retryLater(RETRY_HELD)
 	elseif result == THROTTLE and BACKOFF[entry.tries + 1] then
@@ -92,18 +94,25 @@ function pump()
 		return
 	end
 	busy = true
+	entry.msg.started = true
 	ChatThrottleLib:SendAddonMessage("BULK", PREFIX, entry.text, "GUILD", nil, QUEUE, function(_, didSend, result)
 		onResult(entry, didSend, result)
 	end)
 end
 
+-- Returns { waiting = true until all of it is sent or dropped, cancel = fn() that takes it back unless part of it is out }.
 function Comm.Send(msg)
 	local chunks = ns.Codec.Chunk(ns.Codec.Encode(msg), nextId())
 	if #chunks > ns.Codec.MAX_PARTS then -- every receiver would drop it
 		Comm.lastError = "too large"
 		return
 	end
-	local m = {}
+	local m = { waiting = true }
+	function m.cancel()
+		if m.waiting and not m.started then
+			dropMessage(m)
+		end
+	end
 	for _, text in ipairs(chunks) do
 		queue[#queue + 1] = { text = text, msg = m, tries = 0 }
 	end
@@ -112,6 +121,7 @@ function Comm.Send(msg)
 		Comm.lastError = "queue full"
 	end
 	pump()
+	return m
 end
 
 function Comm.OnMessage(fn)

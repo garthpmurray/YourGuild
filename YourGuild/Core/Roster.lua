@@ -172,10 +172,19 @@ local function schedule()
 end
 
 function Roster.Init()
+	local late = false -- a request is waiting for its turn
 	frame:RegisterEvent("GUILD_ROSTER_UPDATE")
-	frame:SetScript("OnEvent", function()
-		if not lastRequest or GetTime() - lastRequest >= REQUEST_EVERY then
+	-- changed: something changed that we only see after asking. The answer to a request comes without it.
+	frame:SetScript("OnEvent", function(_, _, changed)
+		local wait = lastRequest and lastRequest + REQUEST_EVERY - GetTime() or 0
+		if wait <= 0 then
 			request()
+		elseif changed and not late then
+			late = true
+			C_Timer.After(wait, function()
+				late = false
+				request()
+			end)
 		end
 		schedule()
 	end)

@@ -260,6 +260,21 @@ return {
 		t.ok(R.IsReady())
 	end,
 
+	test_change_within_throttle_is_asked_for_later = function(t)
+		local _, env, frame = boot(t, three())
+		env.requests = 0
+		for _ = 1, 3 do
+			frame.onEvent(frame, "GUILD_ROSTER_UPDATE", true)
+		end
+		t.eq(env.requests, 0, "not at once")
+		t.eq(#env.timers, 2, "one late request and one rebuild")
+		env.flush()
+		t.eq(env.requests, 1, "but not forgotten")
+		frame.onEvent(frame, "GUILD_ROSTER_UPDATE", false)
+		env.flush()
+		t.eq(env.requests, 1, "the answer asks for nothing more")
+	end,
+
 	test_secret_guids_no_departure = function(t)
 		local R, env = boot(t, three())
 		local gone = {}

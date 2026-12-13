@@ -220,6 +220,29 @@ return {
 		t.eq(ns.Core:Modules()[1].spec.sync.collect(), nil)
 	end,
 
+	test_guild_name_after_login = function(t)
+		local env = {}
+		local ns = boot(t, env)
+		env.guild = nil
+		ns.Alts.Init()
+		env.guild = "Hearth"
+		env.rosterChanged()
+		t.ok(ns.Alts.IsMine("P-me"), "this character counts once the guild's name is known")
+		local before = env.refreshed
+		env.rosterChanged()
+		t.eq(env.refreshed, before, "and is recorded once")
+	end,
+
+	test_collect_is_capped = function(t)
+		local ns = boot(t, {})
+		for i = 1, 60 do
+			ns.DB.Root().account.chars["P-" .. i] = { name = "C" .. i, guild = "Hearth" }
+		end
+		local sync = ns.Core:Modules()[1].spec.sync
+		t.eq(#sync.collect().a, 50)
+		t.ok(sync.validate(sync.collect()), "guildmates accept it")
+	end,
+
 	test_collect_empty_list_when_alone = function(t)
 		local ns = boot(t, {})
 		ns.Alts.Init()
@@ -341,6 +364,12 @@ return {
 		t.ok(not validate({ a = { 5 } }), "non-string guid")
 		t.ok(not validate({ a = "P-1" }), "a is not a list")
 		t.ok(not validate({}), "no list")
+		t.ok(validate({ a = {}, m = "P-1" }))
+		t.ok(not validate({ a = {}, m = 5 }))
+		t.ok(not validate({ a = {}, x = {} }), "an extra field")
+		t.ok(not validate({ a = { "P-1", x = "P-2" } }), "an extra key in the list")
+		t.ok(not validate({ a = { "P-1", [3] = "P-2" } }), "a gap")
+		t.ok(not validate({ a = { ("x"):rep(41) } }), "too long for a guid")
 		local long = {}
 		for i = 1, 51 do
 			long[i] = "P-" .. i

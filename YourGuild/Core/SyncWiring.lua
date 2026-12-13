@@ -6,13 +6,15 @@ local SyncWiring = {}
 ns.SyncWiring = SyncWiring
 
 local POLL = 5 -- seconds between lockdown checks after combat ends
+local MAX_UNKNOWN = 50 -- messages held from senders we can't place yet
 
 local engine, guildKey, me
 local added = {} -- [domain] = true for domains of the current engine
 local online = 1
 local inCombat = false
 local polling -- pending lockdown poll timer
-local purgedKey -- guild whose stores were purged against a complete roster
+local unknown = {} -- { sender name, msg } from senders not on our roster yet: someone who just joined
+local reads, readsKey = 0, nil -- complete roster reads of this guild
 local frame
 
 local function report(err)
@@ -82,13 +84,14 @@ local function allDomains()
 end
 
 -- Drops every stored owner who is neither on a complete roster nor me, in every store, its module enabled or not:
--- members who left while we were offline never show up as a departure.
+-- members who left while we were offline never show up as a departure. On every complete read, as an incomplete one lets
+-- anyone's record in.
 local function purge()
 	local self, key = UnitGUID("player"), ns.DB.GuildKey()
-	if not (self and key and ns.Roster.IsComplete()) then
+	-- One read can be short. Roster keeps whoever it saw until two reads miss them, so after two, absence counts.
+	if not (self and key and key == readsKey and reads >= 2 and ns.Roster.IsComplete()) then
 		return
 	end
-	purgedKey = key
 	for domain in pairs(allDomains()) do
 		local store = ns.DB.Store(domain)
 		for owner in pairs(store or {}) do
@@ -117,7 +120,7 @@ local function stop()
 		polling = nil
 	end
 	engine, guildKey = nil, nil
-	added = {}
+	added, unknown = {}, {}
 end
 
 local function start()
@@ -148,7 +151,7 @@ local function start()
 		self = me,
 		send = function(msg)
 			if engine == e then
-				ns.Comm.Send(msg)
+				return ns.Comm.Send(msg)
 			end
 		end,
 		now = GetServerTime,
@@ -166,9 +169,9 @@ local function start()
 		onlineCount = function()
 			return online
 		end,
-		-- Once the roster is known, ignore owners who are not on it: a peer may relay back someone who left.
+		-- Once the whole roster is known, ignore owners who are not on it: a peer may relay back someone who left.
 		accept = function(owner)
-			return owner == me or not ns.Roster.IsReady() or ns.Roster.Get(owner) ~= nil
+			return owner == me or not ns.Roster.IsComplete() or ns.Roster.Get(owner) ~= nil
 		end,
 	})
 	engine = e
@@ -212,11 +215,28 @@ function SyncWiring.Refresh(moduleName)
 	end
 end
 
--- Comm handler: resolves the sender to a roster GUID; unknown senders and our own echo are dropped.
+-- Comm handler: resolves the sender to a roster GUID; our own echo is dropped. An unknown sender's message waits for the
+-- roster: someone who just joined announces and asks once, up to a minute before we hear they are a member.
 function SyncWiring.OnMessage(senderName, msg)
-	local guid = engine and ns.Roster.GuidByName(senderName)
-	if guid and guid ~= me then
+	if not engine then
+		return
+	end
+	local guid = ns.Roster.GuidByName(senderName)
+	if not guid then
+		unknown[#unknown + 1] = { senderName, msg }
+		if #unknown > MAX_UNKNOWN then
+			table.remove(unknown, 1)
+		end
+	elseif guid ~= me then
 		engine:Receive(guid, msg)
+	end
+end
+
+local function retryUnknown()
+	local waiting = unknown
+	unknown = {}
+	for _, e in ipairs(waiting) do
+		SyncWiring.OnMessage(e[1], e[2])
 	end
 end
 
@@ -226,23 +246,15 @@ function SyncWiring.Init()
 	end
 	ns.Comm.OnMessage(SyncWiring.OnMessage)
 	ns.Roster.OnChange(function()
+		local key = ns.DB.GuildKey()
+		if key ~= readsKey then
+			reads, readsKey = 0, key
+		end
+		reads = reads + (ns.Roster.IsComplete() and 1 or 0)
 		onlineCount()
 		checkGuild()
-		if purgedKey ~= ns.DB.GuildKey() then
-			purge() -- the first complete read of this guild in this session
-		end
-	end)
-	ns.Roster.OnDeparted(function(guid)
-		if not engine then
-			return
-		end
-		engine:Drop(guid)
-		for domain in pairs(allDomains()) do
-			local store = ns.DB.Store(domain)
-			if store then
-				store[guid] = nil
-			end
-		end
+		purge()
+		retryUnknown()
 	end)
 	inCombat = InCombatLockdown()
 	frame = CreateFrame("Frame")

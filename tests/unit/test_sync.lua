@@ -76,7 +76,110 @@ local function world(t)
 	return w
 end
 
+-- SyncWiring on a fake roster ({ [guid] = name }), store and transport. Timers never fire.
+local function wiring(t)
+	local env = { members = { ME = "Me", B = "Bo" }, complete = true, store = {} }
+	local noop = function() end
+	local ns = t.load({ "YourGuild/Core/Codec.lua", "YourGuild/Core/Sync.lua", "YourGuild/Core/SyncWiring.lua" }, {
+		UnitGUID = function()
+			return "ME"
+		end,
+		IsInGuild = function()
+			return true
+		end,
+		InCombatLockdown = function()
+			return false
+		end,
+		GetServerTime = function()
+			return 1000
+		end,
+		CreateFrame = function()
+			return { RegisterEvent = noop, SetScript = noop }
+		end,
+		C_Timer = {
+			NewTimer = function()
+				return { Cancel = noop }
+			end,
+		},
+	})
+	ns.Domains = { prof = {} }
+	ns.Core = {
+		Modules = function()
+			return {}
+		end,
+	}
+	ns.DB = {
+		GuildKey = function()
+			return "Guild"
+		end,
+		Store = function()
+			return env.store
+		end,
+	}
+	ns.Comm = { Send = noop, OnMessage = noop }
+	ns.Roster = {
+		All = function()
+			return pairs({})
+		end,
+		Get = function(guid)
+			return env.members[guid]
+		end,
+		IsReady = function()
+			return true
+		end,
+		IsComplete = function()
+			return env.complete
+		end,
+		GuidByName = function(name)
+			for guid, n in pairs(env.members) do
+				if n == name then
+					return guid
+				end
+			end
+		end,
+		OnChange = function(fn)
+			env.rosterChanged = fn
+		end,
+		OnDeparted = noop,
+	}
+	ns.SyncWiring.Init()
+	function env.receive(sender, owner)
+		local data = { x = owner }
+		ns.SyncWiring.OnMessage(sender, { t = "REC", d = D, o = owner, ts = 5, h = ns.Sync.Hash(data), data = data })
+	end
+	return env
+end
+
 return {
+	test_message_from_someone_who_just_joined = function(t)
+		local env = wiring(t)
+		env.receive("New", "N")
+		env.rosterChanged()
+		t.eq(env.store.N, nil, "not on the roster yet")
+		env.members.N = "New"
+		env.rosterChanged()
+		t.ok(env.store.N, "heard once the roster has them")
+	end,
+
+	test_partial_roster_refuses_nobody = function(t)
+		local env = wiring(t)
+		env.receive("Bo", "X")
+		t.eq(env.store.X, nil, "not on a complete roster")
+		env.complete = false
+		env.receive("Bo", "X")
+		env.rosterChanged()
+		t.ok(env.store.X, "absence from a partial one means nothing")
+		env.complete = true
+		env.rosterChanged()
+		t.ok(env.store.X, "nor does one complete read, which can be short")
+		env.rosterChanged()
+		t.eq(env.store.X, nil, "a second one settles it")
+		env.receive("Bo", "B")
+		env.members.B = nil
+		env.rosterChanged()
+		t.eq(env.store.B, nil, "and drops whoever leaves")
+	end,
+
 	test_newest_wins = function(t)
 		local w = world(t)
 		local a = w.node("A")
@@ -268,6 +371,86 @@ return {
 		t.eq(w.sent[1].o[1], "O")
 	end,
 
+	test_unmet_want_is_given_up = function(t)
+		local w = world(t)
+		local a = w.node("A")
+		a.e:Receive("B", w.rec("O", 5))
+		a.e:Receive("O", { t = "ANN", d = D, o = "O", ts = 9, h = "00000000" }) -- and O logs off
+		a.e:Receive("N", { t = "PULL", d = D, o = { "O" } })
+		w.run(10)
+		t.eq(w.count("REC"), 0, "a newer copy may still come")
+		w.run(60)
+		a.e:Receive("N", { t = "PULL", d = D, o = { "O" } })
+		w.run(60)
+		t.eq(w.count("REC"), 1, "ours is the newest there is")
+		a.e:Receive("B", w.rec("O", 9))
+		t.eq(a.store.O.ts, 9, "the newer one is still welcome")
+	end,
+
+	test_queued_rec_is_taken_back = function(t)
+		local w = world(t)
+		local a = w.node("A")
+		local handles = {}
+		a.e.send = function(msg)
+			local h = { waiting = true }
+			function h.cancel()
+				h.waiting = false
+			end
+			w.sent[#w.sent + 1], handles[#handles + 1] = msg, h
+			return h
+		end
+		a.e:Receive("B", w.rec("X", 5))
+		local function pull()
+			a.e:Receive("N", { t = "PULL", d = D, o = { "X" } })
+			w.run(60)
+		end
+		pull()
+		pull()
+		t.eq(w.count("REC"), 1, "not queued twice")
+		a.e:Receive("C", w.rec("X", 5))
+		t.ok(not handles[1].waiting, "someone else's copy went out first")
+		pull()
+		t.eq(w.count("REC"), 2, "a later request is answered again")
+		a.e:Receive("C", w.rec("X", 6))
+		t.ok(not handles[2].waiting, "an outdated copy is not sent")
+	end,
+
+	test_comm_cancel = function(t)
+		local sent, done = {}, nil
+		local noop = function() end
+		local ns = t.load({ "YourGuild/Core/Codec.lua", "YourGuild/Core/Comm.lua" }, {
+			ChatThrottleLib = {
+				SendAddonMessage = function(_, _, _, text, _, _, _, callback)
+					sent[#sent + 1], done = text, callback
+				end,
+			},
+			C_Timer = { After = noop },
+		})
+		local long = {}
+		for i = 1, 400 do
+			long[i] = i * 7919 % 10007
+		end
+		local a, b, c = ns.Comm.Send({ long = long }), ns.Comm.Send({ b = 1 }), ns.Comm.Send({ c = 1 })
+		a.cancel()
+		t.ok(a.waiting, "too late: part of it is out")
+		b.cancel()
+		t.ok(not b.waiting)
+		while done do
+			local callback = done
+			done = nil
+			t.ok(c.waiting)
+			callback(nil, true, 0)
+		end
+		t.ok(not a.waiting and not c.waiting, "all sent")
+		local r, got = ns.Codec.NewReassembler(), {}
+		for _, text in ipairs(sent) do
+			local whole = r:Add("me", text, 0)
+			got[#got + 1] = whole and ns.Codec.Decode(whole)
+		end
+		t.eq(#got, 2, "the cancelled one never went out")
+		t.ok(got[1].long and got[2].c)
+	end,
+
 	test_pause_queues = function(t)
 		local w = world(t)
 		local a = w.node("A")
@@ -284,9 +467,13 @@ return {
 
 	test_drop = function(t)
 		local w = world(t)
-		local a = w.node("A")
+		local member = true
+		local a = w.node("A", function(o)
+			return o ~= "X" or member
+		end)
 		a.e:Receive("B", w.rec("X", 5))
 		a.e:Receive("B", { t = "PULL", d = D, o = { "X" } })
+		member = false
 		a.e:Drop("X")
 		t.eq(a.store.X, nil)
 		a.e:Receive("B", { t = "PULL", d = D, o = { "X" } })
@@ -296,10 +483,13 @@ return {
 		w.run(60)
 		t.eq(#w.sent, 0, "dropped owner is not relayed or pulled")
 		t.eq(a.store.X, nil, "a relayed copy is not taken back")
-		a.e:Receive("X", { t = "ANN", d = D, o = "X", ts = 9, h = "00000000" })
+		member = true
+		a.e:Receive("B", { t = "BKT", d = D, k = 1, l = { X = 9 } })
 		w.run(60)
-		t.eq(w.sent[1].t, "PULL", "the owner's own ANN re-enables it")
+		t.eq(w.sent[1].t, "PULL", "back in the guild: anyone may tell us of it")
 		t.eq(w.sent[1].o[1], "X")
+		a.e:Receive("B", w.rec("X", 9))
+		t.eq(a.store.X.ts, 9)
 	end,
 
 	test_login_learns_from_relay = function(t)
@@ -315,6 +505,18 @@ return {
 		t.eq(fresh.store.X.ts, 5, "learned X from a relay")
 		t.eq(holder.store.N.data.n, 1, "holder learned the newcomer")
 		t.eq(holder.store.Y.ts, 7, "newcomer relayed its newer copy of Y")
+	end,
+
+	test_own_record_restored_when_lost = function(t)
+		local w = world(t)
+		local holder = w.node("H")
+		holder.e:Receive("A", w.rec("A", 5, { mine = 1 }))
+		local a = w.node("A") -- its saved data is gone
+		a.e:Login()
+		w.run(120)
+		t.eq(a.store.A and a.store.A.data.mine, 1, "taken back from a guildmate")
+		a.e:Receive("B", w.rec("A", w.now, { forged = 1 }))
+		t.eq(a.store.A.data.mine, 1, "and ours to protect again")
 	end,
 
 	test_own_ts_skew = function(t)
@@ -362,6 +564,20 @@ return {
 		t.ok(pulled.KEPT, "still pulls accepted owners from the same BKT")
 		a.e:Receive("B", w.rec("OK", 5))
 		t.eq(a.store.OK.ts, 5, "accepted owner applies")
+	end,
+
+	test_profession_records_hold_nothing_else = function(t)
+		local prof = t.load({ "YourGuild/Core/Domains.lua" }, {
+			issecretvalue = function()
+				return false
+			end,
+		}).Domains.prof
+		local function rec(rank, extra)
+			return { p = { [171] = rank }, k = { [171] = { [1] = 0 } }, x = extra }
+		end
+		t.ok(prof.validate(rec({ r = 1, m = 75 })))
+		t.ok(not prof.validate(rec({ r = 1, m = 75 }, 1)), "an extra field")
+		t.ok(not prof.validate(rec({ r = 1, m = 75, x = {} })), "one beside a rank")
 	end,
 
 	test_validate_and_size_cap = function(t)
