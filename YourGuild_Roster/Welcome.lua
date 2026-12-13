@@ -22,11 +22,11 @@ function Welcome.Names(names)
 	return names[1] or ""
 end
 
--- Every saved message, in order. 0.4.0 kept a message per box, so a box never filled in left a gap.
-local function saved()
+-- Every saved message, by its box in the settings; "" for an empty one.
+function Welcome.Saved()
 	local messages, out = ns.Core:ModuleDB(NAME).messages, {}
 	for i = 1, table.maxn(messages) do
-		out[#out + 1] = messages[i]
+		out[i] = messages[i] or ""
 	end
 	return out
 end
@@ -34,7 +34,7 @@ end
 -- The messages that say something, in order.
 function Welcome.Messages()
 	local out = {}
-	for _, message in ipairs(saved()) do
+	for _, message in ipairs(Welcome.Saved()) do
 		local text = strtrim(message)
 		if text ~= "" then
 			out[#out + 1] = text
@@ -43,16 +43,12 @@ function Welcome.Messages()
 	return out
 end
 
--- The list as it is edited: one message a line.
-function Welcome.Text()
-	return table.concat(saved(), "\n")
-end
-
-function Welcome.SetText(text)
-	local messages = {}
-	for line in (text .. "\n"):gmatch("(.-)\n") do
-		messages[#messages + 1] = line
+function Welcome.Save(i, text)
+	local messages = Welcome.Saved()
+	for empty = #messages + 1, i - 1 do
+		messages[empty] = ""
 	end
+	messages[i] = text
 	ns.Core:ModuleDB(NAME).messages = messages
 end
 

@@ -8,6 +8,7 @@
 - Guild Roster: the search looks in guild notes too, and in officer notes if you can read them.
 - Guild Roster: a third click on a heading goes back to the order you started with.
 - Guild Roster: **Zone or last online** now sorts by what it shows: zones from A to Z, then who was on last. Alts are listed apart while it does.
+- Welcome messages each have their own box in the settings. The ones you wrote are kept.
 - The recipe list now comes straight from the game's current data.
 
 ## 0.6.0

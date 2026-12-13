@@ -159,15 +159,16 @@ check(not level.arrow:IsShown() and view.members:Lines()[1].guid == guid, "a thi
 local area
 for _, group in ipairs(ns.UI.SettingGroups()) do
 	for _, r in ipairs(group.rows) do
-		area = r.help and ns.UI.Widgets.makeTextArea(env.UIParent, r) or area
+		area = r.help and ns.UI.Widgets.makeTextFields(env.UIParent, r) or area
 	end
 end
 check(area ~= nil, "the welcome messages are in the settings")
-area.box.GetText = function()
-	return "Hi {name}\nHello {name}"
+check(#area.boxes == 5, "a box each")
+area.boxes[4].GetText = function()
+	return "Hello {name}"
 end
-area.box.__scripts.OnTextChanged(area.box, true)
-check(#M.Welcome.Messages() == 2, "and saved as they are typed, one a line")
+area.boxes[4].__scripts.OnTextChanged(area.boxes[4], true)
+check(M.Welcome.Saved()[4] == "Hello {name}", "and saved as they are typed")
 ns.Core:SetEnabled("roster", false)
 check(not prompt:IsShown(), "turning the feature off closes the prompt")
 ns.Core:SetEnabled("roster", true)

@@ -64,7 +64,7 @@ The CurseForge app does it for you. By hand: quit the game, delete the three old
 
 ### Welcome messages
 
-Write your own in the settings, one per line. `{name}` becomes the new member's name. The addon offers one when someone joins and sends it only when you click.
+Write your own in the settings. `{name}` becomes the new member's name. The addon offers one when someone joins and sends it only when you click.
 
 ![The settings page in EllesmereUI](docs/images/settings.png)
 

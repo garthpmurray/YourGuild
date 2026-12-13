@@ -253,12 +253,14 @@ return {
 
 	test_message_list = function(t)
 		local M, _, db = boot(t)
-		M.Welcome.SetText("one\n\n  two ")
-		t.eq(table.concat(M.Welcome.Messages(), ","), "one,two", "a message a line, empty ones left out")
-		t.eq(M.Welcome.Text(), "one\n\n  two ", "but the text stays as typed")
 		db.messages = { "one", nil, "three" }
-		t.eq(M.Welcome.Text(), "one\nthree", "a gap left by 0.4.0 loses nothing")
-		M.Welcome.SetText("")
+		t.eq(table.concat(M.Welcome.Saved(), ","), "one,,three", "a gap left by 0.4.0 is an empty box")
+		M.Welcome.Save(5, "  five ")
+		t.eq(table.concat(M.Welcome.Saved(), ","), "one,,three,,  five ", "each stays in its box, as typed")
+		t.eq(table.concat(M.Welcome.Messages(), ","), "one,three,five", "empty ones are never picked")
+		for i = 1, 5 do
+			M.Welcome.Save(i, "")
+		end
 		t.eq(#M.Welcome.Messages(), 0)
 	end,
 
