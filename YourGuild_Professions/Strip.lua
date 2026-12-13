@@ -133,9 +133,9 @@ local function build(page)
 		results:Hide()
 	end
 	local function open(line)
-		local query = box:GetText()
+		-- Opened before the results hide: the other way round, the game blocked every click.
+		openRecipe(line, box:GetText())
 		clear()
-		openRecipe(line, query)
 	end
 	local function findChosen(lines)
 		for i, line in ipairs(lines) do

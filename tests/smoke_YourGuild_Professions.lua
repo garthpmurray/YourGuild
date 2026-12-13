@@ -2487,13 +2487,16 @@ local function hooks()
 	helpers.fake(env.C_TradeSkillUI, "CloseTradeSkill", function()
 		did[#did + 1] = "close"
 	end)
+	local shown
 	helpers.fake(env.C_TradeSkillUI, "OpenRecipe", function(id)
 		did[#did + 1] = id
+		shown = strip.results:IsShown()
 	end)
 	typed = "R0"
 	box.__scripts.OnTextChanged(box, true)
 	box.__scripts.OnEnterPressed(box)
 	check(did[1] == "close" and did[2] == lines[1].entry.recipeID and #calls == count, "our own opens in Blizzard's")
+	check(shown and not strip.results:IsShown(), "before the results hide, or the game blocks it")
 	helpers.fake(env, "InCombatLockdown", function()
 		return true
 	end)
