@@ -13,6 +13,9 @@ local function boot(t, env, files)
 		IsTradeSkillGuild = env.flag == "guild" and function()
 			return true
 		end or nil,
+		IsTradeSkillGuildMember = env.flag == "member" and function()
+			return true
+		end or nil,
 		IsNPCCrafting = env.flag == "npc" and function()
 			return true
 		end or nil,
@@ -154,7 +157,7 @@ return {
 	end,
 
 	test_foreign_views_return_prev = function(t)
-		for _, flag in ipairs({ "linked", "guild", "npc" }) do
+		for _, flag in ipairs({ "linked", "guild", "member", "npc" }) do
 			local env = {
 				flag = flag,
 				base = { professionID = 197 },
@@ -170,6 +173,7 @@ return {
 		local env = { base = { professionID = 197 }, ids = { 1 }, recipes = { [1] = { learned = true } } }
 		env.noSchematic = true
 		t.eq(boot(t, env).Prof.Scan.Recipes({})[197][1], 0)
+		t.eq(boot(t, env).Prof.Scan.Recipes({ [197] = { [1] = 10 } })[197][1], 10, "an item read earlier is kept")
 	end,
 
 	test_empty_read_keeps_entry = function(t)

@@ -414,7 +414,9 @@ function Page.build(parent)
 	})
 	heading.back:SetScript("OnClick", function()
 		local from = table.remove(state.trail)
-		show(from[1], from[2], from[3])
+		if from then -- typing empties the trail a moment before the button goes
+			show(from[1], from[2], from[3])
+		end
 	end)
 	reagents.frame:SetPoint("TOPLEFT", body, "TOPLEFT", REAGENTS_X, -LISTS_Y)
 	reagents.frame:SetWidth(RIGHT_W - REAGENTS_X - UI.ScrollBarRoom())

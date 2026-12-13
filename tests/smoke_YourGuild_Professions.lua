@@ -1372,6 +1372,20 @@ local function professions_page()
 	check(rebuilds == 0, "a roster change or an unchanged rescan does not rebuild the index")
 	ns.Prof.Index.Rebuild = realRebuild
 
+	local function makers()
+		return #(ns.Prof.Index.CraftersFor(100) or {})
+	end
+	local members = guild.members
+	check(makers() == 2, "the index knows who makes an item")
+	fakeGuild(nil)
+	refreshRoster()
+	flushTimers("no guild name")
+	check(makers() == 0, "without a guild it knows nobody")
+	fakeGuild("Hearthfolk", members)
+	refreshRoster()
+	flushTimers("guild name arrives")
+	check(makers() == 2, "once the guild's name is known it reads that guild's records")
+
 	ns.UI.Window.Reset()
 	ns.UI.Init()
 	local seen = watchWindow()
@@ -2169,6 +2183,16 @@ local function full_catalog()
 	clickRow(view.reagents.rows[at])
 	view.SetFilter({ skillLine = 164 })
 	check(not back:IsShown(), "and is gone once you go somewhere else")
+	view.SetFilter({ query = "", recipeID = fromID })
+	clickRow(view.reagents.rows[at])
+	local box = view.Box()
+	box.GetText = function()
+		return "zz"
+	end
+	box.__scripts.OnTextChanged(box, true)
+	back.__scripts.OnClick(back)
+	check(view.State().query == "zz", "a click on it while the search is still waiting does nothing")
+	flushTimers("typing")
 	check(#view.professions:Lines() == 16, "every profession is listed, under three headings")
 	check(view.professions:Lines()[1].detail:find("^%d+ of 2209 recipes$") ~= nil, "All counts every recipe")
 	ns.UI.Window.Reset()
