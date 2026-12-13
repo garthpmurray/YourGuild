@@ -25,8 +25,8 @@
 
 ## 0.3.0
 
-- Renamed from Hearthstead. The window now carries your guild's name.
-- Split into a core addon, YourGuild, and one addon per feature, so you can install only what you want. Delete the old `Hearthstead` folder.
+- The window now carries your guild's name.
+- Split into a core addon, YourGuild, and one addon per feature, so you can install only what you want.
 
 ## 0.2.0
 
