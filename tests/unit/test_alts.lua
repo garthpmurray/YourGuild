@@ -46,6 +46,12 @@ local function boot(t, env)
 		Get = function(guid)
 			return env.members[guid]
 		end,
+		All = function()
+			for guid, m in pairs(env.members) do
+				m.name = m.name or guid -- every real member has one
+			end
+			return pairs(env.members)
+		end,
 	}
 	ns.SyncWiring = {
 		Refresh = function(name)
@@ -62,7 +68,111 @@ local function record(ns, owner, a)
 	ns.Core:Modules()[1].spec.sync.apply(owner, { a = a }, 1)
 end
 
+-- Members named and noted as { guid = { name, note, officerNote, level } }.
+local function noted(t, list)
+	local env = { members = {} }
+	for guid, m in pairs(list) do
+		env.members[guid] = { name = m[1], note = m[2], officerNote = m[3], level = m[4] or 1 }
+	end
+	local ns = boot(t, env)
+	return function(guid)
+		return table.concat(ns.Alts.PlayerOf(guid), " "), ns.Alts.Main(ns.Alts.PlayerOf(guid))
+	end,
+		ns,
+		env
+end
+
 return {
+	test_notes_link_alts = function(t)
+		for _, note in ipairs({
+			"alt of Daz Lee",
+			"Daz Lee's alt",
+			"Daz’s alt",
+			"DAZ alt",
+			"Main: Daz Lee",
+			"main - daz",
+			"Daz Lee",
+			"daz",
+			"Enchanter, alt of Daz",
+			"One of Daz's alts",
+			"Alts of Daz",
+		}) do
+			local of =
+				noted(t, { A = { "Zoe Vale", note, nil, 60 }, B = { "Daz Lee", nil, nil, 20 }, C = { "Cy Marsh" } })
+			local all, main = of("A")
+			t.eq(all, "A B", note)
+			t.eq(main, "B", note .. ": the one named is the main, whatever the levels")
+			t.eq((of("B")), "A B", note .. ": seen from the main")
+			t.eq((of("C")), "C")
+		end
+	end,
+
+	test_notes_that_link_nobody = function(t)
+		for _, note in ipairs({
+			"",
+			"main tank, loves Daz",
+			"Friend of Daz Lee",
+			"alt",
+			"My main",
+			"alt of Nobody Here",
+			"alt of Sam",
+			"Zoe Vale's alt",
+		}) do
+			local of = noted(t, { A = { "Zoe Vale", note }, B = { "Daz Lee" }, D = { "Sam One" }, E = { "Sam Two" } })
+			t.eq((of("A")), "A", note)
+		end
+	end,
+
+	test_note_listing_alts = function(t)
+		local of = noted(
+			t,
+			{ A = { "Zoe Vale", "Alts: Daz, Bo and Cy" }, B = { "Daz Lee" }, C = { "Bo Reed" }, D = { "Cy Marsh" } }
+		)
+		local all, main = of("D")
+		t.eq(all, "A B C D")
+		t.eq(main, "A")
+	end,
+
+	test_the_same_note_on_every_character = function(t)
+		local note = "Main: Daz, alts: Bo, Cy"
+		local of =
+			noted(t, { A = { "Daz Lee", note, nil, 20 }, B = { "Bo Reed", note, nil, 60 }, C = { "Cy Marsh", note } })
+		local all, main = of("C")
+		t.eq(all, "A B C")
+		t.eq(main, "A", "the one it calls main, not the highest level")
+	end,
+
+	test_own_note_beats_a_list = function(t)
+		local of = noted(t, {
+			A = { "Ann Vale", "alts: Cy" },
+			B = { "Bo Reed" },
+			C = { "Cy Marsh", "alt of Bo" },
+		})
+		t.eq((of("C")), "B C")
+	end,
+
+	test_notes_join_up = function(t)
+		local of, ns = noted(t, {
+			A = { "Ann Vale" },
+			B = { "Bo Reed", "alt of Ann" },
+			C = { "Cy Marsh", nil, "alt of Bo Reed" },
+			X = { "Xan One", "alt of Yve" },
+			Y = { "Yve Two", "alt of Xan" },
+			P = { "Pip Own" },
+		})
+		local all, main = of("C")
+		t.eq(all, "A B C", "an alt's note may name another alt, and officer notes count")
+		t.eq(main, "A")
+		t.eq((of("X")), "X Y", "two naming each other are linked")
+		t.ok(ns.Alts.Noted("C") and not ns.Alts.Noted("P"), "it knows a note did it")
+		record(ns, "A", { "P" })
+		t.eq((of("B")), "A B C P", "a note adds to what the addon shares")
+		ns.DB.Store("alts").A = { ts = 5, h = "x", data = { a = { "P" }, m = "P" } }
+		ns.Core:Modules()[1].spec.sync.apply()
+		t.eq(select(2, of("C")), "P", "a choice made in the addon beats a note")
+		t.eq(ns.Alts.OnlineAs("B"), nil, "and a note never redirects a whisper")
+	end,
+
 	test_main = function(t)
 		local env = { members = { P1 = { level = 20 }, P2 = { level = 60 }, P3 = { level = 60 } } }
 		local ns = boot(t, env)

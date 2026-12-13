@@ -12,7 +12,8 @@ local function chars()
 end
 
 -- Lazily built from the synced store: validated once per rebuild, dropped by anything that can change the answer.
-local index, cache -- index = { lists = { [owner] = { [guid] = true } }, groups = { [guid] = { [guid] = true } }, mains = { [owner] = { guid, ts } } }
+local index, cache -- index = { lists = { [owner] = { [guid] = true } }, groups = { [guid] = { [guid] = true } }, mains = { [owner] = { guid, ts } },
+-- noted = { [guid] = true } }
 
 local function invalidate()
 	index, cache = nil, nil
@@ -57,8 +58,124 @@ local function collect()
 	return { a = a, m = known and known.guild == key and main or nil }
 end
 
+-- The words of a name or note, lower case: "Daz's alt" -> "daz", "s", "alt".
+local function words(s)
+	local out = {}
+	for w in s:lower():gsub("’", "'"):gmatch("[^%s%p%c]+") do
+		out[#out + 1] = w
+	end
+	return out
+end
+
+local MARKS = { alt = true, alts = true, main = true }
+local BEFORE = { alt = true, alts = true, main = true, of = true } -- "alt of Daz", "main: Daz"
+local AFTER = { alt = true, alts = true, main = true, s = true } -- "Daz alt", "Daz's alt"
+
+-- What a note says: the main it points to, and the alts it lists after "alts" ("alts: Daz, Bo"). In "Daz's alts" and
+-- "alts of Daz", Daz is the main. A full name counts anywhere in a note that says alt or main, a first name only beside
+-- such a word, and a note that is nothing but a name points to that member.
+local function named(note, self, byFull, byFirst)
+	local w, marked = words(note), false
+	for _, word in ipairs(w) do
+		marked = marked or MARKS[word]
+	end
+	if not marked then
+		local whole = byFull[table.concat(w, " ")] or (#w == 1 and byFirst[w[1]])
+		return whole and whole ~= self and whole or nil, {}
+	end
+	local main, list = nil, {}
+	local i, listing, after = 1, false, false -- after: the word before was a listed name, so the list goes on
+	while w[i] do
+		if w[i] == "alts" and w[i + 1] ~= "of" then
+			listing = true
+		elseif w[i] == "main" then
+			listing = false
+		end
+		local full = w[i + 1] and byFull[w[i] .. " " .. w[i + 1]]
+		local beside = BEFORE[w[i - 1]] or AFTER[w[i + 1]] or (listing and after)
+		local hit = full or (not MARKS[w[i]] and beside and (byFull[w[i]] or byFirst[w[i]]))
+		after = hit and true or (after and w[i] == "and")
+		if hit and hit ~= self then
+			if listing then
+				list[#list + 1] = hit
+			else
+				main = main or hit
+			end
+		end
+		i = i + (full and 2 or 1)
+	end
+	return main, list
+end
+
+-- { [guid] = the main its guild note points to }.
+local function notedMains()
+	local byFull, byFirst, out = {}, {}, {}
+	for guid, m in ns.Roster.All() do
+		local w = words(m.name)
+		byFull[table.concat(w, " ")] = guid
+		if w[1] then
+			byFirst[w[1]] = byFirst[w[1]] == nil and guid or false -- false: two members share it, so it names neither
+		end
+	end
+	local lists = {}
+	for guid, m in ns.Roster.All() do
+		for _, note in ipairs({ m.note or "", m.officerNote or "" }) do
+			local main, list = named(note, guid, byFull, byFirst)
+			out[guid] = out[guid] or main
+			if list[1] then
+				lists[#lists + 1] = { of = main or guid, list = list }
+			end
+		end
+	end
+	table.sort(lists, function(a, b)
+		return a.of < b.of
+	end)
+	for _, l in ipairs(lists) do -- after everyone's own note, which knows better
+		for _, g in ipairs(l.list) do
+			if g ~= l.of then
+				out[g] = out[g] or l.of
+			end
+		end
+	end
+	return out
+end
+
+-- Adds the links guild notes make, which work for players without the addon. A choice made in the addon beats a note.
+local function addNotes(groups, mains, noted)
+	local of, sets = notedMains(), {}
+	for guid, main in pairs(of) do
+		local root = main
+		for _ = 1, 5 do -- an alt's note may name another alt
+			root = of[root] or root
+		end
+		if root == guid then -- two notes naming each other: linked, but neither is the main
+			root = main
+		else
+			mains[guid] = mains[guid] or { guid = root, ts = 0 }
+		end
+		sets[root] = sets[root] or { [root] = true }
+		sets[root][guid] = true
+		noted[guid], noted[root] = true, true
+	end
+	for _, set in pairs(sets) do
+		local all = {}
+		for g in pairs(set) do
+			all[g] = true
+			for h in pairs(groups[g] or {}) do
+				all[h] = true
+			end
+		end
+		for g in pairs(all) do
+			groups[g] = groups[g] or {}
+			for h in pairs(all) do
+				groups[g][h] = true
+			end
+		end
+	end
+end
+
 local function build()
-	local lists, groups, mains = {}, {}, {}
+	local lists, groups, mains, noted = {}, {}, {}, {}
 	for owner, rec in pairs(ns.DB.Store("alts") or {}) do
 		local a = type(rec) == "table" and type(rec.data) == "table" and rec.data.a or nil
 		if a and validList(a) then
@@ -79,11 +196,13 @@ local function build()
 			end
 		end
 	end
-	index, cache = { lists = lists, groups = groups, mains = mains }, {}
+	addNotes(groups, mains, noted)
+	index, cache = { lists = lists, groups = groups, mains = mains, noted = noted }, {}
 	return index
 end
 
--- All guids linked to `guid` (itself included): every stored record that mentions it, owner and list alike.
+-- All guids linked to `guid` (itself included): every stored record that mentions it, owner and list alike, and every
+-- guild note that does.
 function Alts.PlayerOf(guid)
 	local idx = index or build()
 	local hit = cache[guid]
@@ -135,6 +254,11 @@ function Alts.Main(guids)
 		end
 	end
 	return chosen and chosen.guid or best
+end
+
+-- True when a guild note is what links this character to another.
+function Alts.Noted(guid)
+	return (index or build()).noted[guid] == true
 end
 
 -- True for a character of this account in the current guild.
