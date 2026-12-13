@@ -7,9 +7,11 @@ ns.Members.Welcome = Welcome
 local NAME = "roster"
 local MAX_NAMES, MAX_BYTES = 3, 255 -- a chat message's limit
 local WIDTH, HEIGHT = 420, 132
+local SECONDS = 30 -- how long the prompt waits for a click
 
 local waiting = {} -- names to welcome, oldest first
 local prompt, picked
+local shows = 0 -- counts them, so an older one's time running out leaves a newer one alone
 
 -- "A", "A and B", "A, B and C", "A, B, C and 2 more".
 function Welcome.Names(names)
@@ -112,6 +114,19 @@ local function build()
 	prompt:Hide()
 end
 
+-- Closes the prompt when its time is up, but not under the mouse. The list of who joined keeps a button for it.
+local function expire(show)
+	C_Timer.After(SECONDS, function()
+		if show ~= shows or not prompt:IsShown() then
+			return
+		elseif prompt:IsMouseOver() then
+			expire(show)
+		else
+			done()
+		end
+	end)
+end
+
 -- Shows the prompt for whoever is waiting; in combat it waits for the end of the fight (Members.lua calls again).
 function Welcome.Show()
 	if #waiting == 0 or InCombatLockdown() then
@@ -125,6 +140,8 @@ function Welcome.Show()
 	end
 	draw()
 	prompt:Show()
+	shows = shows + 1
+	expire(shows)
 end
 
 -- Adds these names to the prompt, opening it if need be.

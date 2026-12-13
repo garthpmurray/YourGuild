@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.0.0
+
+- Joins and leaves are now a notice at the top of your screen instead of a line in your chat window. As before, only you see it.
+- The welcome prompt now asks whether to send the message, and closes by itself after 30 seconds without sending it. You can still welcome someone later from **Joined and left**.
+
 ## 0.7.0
 
 - Right-click someone who can make a recipe for the game's own menu, as in the Guild Roster.
