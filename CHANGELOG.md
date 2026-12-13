@@ -6,6 +6,19 @@
 - An icon on the minimap opens and closes the window. Drag it to move it, or turn it off in the settings.
 - The settings in the addon's own window scroll when they don't fit.
 - Guild Roster: a character with no guild now sees "You're not in a guild" instead of a message about loading.
+- Fixed recipes sometimes showing no crafters after you log in or change guilds.
+- Fixed the roster sometimes being slow to notice who came online, joined or left.
+- Fixed saved recipes and alts sometimes being deleted when the guild list loads only in part at login.
+- Fixed new and returning members sometimes not being seen, or not getting the guild's recipes, until someone else logged in.
+- Fixed some crafters' recipes never reaching guildmates who log in later. New members also get them sooner, with far fewer messages.
+- Fixed alts not being linked for players with many characters.
+- Fixed a guildmate's recipes being shared as your own after you looked at their recipe list.
+- Fixed recipes still counting as craftable after the only person who could make them left the guild.
+- Fixed some item names staying blank, or missing from search, until you reload.
+- Fixed an error when clicking **Back** right after typing in the search box.
+- Fixed the welcome prompt sending a name or message it wasn't showing. It now has room for long messages, and closes if you leave the guild.
+- Fixed **Whisper** in the Roster picking the wrong name for characters without a surname.
+- Fixed the guild window's tab and **Guild recipes** seeming to do nothing when our window was already open behind them.
 
 ## 0.7.2
 
