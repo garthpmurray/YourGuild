@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.0.0
+## 0.7.2
 
 - YourGuild is now on CurseForge, as a beta.
 
