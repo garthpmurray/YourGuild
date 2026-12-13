@@ -14,7 +14,17 @@ local function matches(m, query)
 	return query == "" or has(m.name) or has(m.rank) or has(m.note) or has(m.officerNote)
 end
 
--- What the list is sorted by: the value of a player, taken from the first of their characters shown.
+-- How recently a player was on, with whichever character: online is now. The order until a heading is clicked.
+local function recent(lines)
+	local least = math.huge
+	for _, line in ipairs(lines) do
+		local m = line.member
+		least = math.min(least, m.online and -1 or m.lastOnline or math.huge)
+	end
+	return least
+end
+
+-- What a heading sorts by: the value of a player, taken from the first of their characters shown.
 local SORTS = {
 	name = function(lines)
 		return lines[1].member.name
@@ -25,13 +35,10 @@ local SORTS = {
 	rank = function(lines)
 		return lines[1].member.rankIndex or 99
 	end,
-	seen = function(lines) -- whichever character was on last; online is now
-		local least = math.huge
-		for _, line in ipairs(lines) do
-			local m = line.member
-			least = math.min(least, m.online and -1 or m.lastOnline or math.huge)
-		end
-		return least
+	-- What the column shows: zones from A to Z, then who was on last. A digit in front keeps the two apart.
+	seen = function(lines)
+		local m = lines[1].member
+		return m.online and "0" .. (m.zone or "") or ("1%012.0f"):format(m.lastOnline or 1e11)
 	end,
 }
 Lines.DESCENDS = { level = true } -- what the first click on a heading gives: the highest level, but A before Z
@@ -67,10 +74,12 @@ Lines.Family = family
 
 -- One line per character, a player's together: the main first, then the others on a branch under it (alt; last on the
 -- final one). An alt listed without its main says whose it is (of). opts = { query, show, sort, desc }. A search keeps
--- every character of a player it finds.
+-- every character of a player it finds. Sorted by "seen", every character is listed apart: an alt online now would
+-- otherwise sit under a main who was on weeks ago, and the column would look out of order.
 function Lines.Members(opts)
 	local query, show = strtrim(opts.query or ""):lower(), opts.show or "all"
-	local value = SORTS[opts.sort] or SORTS.seen
+	local value = SORTS[opts.sort] or recent
+	local apart = opts.sort == "seen"
 	local guids, placed, players = {}, {}, {}
 	for guid in ns.Roster.All() do
 		guids[#guids + 1] = guid
@@ -86,7 +95,7 @@ function Lines.Members(opts)
 					local m = ns.Roster.Get(g)
 					found = found or matches(m, query)
 					if fits(m, show) then
-						withMain = withMain or g == main
+						withMain = not apart and (withMain or g == main)
 						lines[#lines + 1] = {
 							kind = "member",
 							guid = g,
@@ -98,9 +107,12 @@ function Lines.Members(opts)
 					end
 				end
 			end
-			if found and lines[1] then
-				lines[#lines].last = true
-				players[#players + 1] = { lines = lines, value = value(lines), now = SORTS.seen(lines) < 0 }
+			for i, line in ipairs(found and lines or {}) do
+				if apart or i == 1 then
+					local block = apart and { line } or lines
+					block[#block].last = true
+					players[#players + 1] = { lines = block, value = value(block), now = recent(block) < 0 }
+				end
 			end
 		end
 	end

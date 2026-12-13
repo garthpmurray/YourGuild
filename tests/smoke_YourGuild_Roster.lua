@@ -152,6 +152,9 @@ level.__scripts.OnClick(level)
 local first = view.members:Lines()[1].member.level
 level.__scripts.OnClick(level)
 check(first > view.members:Lines()[1].member.level, "a heading sorts, and turns the order around")
+check(level.arrow:IsShown(), "with an arrow")
+level.__scripts.OnClick(level)
+check(not level.arrow:IsShown() and view.members:Lines()[1].guid == guid, "a third click goes back to the first order")
 
 local area
 for _, group in ipairs(ns.UI.SettingGroups()) do

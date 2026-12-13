@@ -6,6 +6,8 @@
 - **Whisper** now fills in the same message as **Ask guild**. Both link the item, and neither lists the materials any more.
 - Enchants now say who in your guild can do them when you hold the mouse over them, as items do. Alt-click works on them too.
 - Guild Roster: the search looks in guild notes too, and in officer notes if you can read them.
+- Guild Roster: a third click on a heading goes back to the order you started with.
+- Guild Roster: **Zone or last online** now sorts by what it shows: zones from A to Z, then who was on last. Alts are listed apart while it does.
 - The recipe list now comes straight from the game's current data.
 
 ## 0.6.0

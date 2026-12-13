@@ -207,8 +207,14 @@ return {
 		t.eq(order(M, { sort = "rank" }), "Ann Zoe* Cy Bo", "equal ranks: online first")
 		env.members.A2.online, env.members.A2.lastOnline = false, 900
 		env.members.A.lastOnline, env.members.B.lastOnline = 50, 100
-		t.eq(order(M, { sort = "seen" }), "Cy Ann Zoe* Bo", "whichever character was on last")
-		t.eq(order(M, { sort = "seen", desc = true }), "Bo Ann Zoe* Cy")
+		t.eq(order(M, {}), "Cy Ann Zoe* Bo", "until a heading is clicked: whichever character was on last")
+		t.eq(order(M, { sort = "seen" }), "Cy Ann Bo Zoe", "each character by what the column shows")
+		t.eq(order(M, { sort = "seen", desc = true }), "Zoe Bo Ann Cy")
+		t.eq(M.Lines.Members({ sort = "seen" })[4].of, "Ann", "an alt listed apart says whose it is")
+		env.members.A.online, env.members.A.zone = true, "Westfall"
+		env.members.C.zone = "Ashenvale"
+		env.members.B.online, env.members.B.zone = true, "Duskwood"
+		t.eq(order(M, { sort = "seen" }), "Cy Bo Ann Zoe", "who is online by zone, then the rest")
 	end,
 
 	test_filters = function(t)

@@ -173,7 +173,7 @@ local function makeHeading(header, column, onClick)
 end
 
 function Page.build(parent)
-	local state = { query = "", show = "all", sort = "seen", desc = false, guid = nil }
+	local state = { query = "", show = "all", sort = nil, desc = false, guid = nil }
 	local typing = 0
 	local render ---@type fun(resetScroll: boolean?)
 
@@ -233,11 +233,14 @@ function Page.build(parent)
 	panel.frame:SetPoint("TOPRIGHT")
 	panel.frame:SetPoint("BOTTOMRIGHT")
 
-	local function sortBy(key)
-		if state.sort == key then
-			state.desc = not state.desc
+	local function sortBy(key) -- a second click turns the order around, a third goes back to how the list opened
+		local first = Lines.DESCENDS[key] or false
+		if state.sort ~= key then
+			state.sort, state.desc = key, first
+		elseif state.desc == first then
+			state.desc = not first
 		else
-			state.sort, state.desc = key, Lines.DESCENDS[key] or false
+			state.sort, state.desc = nil, false
 		end
 		render(true)
 	end
