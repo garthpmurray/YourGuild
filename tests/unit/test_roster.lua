@@ -28,6 +28,9 @@ local function boot(t, members, extra)
 			local m = env.members[i]
 			return m.name, "Rank", 1, 60, "Class", "Zone", "", "", m.online, 0, "C", 0, 0, false, false, 0, m.guid
 		end,
+		GetGuildRosterShowOffline = function()
+			return env.showOffline ~= false
+		end,
 		GetGuildRosterLastOnline = function(i)
 			local l = env.members[i].last
 			if l then
@@ -149,6 +152,24 @@ return {
 		m[1].p2 = "SECRET"
 		local R2 = boot(t, m)
 		t.eq(#R2.Get("Player-1-A").profs, 0)
+	end,
+
+	test_hidden_offline_members_are_not_gone = function(t)
+		local R, env = boot(t, three())
+		local gone = 0
+		R.OnDeparted(function()
+			gone = gone + 1
+		end)
+		env.showOffline, env.members = false, { env.members[1] }
+		for _ = 1, 3 do
+			env.update()
+		end
+		t.eq(gone, 0, "offline members are hidden, not gone")
+		t.ok(not R.IsComplete(), "and nothing else may take them for gone")
+		env.showOffline = true
+		env.update()
+		env.update()
+		t.eq(gone, 2, "shown again and still missing: gone")
 	end,
 
 	test_empty_roster_deletes_nothing = function(t)

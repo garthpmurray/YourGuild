@@ -24,6 +24,10 @@ local function usable(v)
 	return v ~= nil and not issecretvalue(v)
 end
 
+local function orNil(v)
+	return usable(v) and v or nil
+end
+
 -- Roster side: "First Surname", "Aria", optionally with "-Realm" -> name without the realm.
 local function rosterKey(name)
 	return (name:gsub("%-.*$", ""))
@@ -87,9 +91,10 @@ local function rebuild()
 		return
 	end
 	local profsByGuid = readProfs()
-	local seen, incomplete = {}, false
+	-- With offline members hidden, every logoff would read as a departure. Another addon can switch that off [speculation].
+	local seen, incomplete = {}, GetGuildRosterShowOffline() == false
 	for i = 1, n do
-		local name, _, _, _, _, _, _, _, online, _, _, _, _, _, _, _, guid = GetGuildRosterInfo(i)
+		local name, rank, _, level, _, zone, _, _, online, _, class, _, _, _, _, _, guid = GetGuildRosterInfo(i)
 		if usable(name) and usable(guid) and usable(online) then
 			seen[guid] = true
 			missed[guid] = nil
@@ -98,6 +103,10 @@ local function rebuild()
 				online = online and true or false,
 				lastOnline = not online and offlineSeconds(i) or nil,
 				profs = profsByGuid[guid] or {},
+				rank = orNil(rank),
+				level = orNil(level),
+				class = orNil(class), -- the class's file name, e.g. "MAGE"
+				zone = orNil(zone),
 			}
 		else
 			incomplete = true
@@ -156,7 +165,7 @@ function Roster.Init()
 	schedule()
 end
 
--- { name, online, lastOnline = seconds since last seen | nil, profs = { skillLineID } } | nil
+-- { name, online, lastOnline = seconds since last seen | nil, profs = { skillLineID }, rank, level, class, zone } | nil
 function Roster.Get(guid)
 	return members[guid]
 end
