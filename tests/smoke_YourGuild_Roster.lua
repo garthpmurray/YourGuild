@@ -105,14 +105,66 @@ check(view.members:Lines()[1].kind == "member", "the page lists members")
 view.SetFilter({ show = "history" })
 check(view.history.frame:IsShown() and not view.members.frame:IsShown(), "the history takes the list's place")
 check(view.history:Lines()[1].entry.name == "Flo Birch", "newest first")
-view.SetFilter({ show = "messages" })
-check(view.editor:IsShown() and not view.history.frame:IsShown(), "so do the welcome messages")
-local box = view.editor.boxes[2]
-box.GetText = function()
-	return "Hello {name}"
+view.SetFilter({ show = "all" })
+
+local function click(row, button)
+	row.__scripts.OnMouseDown(row, button)
 end
-box.__scripts.OnTextChanged(box, true)
-check(#M.Welcome.Messages() == 2, "a message is saved as it is typed")
+helpers.fake(env, "IsModifiedClick", function()
+	return false
+end)
+local row = view.members.rows[1]
+local guid = row.line.guid
+check(not view.panel.frame:IsShown(), "no player is open at first")
+click(row, "LeftButton")
+check(view.panel.frame:IsShown() and view.panel.guid == guid, "a click opens the player")
+click(row, "LeftButton")
+check(not view.panel.frame:IsShown(), "a second click closes them")
+local menu
+helpers.fake(env, "UnitPopup_OpenMenu", function(which, context)
+	menu = { which, context }
+end)
+helpers.fake(env.C_Club, "GetGuildClubId", function()
+	return 7
+end)
+helpers.fake(env.C_Club, "GetClubMembers", function()
+	return { 1 }
+end)
+helpers.fake(env.C_Club, "GetClubInfo", function()
+	return { clubId = 7 }
+end)
+helpers.fake(env.C_Club, "GetMemberInfo", function()
+	return { guid = guid, isSelf = false }
+end)
+click(row, "RightButton")
+check(
+	menu and menu[1] == "COMMUNITIES_GUILD_MEMBER" and menu[2].guid == guid,
+	"a right click opens the game's own menu"
+)
+helpers.fake(env.C_ChatInfo, "InChatMessagingLockdown", function()
+	return true
+end)
+click(row, "RightButton")
+check(menu[1] == "FRIEND", "or the plain one when the guild's data isn't there")
+
+local level = view.headers.members.buttons[2]
+level.__scripts.OnClick(level)
+local first = view.members:Lines()[1].member.level
+level.__scripts.OnClick(level)
+check(first > view.members:Lines()[1].member.level, "a heading sorts, and turns the order around")
+
+local area
+for _, group in ipairs(ns.UI.SettingGroups()) do
+	for _, r in ipairs(group.rows) do
+		area = r.help and ns.UI.Widgets.makeTextArea(env.UIParent, r) or area
+	end
+end
+check(area ~= nil, "the welcome messages are in the settings")
+area.box.GetText = function()
+	return "Hi {name}\nHello {name}"
+end
+area.box.__scripts.OnTextChanged(area.box, true)
+check(#M.Welcome.Messages() == 2, "and saved as they are typed, one a line")
 ns.Core:SetEnabled("roster", false)
 check(not prompt:IsShown(), "turning the feature off closes the prompt")
 ns.Core:SetEnabled("roster", true)

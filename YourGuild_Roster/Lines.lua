@@ -12,61 +12,110 @@ local function matches(m, query)
 		or (m.rank ~= nil and m.rank:lower():find(query, 1, true) ~= nil)
 end
 
--- One player per group: their main, then their other characters, highest level first. Players with someone online come
--- first, then A to Z. A search keeps every character of a player it finds. Also returns the number of players and characters.
-function Lines.Members(query)
-	query = strtrim(query or ""):lower()
-	local guids, placed, players, characters = {}, {}, {}, 0
+-- What the list is sorted by: the value of a player, taken from the first of their characters shown.
+local SORTS = {
+	name = function(lines)
+		return lines[1].member.name
+	end,
+	level = function(lines)
+		return lines[1].member.level or 0
+	end,
+	rank = function(lines)
+		return lines[1].member.rankIndex or 99
+	end,
+	seen = function(lines) -- whichever character was on last; online is now
+		local least = math.huge
+		for _, line in ipairs(lines) do
+			local m = line.member
+			least = math.min(least, m.online and -1 or m.lastOnline or math.huge)
+		end
+		return least
+	end,
+}
+Lines.DESCENDS = { level = true } -- what the first click on a heading gives: the highest level, but A before Z
+
+-- show = "all", "online" or a rank index. Everyone keeps a player's characters together; the others only list the
+-- characters that fit.
+local function fits(m, show)
+	return show == "all" or (show == "online" and m.online) or m.rankIndex == show
+end
+
+-- A player's characters: their main, then the others, highest level first.
+local function family(guid)
+	local guids = {}
+	for _, g in ipairs(ns.Alts.PlayerOf(guid)) do
+		if ns.Roster.Get(g) then
+			guids[#guids + 1] = g
+		end
+	end
+	local main = ns.Alts.Main(guids)
+	table.sort(guids, function(a, b)
+		if (a == main) ~= (b == main) then
+			return a == main
+		end
+		local x, y = ns.Roster.Get(a), ns.Roster.Get(b)
+		if (x.level or 0) ~= (y.level or 0) then
+			return (x.level or 0) > (y.level or 0)
+		end
+		return x.name < y.name
+	end)
+	return guids, main
+end
+Lines.Family = family
+
+-- One line per character, a player's together: the main first, then the others on a branch under it (alt; last on the
+-- final one). An alt listed without its main says whose it is (of). opts = { query, show, sort, desc }. A search keeps
+-- every character of a player it finds.
+function Lines.Members(opts)
+	local query, show = strtrim(opts.query or ""):lower(), opts.show or "all"
+	local value = SORTS[opts.sort] or SORTS.seen
+	local guids, placed, players = {}, {}, {}
 	for guid in ns.Roster.All() do
 		guids[#guids + 1] = guid
 	end
 	table.sort(guids)
-	local total = 0
 	for _, guid in ipairs(guids) do
-		characters = characters + 1
 		if not placed[guid] then
-			total = total + 1
-			local group = {}
-			for _, g in ipairs(ns.Alts.PlayerOf(guid)) do
-				if not placed[g] and ns.Roster.Get(g) then
-					placed[g] = true
-					group[#group + 1] = g
-				end
-			end
-			local main = ns.Alts.Main(group)
-			local player = { name = ns.Roster.Get(main).name, online = false, found = false, lines = {} }
+			local group, main = family(guid)
+			local found, lines, withMain = false, {}, false
 			for _, g in ipairs(group) do
-				local m = ns.Roster.Get(g)
-				player.online = player.online or m.online
-				player.found = player.found or matches(m, query)
-				player.lines[#player.lines + 1] = {
-					kind = "member",
-					guid = g,
-					member = m,
-					alt = g ~= main,
-					hasAlts = #group > 1,
-				}
+				if not placed[g] then
+					placed[g] = true
+					local m = ns.Roster.Get(g)
+					found = found or matches(m, query)
+					if fits(m, show) then
+						withMain = withMain or g == main
+						lines[#lines + 1] = {
+							kind = "member",
+							guid = g,
+							member = m,
+							alt = g ~= main and withMain,
+							of = g ~= main and not withMain and ns.Roster.Get(main).name or nil,
+							alts = g == main and #group - 1 or 0,
+						}
+					end
+				end
 			end
-			table.sort(player.lines, function(a, b)
-				if a.alt ~= b.alt then
-					return b.alt
-				end
-				local x, y = a.member.level or 0, b.member.level or 0
-				if x ~= y then
-					return x > y
-				end
-				return a.member.name < b.member.name
-			end)
-			if player.found then
-				players[#players + 1] = player
+			if found and lines[1] then
+				lines[#lines].last = true
+				players[#players + 1] = { lines = lines, value = value(lines), now = SORTS.seen(lines) < 0 }
 			end
 		end
 	end
 	table.sort(players, function(a, b)
-		if a.online ~= b.online then
-			return a.online
+		if a.value ~= b.value then
+			if opts.desc then
+				return a.value > b.value
+			end
+			return a.value < b.value
+		elseif a.now ~= b.now then
+			return a.now
 		end
-		return a.name < b.name
+		local x, y = a.lines[1], b.lines[1]
+		if x.member.name ~= y.member.name then
+			return x.member.name < y.member.name
+		end
+		return x.guid < y.guid
 	end)
 	local out = {}
 	for _, player in ipairs(players) do
@@ -75,9 +124,38 @@ function Lines.Members(query)
 		end
 	end
 	if #out == 0 then
-		out[1] = { kind = "note", text = characters == 0 and L.NO_ROSTER or L.NO_MEMBER }
+		out[1] = { kind = "note", text = #guids == 0 and L.NO_ROSTER or L.NO_MEMBER }
 	end
-	return out, total, characters
+	return out
+end
+
+-- The left column: everyone, who is online, each rank from the top, and the history.
+function Lines.Side()
+	local total, online, ranks, order = 0, 0, {}, {}
+	for _, m in ns.Roster.All() do
+		total, online = total + 1, online + (m.online and 1 or 0)
+		if m.rankIndex then
+			if not ranks[m.rankIndex] then
+				ranks[m.rankIndex] = { key = m.rankIndex, text = m.rank or "", count = 0 }
+				order[#order + 1] = m.rankIndex
+			end
+			ranks[m.rankIndex].count = ranks[m.rankIndex].count + 1
+		end
+	end
+	table.sort(order)
+	local out = {
+		{ key = "all", text = L.EVERYONE, count = total },
+		{ key = "online", text = L.ONLINE_NOW, count = online },
+	}
+	if #order > 0 then
+		out[#out + 1] = { text = L.RANKS }
+	end
+	for _, i in ipairs(order) do
+		out[#out + 1] = ranks[i]
+	end
+	out[#out + 1] = { text = L.CHANGES }
+	out[#out + 1] = { key = "history", text = L.HISTORY }
+	return out
 end
 
 function Lines.History()
@@ -99,12 +177,41 @@ function Lines.History()
 	return out
 end
 
--- What the button on a member's row does: "whisper", "main" (make one of my characters the main), or nothing.
-function Lines.Action(line)
-	if ns.Alts.IsMine(line.guid) then
-		return line.alt and "main" or nil
+-- Where someone is, or how long ago they were.
+function Lines.Seen(m)
+	if m.online then
+		return m.zone or L.ONLINE
 	end
-	return line.member.online and "whisper" or nil
+	return m.lastOnline and L.AGO_FMT:format(ns.Age(m.lastOnline)) or ""
+end
+
+-- The player panel's facts, as { label, text }: only what is known.
+function Lines.Facts(guid)
+	local m, out = ns.Roster.Get(guid), {}
+	local function add(label, value)
+		if value and value ~= "" then
+			out[#out + 1] = { label, value }
+		end
+	end
+	add(L.RANK, m.rank)
+	add(m.online and L.ZONE or L.LAST_SEEN, Lines.Seen(m))
+	local profs = {}
+	for _, line in ipairs(m.profs or {}) do
+		local name = C_TradeSkillUI.GetTradeSkillDisplayName(line)
+		if name and not issecretvalue(name) and name ~= "" then
+			profs[#profs + 1] = name
+		end
+	end
+	add(L.PROFESSIONS, table.concat(profs, ", "))
+	for _, entry in ipairs(ns.Members.Log.Entries()) do
+		if entry.guid == guid and entry.kind == "joined" then
+			add(L.JOINED_ON, L.AGO_FMT:format(ns.Age(GetServerTime() - entry.at)))
+			break
+		end
+	end
+	add(L.NOTE, m.note)
+	add(L.OFFICER_NOTE, m.officerNote)
+	return out
 end
 
 function Lines.ClassColor(class)

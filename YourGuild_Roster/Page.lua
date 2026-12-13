@@ -1,21 +1,36 @@
 local _, ns = ...
--- The Roster page: what to look at on the left; members, who joined and left, or your welcome messages on the right.
+-- The Roster page: which members to show on the left, the members (or who joined and left) in the middle, and the player
+-- you clicked on the right.
 local Page = { title = ns.L.ROSTER }
 ns.Members.Page = Page
 local L, UI = ns.L, ns.UI
 local W = UI.Widgets
-local Lines, Log, Welcome = ns.Members.Lines, ns.Members.Log, ns.Members.Welcome
+local Lines, Panel, Welcome = ns.Members.Lines, ns.Members.Panel, ns.Members.Welcome
 
-local NAME = "roster"
 local TYPING_DELAY = 0.25
 -- The content area is 836 wide and 568 high with a skin, 544 without.
-local SIDE_W, RIGHT_X, RIGHT_W = 190, 200, 636
-local ROWH, SIDE_ROWH, BAR_H, HEADER_H = 26, 38, 40, 20
-local NAME_X, LEVEL_X, RANK_X, SEEN_X, BUTTON_W = 20, 220, 262, 386, 84
-local ALT_INDENT = 16
+local WIDTH, SIDE_W, GAP = 836, 160, 8
+local LIST_X = SIDE_W + GAP
+local WIDE, NARROW = WIDTH - LIST_X, WIDTH - LIST_X - Panel.WIDTH - GAP
+local ROWH, BAR_H, HEADER_H = 26, 40, 22
+local NAME_X, BRANCH_X, INDENT, BUTTON_W = 30, 14, 18, 84
+
+-- Where each column starts. With the player panel open there is less room, and the panel shows the rank.
+local COLUMNS = {
+	members = {
+		{ key = "name", text = L.NAME, wide = NAME_X, narrow = NAME_X },
+		{ key = "level", text = L.LEVEL, wide = 270, narrow = 218 },
+		{ key = "rank", text = L.RANK, wide = 330 },
+		{ key = "seen", text = L.SEEN, wide = 460, narrow = 268 },
+	},
+	history = {
+		{ key = "name", text = L.NAME, wide = NAME_X, narrow = NAME_X },
+		{ key = "event", text = L.EVENT, wide = 270, narrow = 190 },
+		{ key = "seen", text = L.WHEN, wide = 400, narrow = 244 },
+	},
+}
 
 local view ---@type table?
-local drawSide ---@type fun()
 
 function Page.Refresh()
 	if view then
@@ -23,138 +38,142 @@ function Page.Refresh()
 	end
 end
 
-local function cell(row, x, right)
-	local fs = W.makeText(row, "GameFontHighlight", 1, 1, 1)
-	fs:SetPoint("LEFT", row, "LEFT", x, 0)
-	fs:SetPoint("RIGHT", row, "LEFT", right, 0)
-	return fs
-end
-
-local function act(line)
-	if line.kind == "event" then
-		Welcome.Offer({ line.entry.name })
-	elseif Lines.Action(line) == "main" then
-		ns.Alts.SetMain(line.guid)
-		Page.Refresh()
-	elseif Lines.Action(line) == "whisper" and ChatFrameUtil and ChatFrameUtil.SendTell then
-		ChatFrameUtil.SendTell(line.member.name)
-	end
-end
-
-local function makeRow(row)
-	W.baseRow(row)
-	W.drawSelected(row, false)
+local function makeRow(row, onLeft)
+	W.baseRow(row, onLeft)
 	row.icon:Hide()
-	row.dot = row:CreateTexture(nil, "ARTWORK")
-	row.dot:SetSize(8, 8)
-	row.level = cell(row, LEVEL_X, RANK_X - 8)
-	row.rank = cell(row, RANK_X, SEEN_X - 8)
-	row.seen = cell(row, SEEN_X, RIGHT_W - BUTTON_W - 24)
-	row.button = W.makeButton(row, "", BUTTON_W, ROWH - 4, "Button")
+	row:HookScript("OnMouseDown", function(self, button)
+		local guid = self.line.guid or (self.line.entry and self.line.entry.guid)
+		if button == "RightButton" and guid then
+			Panel.Menu(guid, self)
+		end
+	end)
+	row.class = row:CreateTexture(nil, "ARTWORK")
+	-- The branch an alt hangs on: down from the main's icon, then across to the alt's own.
+	row.down, row.across = row:CreateTexture(nil, "ARTWORK"), row:CreateTexture(nil, "ARTWORK")
+	for _, line in ipairs({ row.down, row.across }) do
+		line:SetColorTexture(0.55, 0.5, 0.42, 0.8)
+	end
+	row.down:SetWidth(1)
+	row.down:SetPoint("TOP", row, "TOPLEFT", BRANCH_X, 0)
+	row.across:SetSize(INDENT - 6, 1)
+	row.across:SetPoint("LEFT", row, "LEFT", BRANCH_X, 0)
+	row.cells = {}
+	for _, key in ipairs({ "level", "rank", "event", "seen" }) do
+		row.cells[key] = W.makeText(row, "GameFontHighlight", 1, 1, 1)
+	end
+	row.button = W.makeButton(row, L.WELCOME, BUTTON_W, ROWH - 4, "Button")
 	row.button:SetPoint("RIGHT")
 	row.button:SetScript("OnClick", function()
-		act(row.line)
+		Welcome.Offer({ row.line.entry.name })
 	end)
 end
 
-local BUTTON_TEXT = { main = L.MAKE_MAIN, whisper = L.WHISPER }
+-- What follows a name, in grey: how many alts a main has, or whose alt this is when the main isn't listed above it.
+local function suffix(line)
+	local text = line.of and L.ALT_OF_FMT:format(line.of)
+		or line.alts == 1 and L.ONE_ALT
+		or (line.alts or 0) > 1 and L.ALTS_FMT:format(line.alts)
+	return text and "  |cff999999" .. text .. "|r" or ""
+end
 
-local function drawRow(row, line)
-	row.line = line
-	local member, event = line.kind == "member" and line.member, line.kind == "event" and line.entry
-	local x = (member or event) and NAME_X or W.ICON_X
-	if line.alt then
-		x = x + ALT_INDENT
+local function place(row, columns, narrow, width, indent)
+	for _, fs in pairs(row.cells) do
+		fs:Hide()
 	end
-	row.name:SetPoint("LEFT", row, "LEFT", x, 0)
-	row.name:SetPoint("RIGHT", row, "LEFT", (member or event) and LEVEL_X - 8 or RIGHT_W - 24, 0)
-	row.dot:SetPoint("LEFT", row, "LEFT", x - 14, 0)
-	row.dot:SetShown(member or event)
-	row.hover:SetShown(member or event)
-	local level, rank, seen, button = "", "", "", nil
-	if member then
-		local shade = member.online and 1 or 0.6
-		local r, g, b = Lines.ClassColor(member.class)
-		row.name:SetText(member.name)
-		if not member.online then -- towards grey, not darker: the darkest class colours would vanish
-			r, g, b = r * 0.5 + 0.25, g * 0.5 + 0.25, b * 0.5 + 0.25
+	local right = width
+	for i = #columns, 1, -1 do
+		local c = columns[i]
+		local x = narrow and c.narrow or not narrow and c.wide
+		if x then
+			local fs = c.key == "name" and row.name or row.cells[c.key]
+			fs:ClearAllPoints()
+			fs:SetPoint("LEFT", row, "LEFT", x + (c.key == "name" and indent or 0), 0)
+			fs:SetPoint("RIGHT", row, "LEFT", right - 8, 0)
+			fs:Show()
+			right = x
 		end
-		row.name:SetTextColor(r, g, b)
-		row.dot:SetColorTexture(unpack(member.online and W.DOT.online or W.DOT.offline))
-		level, rank = member.level or "", member.rank or ""
-		if member.online then
-			seen = member.zone or L.ONLINE
-		elseif member.lastOnline then
-			seen = L.AGO_FMT:format(ns.Age(member.lastOnline))
-		end
-		if line.hasAlts and not line.alt then
-			rank = rank ~= "" and rank .. ", " .. L.MAIN:lower() or L.MAIN
-		end
-		button = BUTTON_TEXT[Lines.Action(line)]
-		for _, text in ipairs({ row.level, row.rank, row.seen }) do
-			text:SetTextColor(shade, shade, shade)
-		end
-	elseif event then
-		row.name:SetText(event.name)
-		row.name:SetTextColor(Lines.ClassColor(event.class))
-		row.dot:SetColorTexture(unpack(event.kind == "joined" and W.DOT.online or W.DOT.offline))
-		rank, seen = event.kind == "joined" and L.JOINED or L.LEFT, line.ago
-		button = line.welcome and L.WELCOME or nil
-		for _, text in ipairs({ row.rank, row.seen }) do
-			text:SetTextColor(1, 1, 1)
-		end
-	else
+	end
+end
+
+local function drawRow(row, line, state)
+	row.line = line
+	local m, event = line.member, line.entry
+	local someone = m or event
+	local indent = line.alt and INDENT or 0
+	local width = (state.guid and NARROW or WIDE) - UI.ScrollBarRoom()
+	row.hover:SetShown(someone ~= nil)
+	row.button:SetShown(line.welcome and true or false)
+	row.down:SetShown(line.alt)
+	row.across:SetShown(line.alt)
+	local selected = state.guid ~= nil and state.guid == (line.guid or (event and event.guid))
+	W.drawSelected(row, selected)
+	if not someone then
+		place(row, {}, false, width, 0)
+		row.class:Hide()
+		row.name:ClearAllPoints()
+		row.name:SetPoint("LEFT", row, "LEFT", W.ICON_X, 0)
+		row.name:SetPoint("RIGHT", row, "RIGHT")
 		row.name:SetText(line.text)
 		row.name:SetTextColor(unpack(W.GREY))
+		return
 	end
-	row.level:SetText(level)
-	row.rank:SetText(rank)
-	row.seen:SetText(seen)
-	row.button:SetShown(button ~= nil)
-	row.button:SetText(button or "")
-end
-
--- One box per message, saved as you type.
-local function makeEditor(parent)
-	local editor = CreateFrame("Frame", nil, parent)
-	editor:SetPoint("TOPLEFT", parent, "TOPLEFT", RIGHT_X, -8)
-	editor:SetPoint("BOTTOMRIGHT")
-	local help = W.makeText(editor, "GameFontHighlight", 0.8, 0.8, 0.8)
-	help:SetPoint("TOPLEFT", editor, "TOPLEFT", 4, 0)
-	help:SetPoint("RIGHT", editor, "RIGHT", -8, 0)
-	help:SetWordWrap(true)
-	help:SetText(L.WELCOME_HELP)
-	editor.boxes = {}
-	for i = 1, Welcome.SLOTS do
-		local box, hint = W.makeBox(editor, L.MESSAGE_HINT_FMT:format(i))
-		box:SetSize(RIGHT_W - 12, 26)
-		box:SetPoint("TOPLEFT", editor, "TOPLEFT", 6, -44 - (i - 1) * 34)
-		box:SetMaxLetters(200) -- leaves room for names in a chat message
-		box:SetScript("OnTextChanged", function(self, userInput)
-			local text = self:GetText() or ""
-			hint:SetShown(text == "")
-			if userInput then
-				ns.Core:ModuleDB(NAME).messages[i] = text
-				drawSide()
-			end
-		end)
-		editor.boxes[i] = box
-	end
-	function editor.Load()
-		for i, box in ipairs(editor.boxes) do
-			box:SetText(ns.Core:ModuleDB(NAME).messages[i] or "")
+	place(
+		row,
+		COLUMNS[m and "members" or "history"],
+		state.guid ~= nil,
+		width - (line.welcome and BUTTON_W or 0),
+		indent
+	)
+	local size = line.alt and 16 or 20
+	row.class:SetSize(size, size)
+	row.class:SetPoint("CENTER", row, "LEFT", BRANCH_X + indent, 0)
+	local cells = row.cells
+	if m then
+		Panel.DrawClass(row.class, m)
+		row.down:SetHeight(line.last and ROWH / 2 or ROWH)
+		row.name:SetText(m.name .. suffix(line))
+		row.name:SetTextColor(Panel.NameColor(m, selected))
+		cells.level:SetText(m.level or "")
+		cells.rank:SetText(m.rank or "")
+		cells.seen:SetText(Lines.Seen(m))
+		local shade = (m.online or selected) and 1 or 0.6
+		for _, fs in pairs(cells) do
+			fs:SetTextColor(shade, shade, shade)
+		end
+	else
+		Panel.DrawClass(row.class, { class = event.class, online = event.kind == "joined" })
+		row.name:SetText(event.name)
+		row.name:SetTextColor(Panel.NameColor({ class = event.class, online = event.kind == "joined" }, selected))
+		cells.event:SetText(event.kind == "joined" and L.JOINED or L.LEFT)
+		cells.seen:SetText(line.ago)
+		for _, fs in pairs(cells) do
+			fs:SetTextColor(1, 1, 1)
 		end
 	end
-	return editor
 end
 
-local COLUMNS = {
-	members = { { L.NAME, NAME_X }, { L.LEVEL, LEVEL_X }, { L.RANK, RANK_X }, { L.SEEN, SEEN_X } },
-	history = { { L.NAME, NAME_X }, { L.EVENT, RANK_X }, { L.WHEN, SEEN_X } },
-}
+-- A heading; the members' ones sort the list, and the one it is sorted by has an arrow.
+local function makeHeading(header, column, onClick)
+	local button = CreateFrame("Button", nil, header)
+	button:SetHeight(HEADER_H)
+	button.label = W.makeText(button, "GameFontNormalSmall", 1, 0.82, 0)
+	button.label:SetPoint("LEFT")
+	button.label:SetText(column.text)
+	button.arrow = button:CreateTexture(nil, "OVERLAY")
+	button.arrow:SetAtlas("auctionhouse-ui-sortarrow", true)
+	button.arrow:SetPoint("LEFT", button.label, "RIGHT", 4, 0)
+	button.arrow:Hide()
+	if onClick then
+		UI.Hover(button)
+		button:SetScript("OnClick", function()
+			onClick(column.key)
+		end)
+	end
+	return button
+end
 
 function Page.build(parent)
-	local state = { query = "", show = "members" }
+	local state = { query = "", show = "all", sort = "seen", desc = false, guid = nil }
 	local typing = 0
 	local render ---@type fun(resetScroll: boolean?)
 
@@ -163,25 +182,27 @@ function Page.build(parent)
 	side:SetPoint("BOTTOMLEFT")
 	side:SetWidth(SIDE_W)
 	local sideList = UI.List(side, {
-		rowHeight = SIDE_ROWH,
-		rows = 3,
+		rowHeight = ROWH,
+		rows = math.floor(528 / ROWH),
 		create = function(row)
 			W.baseRow(row, function(line)
-				state.show = line.key
-				render(true)
+				if line.key then
+					state.show = line.key
+					render(true)
+				end
 			end)
 			row.icon:Hide()
-			for text, y in pairs({ [row.name] = 7, [row.info] = -8 }) do
-				text:SetPoint("LEFT", row, "LEFT", W.ICON_X + 4, y)
-				text:SetPoint("RIGHT", row, "RIGHT", -4, y)
-				text:SetJustifyH("LEFT")
-			end
+			row.name:SetPoint("LEFT", row, "LEFT", W.ICON_X + 4, 0)
+			row.name:SetPoint("RIGHT", row, "RIGHT", -38, 0)
+			row.info:SetPoint("RIGHT", row, "RIGHT", -6, 0)
 		end,
 		draw = function(row, line)
 			row.line = line
-			W.drawSelected(row, line.key == state.show)
+			row.hover:SetShown(line.key ~= nil)
+			W.drawSelected(row, line.key ~= nil and line.key == state.show)
 			row.name:SetText(line.text)
-			row.info:SetText(line.detail)
+			row.name:SetTextColor(1, line.key and 1 or 0.82, line.key and 1 or 0)
+			row.info:SetText(line.count or "")
 			row.info:SetTextColor(unpack(line.key == state.show and W.WHITE or W.GREY))
 		end,
 	})
@@ -190,64 +211,104 @@ function Page.build(parent)
 
 	local box, hint = W.makeBox(parent, L.SEARCH_MEMBERS)
 	local inset = UI.Skinned() and 0 or 6 -- Blizzard's art starts 5 to the left
-	box:SetSize(RIGHT_W - inset, 24)
-	box:SetPoint("TOPLEFT", parent, "TOPLEFT", RIGHT_X + inset, -8)
+	box:SetPoint("TOPLEFT", parent, "TOPLEFT", LIST_X + inset, -8)
+
+	local function pick(guid)
+		state.guid = ns.Roster.Get(guid) and guid ~= state.guid and guid or nil -- a second click closes it
+		render()
+	end
+	local panel = Panel.Build(parent, {
+		select = function(guid)
+			state.guid = guid
+			render()
+		end,
+		close = function()
+			state.guid = nil
+			render()
+		end,
+		changed = function()
+			render()
+		end,
+	})
+	panel.frame:SetPoint("TOPRIGHT")
+	panel.frame:SetPoint("BOTTOMRIGHT")
+
+	local function sortBy(key)
+		if state.sort == key then
+			state.desc = not state.desc
+		else
+			state.sort, state.desc = key, Lines.DESCENDS[key] or false
+		end
+		render(true)
+	end
 
 	local lists, headers = {}, {}
 	for key, columns in pairs(COLUMNS) do
 		local top = key == "members" and BAR_H or 8
 		local header = CreateFrame("Frame", nil, parent)
-		header:SetPoint("TOPLEFT", parent, "TOPLEFT", RIGHT_X, -top)
-		header:SetSize(RIGHT_W - UI.ScrollBarRoom(), HEADER_H)
-		for _, column in ipairs(columns) do
-			local label = W.makeText(header, "GameFontNormalSmall", 1, 0.82, 0)
-			label:SetPoint("LEFT", header, "LEFT", column[2], 0)
-			label:SetText(column[1])
+		header:SetPoint("TOPLEFT", parent, "TOPLEFT", LIST_X, -top)
+		header:SetHeight(HEADER_H)
+		header.buttons = {}
+		for i, column in ipairs(columns) do
+			header.buttons[i] = makeHeading(header, column, key == "members" and sortBy or nil)
 		end
 		local list = UI.List(parent, {
 			rowHeight = ROWH,
 			rows = math.floor((544 - top - HEADER_H) / ROWH),
-			create = makeRow,
-			draw = drawRow,
+			create = function(row)
+				makeRow(row, function(line)
+					pick(line.guid or (line.entry and line.entry.guid) or "")
+				end)
+			end,
+			draw = function(row, line)
+				drawRow(row, line, state)
+			end,
 		})
-		list.frame:SetPoint("TOPLEFT", parent, "TOPLEFT", RIGHT_X, -(top + HEADER_H))
-		list.frame:SetWidth(RIGHT_W - UI.ScrollBarRoom())
+		list.frame:SetPoint("TOPLEFT", parent, "TOPLEFT", LIST_X, -(top + HEADER_H))
 		lists[key], headers[key] = list, header
 	end
+	view = { side = sideList, members = lists.members, history = lists.history, panel = panel, headers = headers }
 
-	local editor = makeEditor(parent)
-	view = { side = sideList, members = lists.members, history = lists.history, editor = editor }
-
-	local players, characters = 0, 0
-	function drawSide()
-		sideList:SetLines({
-			{
-				key = "members",
-				text = L.MEMBERS,
-				detail = L.PLAYERS_FMT:format(players) .. ", " .. L.MEMBERS_FMT:format(characters),
-			},
-			{ key = "history", text = L.HISTORY, detail = L.HISTORY_FMT:format(Log.KEEP_DAYS) },
-			{ key = "messages", text = L.MESSAGES, detail = L.MESSAGES_FMT:format(#Welcome.Messages()) },
-		})
+	-- The middle column gives way to the panel when it is open.
+	local function layout()
+		local width = state.guid and NARROW or WIDE
+		box:SetSize(width - inset, 24)
+		for key, columns in pairs(COLUMNS) do
+			local inner = width - UI.ScrollBarRoom()
+			lists[key].frame:SetWidth(inner)
+			headers[key]:SetWidth(inner)
+			local right = inner
+			for i = #columns, 1, -1 do
+				local c, button = columns[i], headers[key].buttons[i]
+				local x = state.guid and c.narrow or not state.guid and c.wide
+				button:SetShown(x and true or false)
+				if x then
+					button:SetPoint("LEFT", headers[key], "LEFT", x, 0)
+					button:SetWidth(right - x - 8)
+					right = x
+				end
+				local sorted = key == "members" and state.sort == c.key
+				button.arrow:SetShown(sorted)
+				-- Up for a list that goes up, as Blizzard draws it.
+				button.arrow:SetTexCoord(0, 1, state.desc and 0 or 1, state.desc and 1 or 0)
+			end
+		end
 	end
 
 	function render(resetScroll)
-		local lines
-		lines, players, characters = Lines.Members(state.query)
-		drawSide()
-		for key, list in pairs(lists) do
-			list.frame:SetShown(key == state.show)
-			headers[key]:SetShown(key == state.show)
+		if state.guid and not panel.Draw(state.guid) then
+			state.guid = nil -- they left the guild
 		end
-		box:SetShown(state.show == "members")
-		if state.show == "members" then
-			lists.members:SetLines(lines, resetScroll)
-		elseif state.show == "history" then
-			lists.history:SetLines(Lines.History(), resetScroll)
-		elseif not editor:IsShown() then
-			editor.Load() -- only on the way in, so a refresh never disturbs what is being typed
+		panel.frame:SetShown(state.guid ~= nil)
+		layout()
+		sideList:SetLines(Lines.Side())
+		local key = state.show == "history" and "history" or "members"
+		for k, list in pairs(lists) do
+			list.frame:SetShown(k == key)
+			headers[k]:SetShown(k == key)
 		end
-		editor:SetShown(state.show == "messages")
+		box:SetShown(key == "members")
+		lists[key]:SetLines(key == "history" and Lines.History() or Lines.Members(state), resetScroll)
 	end
 
 	box:SetScript("OnTextChanged", function(self, userInput)
@@ -269,11 +330,13 @@ function Page.build(parent)
 		render()
 	end)
 
+	-- filter = { show = "all" | "online" | "history" | rank index, query, guid = the player to open }.
 	function view.SetFilter(filter)
 		if type(filter) ~= "table" then
 			return
 		end
 		state.show = filter.show or state.show
+		state.guid = filter.guid or state.guid
 		state.query = filter.query or ""
 		typing = typing + 1 -- drops a search still waiting on the typing delay
 		box:SetText(state.query)
@@ -287,7 +350,6 @@ function Page.build(parent)
 		end
 	end
 
-	editor:Hide()
 	render()
 	return view
 end

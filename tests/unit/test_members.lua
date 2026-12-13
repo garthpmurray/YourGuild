@@ -46,13 +46,22 @@ local function boot(t)
 		UnitGUID = function()
 			return "ME"
 		end,
+		issecretvalue = function()
+			return false
+		end,
+		C_TradeSkillUI = {
+			GetTradeSkillDisplayName = function(line)
+				return line == 197 and "Tailoring" or nil
+			end,
+		},
 	}
 	t.load({ "YourGuild_Roster/Log.lua", "YourGuild_Roster/Welcome.lua", "YourGuild_Roster/Lines.lua" }, stubs, ns)
 	return ns.Members, env, db
 end
 
 local function member(name, online, level, rank)
-	return { name = name, online = online or false, level = level, rank = rank }
+	local index = { Officer = 1, Member = 2 }
+	return { name = name, online = online or false, level = level, rank = rank, rankIndex = index[rank] }
 end
 
 local function namesOf(entries)
@@ -61,6 +70,26 @@ local function namesOf(entries)
 		out[i] = e.name
 	end
 	return table.concat(out, ",")
+end
+
+-- Ann (officer) with her alt Zoe, who is online; Cy online; Bo offline.
+local function family(env)
+	env.members = {
+		A = member("Ann", false, 60, "Officer"),
+		A2 = member("Zoe", true, 20, "Member"),
+		B = member("Bo", false, 60, "Member"),
+		C = member("Cy", true, 10, "Member"),
+	}
+	env.players = { A = { "A", "A2" }, A2 = { "A", "A2" } }
+end
+
+-- The names listed, alts under their main marked with a star.
+local function order(M, opts)
+	local out = {}
+	for i, line in ipairs(M.Lines.Members(opts)) do
+		out[i] = line.member.name .. (line.alt and "*" or "")
+	end
+	return table.concat(out, " ")
 end
 
 return {
@@ -154,42 +183,74 @@ return {
 		t.eq(#W.Fill(("x"):rep(253) .. "é" .. "y", { "A" }), 253, "a letter at the cut goes whole")
 	end,
 
-	test_empty_messages_are_skipped = function(t)
-		local M, _, db = boot(t)
-		db.messages = { "  ", "one", nil, "two" }
-		db.messages[4] = "two"
-		t.eq(table.concat(M.Welcome.Messages(), ","), "one,two")
-	end,
-
 	test_members_by_player = function(t)
 		local M, env = boot(t)
-		env.members = {
-			A = member("Ann", false, 60, "Officer"),
-			A2 = member("Zoe", true, 20, "Alt"),
-			B = member("Bo", false, 60, "Member"),
-			C = member("Cy", true, 10, "Member"),
-		}
-		env.players = { A = { "A", "A2" }, A2 = { "A", "A2" } }
-		local lines, players, characters = M.Lines.Members("")
-		local order = {}
-		for i, line in ipairs(lines) do
-			order[i] = line.member.name .. (line.alt and "*" or "")
-		end
-		t.eq(table.concat(order, " "), "Ann Zoe* Cy Bo", "players with someone online first, alts under their main")
-		t.eq(players, 3)
-		t.eq(characters, 4)
-		lines = M.Lines.Members("zoe")
-		t.eq(#lines, 2, "finding an alt shows the whole player")
-		t.eq(#M.Lines.Members("officer"), 2, "ranks are searched too")
-		t.eq(M.Lines.Members("nobody")[1].kind, "note")
+		family(env)
+		t.eq(order(M, {}), "Ann Zoe* Cy Bo", "players with someone online first, alts under their main")
+		local lines = M.Lines.Members({})
+		t.eq(lines[1].alts, 1, "a main says how many alts it has")
+		t.ok(lines[2].last and not lines[1].last, "the branch ends at the last alt")
+		t.eq(order(M, { query = "zoe" }), "Ann Zoe*", "finding an alt shows the whole player")
+		t.eq(order(M, { query = "officer" }), "Ann Zoe*", "ranks are searched too")
+		t.eq(M.Lines.Members({ query = "nobody" })[1].kind, "note")
 	end,
 
-	test_actions = function(t)
-		local M = boot(t)
-		t.eq(M.Lines.Action({ guid = "X", member = member("X", true) }), "whisper")
-		t.eq(M.Lines.Action({ guid = "X", member = member("X", false) }), nil)
-		t.eq(M.Lines.Action({ guid = "ME", member = member("Me", true) }), nil, "no whisper to myself")
-		t.eq(M.Lines.Action({ guid = "MY-ALT", alt = true, member = member("Mine") }), "main")
+	test_sorting = function(t)
+		local M, env = boot(t)
+		family(env)
+		t.eq(order(M, { sort = "name" }), "Ann Zoe* Bo Cy")
+		t.eq(order(M, { sort = "name", desc = true }), "Cy Bo Ann Zoe*", "backwards, but alts stay under their main")
+		t.eq(order(M, { sort = "level", desc = true }), "Ann Zoe* Bo Cy", "a main's level counts, not an alt's")
+		t.eq(order(M, { sort = "rank" }), "Ann Zoe* Cy Bo", "equal ranks: online first")
+		env.members.A2.online, env.members.A2.lastOnline = false, 900
+		env.members.A.lastOnline, env.members.B.lastOnline = 50, 100
+		t.eq(order(M, { sort = "seen" }), "Cy Ann Zoe* Bo", "whichever character was on last")
+		t.eq(order(M, { sort = "seen", desc = true }), "Bo Ann Zoe* Cy")
+	end,
+
+	test_filters = function(t)
+		local M, env = boot(t)
+		family(env)
+		t.eq(order(M, { show = "online" }), "Cy Zoe", "only who is online")
+		local zoe = M.Lines.Members({ show = "online" })[2]
+		t.eq(zoe.of, "Ann", "an alt listed alone says whose it is")
+		t.ok(not zoe.alt, "and hangs on no branch")
+		t.eq(order(M, { show = 1 }), "Ann", "one rank")
+		local side = {}
+		for i, line in ipairs(M.Lines.Side()) do
+			side[i] = line.text .. (line.count or "")
+		end
+		t.eq(table.concat(side, " "), "Everyone4 Online2 Ranks Officer1 Member3 History Joined and left")
+	end,
+
+	test_facts = function(t)
+		local M, env = boot(t)
+		env.members = { A = member("Ann", true, 60, "Officer") }
+		M.Log.Update()
+		env.members.B = member("Bo", false, 12, "Member")
+		env.members.B.lastOnline, env.members.B.note, env.members.B.profs = 7200, "Ann's alt", { 197, 5 }
+		M.Log.Update()
+		env.now = env.now + 2 * 86400
+		local out = {}
+		for i, fact in ipairs(M.Lines.Facts("B")) do
+			out[i] = fact[1] .. "=" .. fact[2]
+		end
+		t.eq(
+			table.concat(out, "; "),
+			"Rank=Member; Last online=2h ago; Professions=Tailoring; Joined=2d ago; Note=Ann's alt",
+			"what is known, and nothing that isn't"
+		)
+	end,
+
+	test_message_list = function(t)
+		local M, _, db = boot(t)
+		M.Welcome.SetText("one\n\n  two ")
+		t.eq(table.concat(M.Welcome.Messages(), ","), "one,two", "a message a line, empty ones left out")
+		t.eq(M.Welcome.Text(), "one\n\n  two ", "but the text stays as typed")
+		db.messages = { "one", nil, "three" }
+		t.eq(M.Welcome.Text(), "one\nthree", "a gap left by 0.4.0 loses nothing")
+		M.Welcome.SetText("")
+		t.eq(#M.Welcome.Messages(), 0)
 	end,
 
 	test_history_welcome = function(t)

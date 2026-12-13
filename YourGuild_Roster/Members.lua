@@ -34,7 +34,15 @@ local function onRoster()
 	Page.Refresh()
 end
 
-ns.Roster.OnChange(onRoster)
+-- Listens from login on, not from loading: the alts index must hear of a change first, or we would draw the old one.
+local listening = false
+local function onEnable()
+	if not listening then
+		listening = true
+		ns.Roster.OnChange(onRoster)
+	end
+	onRoster()
+end
 
 local function toggle(label, key)
 	return {
@@ -53,7 +61,11 @@ Core:RegisterModule(NAME, {
 	schema = 1,
 	page = Page,
 	events = { PLAYER_REGEN_ENABLED = Welcome.Show },
-	onEnable = onRoster,
+	onEnable = onEnable,
 	onDisable = Welcome.Cancel,
-	settings = { toggle(L.WELCOME_SETTING, "welcome"), toggle(L.NOTICE_SETTING, "notices") },
+	settings = {
+		toggle(L.NOTICE_SETTING, "notices"),
+		toggle(L.WELCOME_SETTING, "welcome"),
+		{ L.MESSAGES, Welcome.Text, Welcome.SetText, help = L.WELCOME_HELP },
+	},
 })

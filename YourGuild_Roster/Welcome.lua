@@ -8,8 +8,6 @@ local NAME = "roster"
 local MAX_NAMES, MAX_BYTES = 3, 255 -- a chat message's limit
 local WIDTH, HEIGHT = 420, 132
 
-Welcome.SLOTS = 8
-
 local waiting = {} -- names to welcome, oldest first
 local prompt, picked
 
@@ -24,16 +22,38 @@ function Welcome.Names(names)
 	return names[1] or ""
 end
 
+-- Every saved message, in order. 0.4.0 kept a message per box, so a box never filled in left a gap.
+local function saved()
+	local messages, out = ns.Core:ModuleDB(NAME).messages, {}
+	for i = 1, table.maxn(messages) do
+		out[#out + 1] = messages[i]
+	end
+	return out
+end
+
 -- The messages that say something, in order.
 function Welcome.Messages()
 	local out = {}
-	for i = 1, Welcome.SLOTS do
-		local text = strtrim(ns.Core:ModuleDB(NAME).messages[i] or "")
+	for _, message in ipairs(saved()) do
+		local text = strtrim(message)
 		if text ~= "" then
 			out[#out + 1] = text
 		end
 	end
 	return out
+end
+
+-- The list as it is edited: one message a line.
+function Welcome.Text()
+	return table.concat(saved(), "\n")
+end
+
+function Welcome.SetText(text)
+	local messages = {}
+	for line in (text .. "\n"):gmatch("(.-)\n") do
+		messages[#messages + 1] = line
+	end
+	ns.Core:ModuleDB(NAME).messages = messages
 end
 
 -- "|" starts a code in chat text, and a bad one makes the game refuse the message.

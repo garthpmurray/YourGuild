@@ -12,5 +12,6 @@ Locales\enUS.lua
 Log.lua
 Welcome.lua
 Lines.lua
+Panel.lua
 Page.lua
 Members.lua
