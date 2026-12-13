@@ -14,6 +14,7 @@ ns.L = setmetatable({
 		.. " Professions.",
 	NO_FEATURES_SHORT = "No features are turned on",
 	MODULE_OFF_FMT = "%s is turned off. Use the gear to turn it on.", -- %s: the page title
+	ALL_OFF = "Everything is turned off. Type /yg to open these settings and turn something on again.",
 	HELP_FMT = "%s toggles the window. %s <text> searches the guild directory.", -- %s: the slash command
 	LAUNCHER_HINT = "Click to open or close.",
 	TAB_TOOLTIP = "Open the " .. TITLE .. " window",

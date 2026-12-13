@@ -4,6 +4,8 @@
 
 - Joins and leaves are now a notice at the top of your screen instead of a line in your chat window. As before, only you see it.
 - The welcome prompt now asks whether to send the message, and closes by itself after 30 seconds without sending it. You can still welcome someone later from **Joined and left**.
+- The settings always have a tab back to what is still turned on.
+- With everything turned off, a notice says how to turn it on again, and `/yg` opens the settings.
 
 ## 0.7.0
 
