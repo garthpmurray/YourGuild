@@ -1,0 +1,36 @@
+# Changelog
+
+## 0.5.0
+
+- Professions: your recipes are read when you log in. You no longer have to open each profession's window first.
+- Roster: a new layout with filters on the left, the list in the middle, and a panel about the player you click.
+- Roster: click a column's heading to sort by it, and again to reverse it.
+- Roster: right-click a player for the game's own menu, with invite, whisper, promote and the rest.
+- Roster: alts are shown on a branch under their main. Guild notes such as "alt of Aldric" count, so it works for players without the addon.
+- Settings: one page called "Guild addons", with a section per addon. Welcome messages are edited there, one per line.
+- Fixed a black strip outside the window's border with EllesmereUI.
+- Fixed the roster not refreshing while the game has chat locked down.
+
+## 0.4.0
+
+- New addon: Roster. Your guild by player, with alts under their main, who joined and left, and messages to welcome new members.
+- Professions: "Ask guild" fills in a guild message with the recipe and the materials you have and still need.
+- You can choose which of your characters is your main.
+
+## 0.3.0
+
+- Renamed from Hearthstead. The window now carries your guild's name.
+- Split into a core addon, YourGuild, and one addon per feature, so you can install only what you want. Delete the old `Hearthstead` folder.
+
+## 0.2.0
+
+- Every recipe in the game is listed, with its materials, whether or not anyone in the guild can make it.
+- Search from Blizzard's Professions window, and Alt-click an item to see who can make it.
+- Item tooltips end with a "Crafted by" list.
+- A new window that matches EllesmereUI's WoW Forever look.
+
+## 0.1.0
+
+- First version. Find out who in your guild can craft an item, and whisper them.
+- Guildmates with the addon share their recipes, and pass on those of crafters who are offline.
+- Alts on the same account are linked automatically.
