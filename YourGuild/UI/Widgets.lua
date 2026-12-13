@@ -172,6 +172,28 @@ local function makeTextArea(parent, row)
 	return area
 end
 
+-- The menu a right click on a member gives in the game's own guild window.
+function UI.MemberMenu(guid, owner)
+	local m, clubId = ns.Roster.Get(guid), ns.Roster.ClubId()
+	if not m or not UnitPopup_OpenMenu then
+		return
+	end
+	local context = { name = m.name, guid = guid, isOffline = not m.online, isGuildMember = true, ownerFrame = owner }
+	if clubId then
+		for _, id in ipairs(C_Club.GetClubMembers(clubId) or {}) do
+			local info = C_Club.GetMemberInfo(clubId, id)
+			if info and not issecretvalue(info.guid) and info.guid == guid then
+				context.clubMemberInfo, context.isSelf = info, info.isSelf
+				context.clubInfo, context.clubPrivileges = C_Club.GetClubInfo(clubId), C_Club.GetClubPrivileges(clubId)
+				context.clubAssignableRoles = C_Club.GetAssignableRoles(clubId, id)
+				break
+			end
+		end
+	end
+	local full = context.clubInfo and "COMMUNITIES_GUILD_MEMBER"
+	UnitPopup_OpenMenu(full or (m.online and "FRIEND" or "FRIEND_OFFLINE"), context)
+end
+
 UI.Widgets = {
 	ICON_X = ICON_X,
 	WHITE = { 1, 1, 1 },

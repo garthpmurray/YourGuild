@@ -1387,6 +1387,13 @@ local function professions_page()
 	end
 	check(tells[1] == "Peer Two", "whisper targets the crafter's name")
 	check(links[1] and links[1]:find("Hitem:100", 1, true), "whisper inserts the item link")
+	local menu
+	helpers.fake(env, "UnitPopup_OpenMenu", function(_, context)
+		menu = context
+	end)
+	local person = rowOf(view.panel, "guid", P3)
+	person.__scripts.OnMouseDown(person, "RightButton")
+	check(menu and menu.name == "Third Alt", "a right click on a crafter opens the game's menu, for who is online")
 	local ba = whisperButton(P3)
 	if ba then
 		ba.__scripts.OnClick(ba)

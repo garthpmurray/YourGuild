@@ -44,7 +44,7 @@ local function makeRow(row, onLeft)
 	row:HookScript("OnMouseDown", function(self, button)
 		local guid = self.line.guid or (self.line.entry and self.line.entry.guid)
 		if button == "RightButton" and guid then
-			Panel.Menu(guid, self)
+			UI.MemberMenu(guid, self)
 		end
 	end)
 	row.class = row:CreateTexture(nil, "ARTWORK")

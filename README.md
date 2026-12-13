@@ -51,7 +51,7 @@ The CurseForge app does it for you. By hand: quit the game, delete the three old
 | See how a reagent is made | Click it in a recipe. **Back** returns you |
 | Ask the guild for a craft | **Ask guild** on a recipe. It fills in the chat box, and you press Enter |
 | Sort the roster | Click a column's heading, and again to reverse it |
-| Invite, whisper or promote someone | Right-click them in the roster |
+| Invite, whisper or promote someone | Right-click them in the roster, or under a recipe they can make |
 | Choose your main | Click your character in the roster, then **Make main** |
 | Change settings | The gear in the window's corner |
 

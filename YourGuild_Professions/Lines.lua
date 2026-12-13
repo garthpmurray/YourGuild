@@ -29,12 +29,17 @@ local function profName(line)
 	return usable(name) and name ~= "" and name or L.PROFESSION_FMT:format(line)
 end
 
--- The character to whisper right now: the crafter, or the online character of the same player; never ourselves.
+-- The character to talk to: an offline crafter's online one, if there is one.
+function Lines.Reach(line)
+	return line.status == "alt" and line.via or line.guid
+end
+
+-- The name to whisper right now; nil when nobody is online, or it is ourselves.
 function Lines.WhisperTarget(line)
 	if line.status == "offline" then
 		return nil
 	end
-	local guid = line.status == "alt" and line.via or line.guid
+	local guid = Lines.Reach(line)
 	return guid ~= UnitGUID("player") and rosterName(guid) or nil
 end
 
