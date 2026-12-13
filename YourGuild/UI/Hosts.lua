@@ -3,7 +3,7 @@ local L = ns.L
 
 -- Views and settings. Pages live in UI/Window.lua; EllesmereUI holds only the settings.
 -- page.build(parent) -> view: view.SetFilter(f), view.Refresh(), optional view.Focus().
--- spec.settings = { { label, get(), set(on) }, ... } (extra toggles listed on the Settings page).
+-- spec.settings = rows for the Settings page, as UI.SettingGroups has them.
 local UI = { ICON = "Interface\\Icons\\INV_Misc_Book_09" } -- same as the TOC IconTexture
 ns.UI = UI
 
@@ -110,60 +110,74 @@ function UI.SkinRegister()
 	end
 end
 
--- The settings in groups, shown alike in our window and in EllesmereUI: { key, title, rows = { { label, get, set } } }.
--- First which features are on, then each feature's own.
+-- The settings, a group per feature, shown alike in our window and in EllesmereUI: { title, rows = { row, ... } }, where
+-- a row is { label, get, set }. The first one turns the feature on or off, the rest are its own. A row with help = "..."
+-- is a box of text, one entry a line, instead of a switch.
 function UI.SettingGroups()
-	local features = { key = "features", title = L.FEATURES, rows = {} }
-	local groups = { features }
+	local groups = {}
 	for _, m in ipairs(ns.Core:Modules()) do
 		if not m.spec.core then
 			local name = m.name
 			local title = m.spec.page and m.spec.page.title or name
-			features.rows[#features.rows + 1] = {
-				title,
-				function()
-					return ns.Core:IsEnabled(name)
-				end,
-				function(on)
-					ns.Core:SetEnabled(name, on)
-					UI.Window.Refresh()
-				end,
+			local rows = {
+				{
+					L.USE_FMT:format(title),
+					function()
+						return ns.Core:IsEnabled(name)
+					end,
+					function(on)
+						ns.Core:SetEnabled(name, on)
+						UI.Window.Refresh()
+					end,
+				},
 			}
-			if m.spec.settings then
-				groups[#groups + 1] = { key = name, title = title, rows = m.spec.settings }
+			for _, row in ipairs(m.spec.settings or {}) do
+				rows[#rows + 1] = row
 			end
+			groups[#groups + 1] = { title = title, rows = rows }
 		end
+	end
+	if #groups == 0 then
+		groups[1] = { title = L.NO_FEATURES_SHORT, rows = {} }
 	end
 	return groups
 end
 
--- One EllesmereUI page per group, together in our section of its panel.
-local function euiPages()
-	local out = {}
-	for i, group in ipairs(UI.SettingGroups()) do
-		out[i] = {
-			key = group.key,
-			title = group.title,
-			pages = { group.title },
-			buildPage = function(_, parent, yOffset)
-				local W, y = EllesmereUI.Widgets, yOffset
-				local _, h = W:SectionHeader(parent, #group.rows > 0 and group.title or L.NO_FEATURES_SHORT, y)
+-- Everything on one page. EllesmereUI keeps its own sidebar sections, and their on/off buttons, to itself, so the
+-- switches are on the page.
+local function euiPage()
+	return {
+		key = "addons",
+		title = L.GUILD_ADDONS,
+		pages = { L.GUILD_ADDONS },
+		buildPage = function(_, parent, yOffset)
+			local W, y = EllesmereUI.Widgets, yOffset
+			local searching = EllesmereUI.IsSearchPrebuild and EllesmereUI.IsSearchPrebuild()
+			for _, group in ipairs(UI.SettingGroups()) do
+				local _, h = W:SectionHeader(parent, group.title, y)
 				y = y - h
 				for _, row in ipairs(group.rows) do
-					_, h = W:Toggle(parent, row[1], y, row[2], row[3])
-					y = y - h
+					if not row.help then
+						_, h = W:Toggle(parent, row[1], y, row[2], row[3])
+						y = y - h
+					elseif not searching then -- that pass only wants labels, and this is a real frame
+						local pad = EllesmereUI.CONTENT_PAD or 45
+						local box = UI.Widgets.makeTextArea(parent, row)
+						box:SetPoint("TOPLEFT", parent, "TOPLEFT", pad + 20, y - 12)
+						box:SetPoint("RIGHT", parent, "RIGHT", -pad - 20, 0)
+						y = y - box:GetHeight() - 24
+					end
 				end
-				return math.abs(y)
-			end,
-		}
-	end
-	return out
+			end
+			return math.abs(y)
+		end,
+	}
 end
 
 function UI.Init()
 	UI.SkinRegister()
 	if not registered and EllesmereUI and EllesmereUI.RegisterPlugin then
-		registered = EllesmereUI.RegisterPlugin(addonName, { label = L.ADDON_TITLE, modules = euiPages() })
+		registered = EllesmereUI.RegisterPlugin(addonName, { label = L.ADDON_TITLE, modules = { euiPage() } })
 	end
 end
 
@@ -194,7 +208,7 @@ function UI.OpenSettings()
 	if inCombat() then
 		return
 	end
-	if not (registered and EllesmereUI and EllesmereUI.OpenPlugin(addonName, "features")) then
+	if not (registered and EllesmereUI and EllesmereUI.OpenPlugin(addonName, "addons")) then
 		UI.Window.ToggleSettings()
 	end
 end

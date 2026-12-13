@@ -62,6 +62,7 @@ local function onEvent(self, event)
 	end
 end
 
+-- shortcut: does not scroll; two features fill two thirds of the page. Put it in a scroll frame when a third comes.
 local function buildSettings(parent)
 	local checks, y = {}, -8
 	local function heading(text)
@@ -70,6 +71,12 @@ local function buildSettings(parent)
 		label:SetPoint("TOPLEFT", parent, "TOPLEFT", 8, y)
 		label:SetText(text)
 		y = y - 26
+	end
+	local function textArea(row)
+		local area = UI.Widgets.makeTextArea(parent, row)
+		area:SetPoint("TOPLEFT", parent, "TOPLEFT", 12, y - 8)
+		area:SetPoint("RIGHT", parent, "RIGHT", -12, 0)
+		y = y - area:GetHeight() - 8
 	end
 	local function toggle(row)
 		local check = CreateFrame("CheckButton", nil, parent, "UICheckButtonTemplate")
@@ -86,9 +93,13 @@ local function buildSettings(parent)
 		y = y - 28
 	end
 	for _, group in ipairs(UI.SettingGroups()) do
-		heading(#group.rows > 0 and group.title or L.NO_FEATURES_SHORT)
+		heading(group.title)
 		for _, row in ipairs(group.rows) do
-			toggle(row)
+			if row.help then
+				textArea(row)
+			else
+				toggle(row)
+			end
 		end
 		y = y - 12
 	end

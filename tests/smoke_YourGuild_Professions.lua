@@ -629,12 +629,7 @@ local function eui_settings_only()
 	)
 	check(#skinIds == 1 and skinIds[1] == "YourGuild", "RegisterSkin called once over two Init calls")
 	local mods = calls.registered[1].spec.modules
-	check(mods[1].key == "features", "EllesmereUI's first page switches features on and off")
-	local own
-	for _, m in ipairs(mods) do
-		own = own or (m.key == "professions" and m)
-	end
-	check(own and own.title == ns.L.PROFESSIONS, "a feature with settings gets a page of its own")
+	check(#mods == 1 and mods[1].title == ns.L.GUILD_ADDONS, "all the settings are one page in EllesmereUI")
 
 	ns.UI.Open("pagestub", "iron")
 	check(env.YourGuildFrame:IsShown(), "Open shows the window, not EllesmereUI")
@@ -642,26 +637,19 @@ local function eui_settings_only()
 	check(viewFilters[#viewFilters] == "iron", "the filter reaches the page's view")
 	ns.UI.OpenSettings()
 	local o = calls.opened[1]
-	check(
-		#calls.opened == 1 and o[1] == "YourGuild" and o[2] == "features",
-		"OpenSettings opens EllesmereUI's settings"
-	)
+	check(#calls.opened == 1 and o[1] == "YourGuild" and o[2] == "addons", "OpenSettings opens EllesmereUI's settings")
 
 	local parent = env.CreateFrame("Frame")
-	mods[1].buildPage(ns.L.FEATURES, parent, -10)
-	local t = toggles.Stub
+	mods[1].buildPage(ns.L.GUILD_ADDONS, parent, -10)
+	local t = toggles[ns.L.USE_FMT:format("Stub")]
 	check(t ~= nil, "settings page has a toggle for the stub module")
 	check(t.get() == true, "toggle reads enabled")
 	t.set(false)
 	check(not ns.Core:IsEnabled("pagestub"), "toggle disables the module")
 	t.set(true)
 	check(ns.Core:IsEnabled("pagestub"), "toggle re-enables the module")
-	check(toggles.alts == nil and toggles[ns.L.SETTINGS] == nil, "core modules get no toggle")
-	check(toggles[ns.L.TOOLTIP_SETTING] == nil, "a feature's own settings are not on the first page")
-	if own then
-		own.buildPage(own.title, parent, -10)
-	end
-	check(toggles[ns.L.TOOLTIP_SETTING] ~= nil, "but on its own")
+	check(toggles[ns.L.USE_FMT:format("alts")] == nil, "core modules get no toggle")
+	check(toggles[ns.L.TOOLTIP_SETTING] ~= nil, "a feature's own settings are on the same page")
 
 	local realCombat = env.InCombatLockdown
 	env.InCombatLockdown = function()
@@ -731,7 +719,7 @@ local function window_module_off()
 	ns.UI.Window.Reset()
 	local restore = onlyEnabled("pagestub")
 	local seen = watchWindow()
-	local row = settingRow("Stub")
+	local row = settingRow(ns.L.USE_FMT:format("Stub"))
 	ns.UI.Open("pagestub")
 	local view = ns.UI.BuildView("pagestub")
 	local off = ns.L.MODULE_OFF_FMT:format("Stub")

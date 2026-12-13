@@ -7,7 +7,8 @@ ns.L = setmetatable({
 	ADDON_TITLE = TITLE,
 	IN_COMBAT = "The guild window can't open during combat.",
 	SETTINGS = "Settings",
-	FEATURES = "Features",
+	GUILD_ADDONS = "Guild addons",
+	USE_FMT = "Use %s", -- %s: a feature, such as Professions
 	NO_FEATURES = "No features are turned on.\nPick some in the game's AddOns list, such as "
 		.. TITLE
 		.. " Professions.",
