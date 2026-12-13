@@ -4,6 +4,7 @@
 ## Notes: Find who in your guild can craft any item. Matches EllesmereUI if you use it.
 ## Version: 0.7.1
 ## Group: YourGuild
+## X-Curse-Project-ID: 1871671
 ## Dependencies: YourGuild
 ## IconTexture: Interface\Icons\INV_Misc_Book_09
 

@@ -15,6 +15,8 @@ jobs:
     permissions:
       contents: write
       pull-requests: read
+    outputs:
+      version: ${{ steps.tag.outputs.version }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -65,3 +67,13 @@ jobs:
           scripts/build-zip.sh "$RUNNER_TEMP/YourGuild-$VERSION.zip"
           scripts/release-notes.sh "$VERSION" >"$RUNNER_TEMP/notes.md"
           gh release create "v$VERSION" "$RUNNER_TEMP/YourGuild-$VERSION.zip" --verify-tag --title "$VERSION" --notes-file "$RUNNER_TEMP/notes.md"
+
+  curseforge:
+    needs: release
+    if: needs.release.outputs.version
+    permissions:
+      contents: read
+    uses: ./.github/workflows/curseforge.yml
+    with:
+      version: ${{ needs.release.outputs.version }}
+    secrets: inherit

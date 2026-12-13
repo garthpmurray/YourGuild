@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.0.0
+
+- YourGuild is now on CurseForge, as a beta.
+
 ## 0.7.1
 
 - Joins and leaves are now a notice at the top of your screen instead of a line in your chat window. As before, only you see it.
