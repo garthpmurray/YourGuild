@@ -11,7 +11,7 @@ They look like EllesmereUI if you use it, and like Blizzard's own windows if you
 
 ## Install
 
-The easy way is the CurseForge app: search for YourGuild and click **Install**. Then start the game and type `/yg`.
+The easy way is the CurseForge app: search for [YourGuild](https://www.curseforge.com/wow/addons/yourguild) and click **Install**. Then start the game and type `/yg`.
 
 To install it by hand:
 
@@ -83,7 +83,7 @@ The addon sends your professions, the recipes you know, and which characters in 
 
 ## Something broke
 
-Leave a comment on the addon's CurseForge page, or open an issue in this repository. Say what you were doing, and include the error text and the version number from the AddOns list.
+Leave a comment on the addon's [CurseForge page](https://www.curseforge.com/wow/addons/yourguild), or open an issue in this repository. Say what you were doing, and include the error text and the version number from the AddOns list.
 
 ## Work on it
 
