@@ -1461,7 +1461,7 @@ local function professions_page()
 	local cancelled, pending = 0, {}
 	local realTimer = env.C_Timer.NewTimer
 	helpers.fake(env.C_Timer, "NewTimer", function(seconds, fn)
-		if seconds == 2 then
+		if seconds == 0.5 then
 			pending[#pending + 1] = fn
 			return {
 				Cancel = function()

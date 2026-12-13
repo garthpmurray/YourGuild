@@ -1,6 +1,6 @@
 local addonName, ns = ... -- luacheck: ignore 211
 
--- Reads our own professions and learned recipes into the record that syncs to the guild.
+-- Reads our own professions and every recipe we know into the record that syncs to the guild.
 ns.Prof = ns.Prof or {}
 local Scan = {}
 ns.Prof.Scan = Scan
@@ -19,6 +19,12 @@ local function belongs(id, line)
 	return known == nil or known == line
 end
 
+-- What a record says a recipe makes: 0 when the catalogue everyone has says the same, which makes records about a third smaller.
+local function itemToSend(id, item)
+	local known = ns.Prof.CatalogItem and ns.Prof.CatalogItem[id]
+	return usable(item) and item ~= known and item or 0
+end
+
 -- { [skillLineID] = { r = rank, m = maxRank } }, secondary professions included.
 function Scan.Professions()
 	local p = {}
@@ -34,16 +40,24 @@ function Scan.Professions()
 	return p
 end
 
--- The open profession's skill line, or nil for linked, guild and NPC-crafting views (recipes that aren't ours;
--- none of these three are in the generated API docs) and unreadable values.
-function Scan.OwnLine()
+-- True while a linked, guild or NPC-crafting view is open: recipes that aren't ours. None of these three are in the
+-- generated API docs.
+function Scan.Foreign()
 	local T = C_TradeSkillUI
 	for _, name in ipairs({ "IsTradeSkillLinked", "IsTradeSkillGuild", "IsNPCCrafting" }) do
 		if T[name] and T[name]() then
-			return nil
+			return true
 		end
 	end
-	local base = T.GetBaseProfessionInfo()
+	return false
+end
+
+-- The open profession's skill line, or nil for someone else's and for unreadable values.
+function Scan.OwnLine()
+	if Scan.Foreign() then
+		return nil
+	end
+	local base = C_TradeSkillUI.GetBaseProfessionInfo()
 	local line = type(base) == "table" and base.professionID
 	if type(line) ~= "number" or issecretvalue(line) then
 		return nil
@@ -85,7 +99,7 @@ function Scan.Recipes(prev)
 				end
 				local schematic = T.GetRecipeSchematic(id, false)
 				local item = schematic and schematic.outputItemID
-				recipes[id] = usable(item) and item or 0
+				recipes[id] = itemToSend(id, item)
 				n = n + 1
 			end
 		end
@@ -103,6 +117,42 @@ function Scan.Recipes(prev)
 	return k
 end
 
+local function isTrue(v)
+	return not issecretvalue(v) and v == true
+end
+
+local function knowsSpell(id)
+	return isTrue(C_SpellBook.IsSpellKnown(id))
+end
+
+local function learned(id)
+	local info = C_TradeSkillUI.GetRecipeInfo(id)
+	return info ~= nil and isTrue(info.learned)
+end
+
+-- Adds to recipes every recipe of the profession we know, whether or not its window was ever opened.
+-- [speculation] A recipe is a spell we know or don't, so the spellbook should answer for it; where it knows none of a
+-- profession's, the profession's own data is asked, which may only answer once its window has been open.
+local function addKnown(recipes, line, total)
+	local list = ns.Prof.Catalog and ns.Prof.Catalog[line] or {}
+	for _, knows in ipairs({ knowsSpell, learned }) do
+		local n = 0
+		for i = 1, #list, 5 do
+			local id = list[i]
+			if knows(id) then
+				n = n + 1
+				if recipes[id] == nil and total < MAX_TOTAL then
+					recipes[id], total = 0, total + 1
+				end
+			end
+		end
+		if n > 0 or Scan.Foreign() then -- someone else's window is open: its recipes are not ours
+			break
+		end
+	end
+	return total
+end
+
 function Scan.Record(prev)
 	local p = Scan.Professions()
 	-- shortcut: an empty read is treated as "skills not loaded yet", so a player who really drops every profession
@@ -110,16 +160,21 @@ function Scan.Record(prev)
 	if next(p) == nil then
 		return prev
 	end
-	local k = {}
+	local k, total = {}, 0
 	for line, recipes in pairs(Scan.Recipes(prev and prev.k or {})) do
 		if p[line] then -- a dropped profession loses its recipes with its p entry
 			k[line] = {}
 			for id, item in pairs(recipes) do
 				if belongs(id, line) then -- also drops what earlier versions stored under the wrong profession
-					k[line][id] = item
+					k[line][id], total = itemToSend(id, item), total + 1
 				end
 			end
 		end
+	end
+	for line in pairs(p) do
+		local recipes = k[line] or {}
+		total = addKnown(recipes, line, total)
+		k[line] = next(recipes) and recipes or k[line]
 	end
 	return { p = p, k = k }
 end

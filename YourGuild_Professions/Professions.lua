@@ -4,7 +4,7 @@ local L, Core = ns.L, ns.Core
 local Scan, Index, Page = ns.Prof.Scan, ns.Prof.Index, ns.Prof.Page
 
 local NAME, DOMAIN = "professions", "prof"
-local REBUILD_DELAY, SCAN_DELAY = 0.5, 2
+local REBUILD_DELAY, SCAN_DELAY = 0.5, 0.5
 
 local rebuildPending, rosterPending, namesPending, scanTimer
 
@@ -86,6 +86,7 @@ Core:RegisterModule(NAME, {
 	search = true,
 	sync = { domain = DOMAIN, collect = collect, apply = scheduleRebuild },
 	events = {
+		NEW_RECIPE_LEARNED = onListUpdate,
 		TRADE_SKILL_SHOW = rescan,
 		TRADE_SKILL_LIST_UPDATE = onListUpdate,
 		SKILL_LINES_CHANGED = onListUpdate, -- fires on every skill point: debounce like list updates

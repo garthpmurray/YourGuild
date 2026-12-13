@@ -29,6 +29,11 @@ local function boot(t, env, files)
 	}
 	return t.load(files or { "YourGuild_Professions/Scan.lua" }, {
 		C_TradeSkillUI = api,
+		C_SpellBook = {
+			IsSpellKnown = function(id)
+				return env.spells and env.spells[id] or false
+			end,
+		},
 		GetProfessions = function()
 			return unpack(env.profs or {}, 1, 5)
 		end,
@@ -42,7 +47,44 @@ local function boot(t, env, files)
 	})
 end
 
+local CATALOG = { "YourGuild_Professions/Catalog.lua", "YourGuild_Professions/Scan.lua" }
+local COOKING = { profs = { 1 }, info = { { name = "Cooking", rank = 300, max = 300, line = 185 } }, recipes = {} }
+
 return {
+	test_recipes_without_opening_a_window = function(t)
+		local env = setmetatable({ spells = {} }, { __index = COOKING })
+		local ns = boot(t, env, CATALOG)
+		local list, tailoring = ns.Prof.Catalog[185], ns.Prof.Catalog[197]
+		env.spells[list[1]], env.spells[list[6]], env.spells[tailoring[1]] = true, true, true
+		local r = ns.Prof.Scan.Record(nil)
+		t.eq(r.k[185][list[1]], 0, "known from the spellbook; the catalogue says what it makes")
+		t.eq(r.k[185][list[6]], 0)
+		t.eq(r.k[185][list[11]], nil, "not the ones we don't know")
+		t.eq(r.k[197], nil, "nor a profession we don't have")
+	end,
+
+	test_learned_recipes_when_the_spellbook_knows_none = function(t)
+		local env = setmetatable({ recipes = {} }, { __index = COOKING })
+		local ns = boot(t, env, CATALOG)
+		local id = ns.Prof.Catalog[185][1]
+		env.recipes[id] = { learned = true }
+		t.eq(ns.Prof.Scan.Record(nil).k[185][id], 0)
+		env.flag = "linked"
+		ns = boot(t, env, CATALOG)
+		t.eq(ns.Prof.Scan.Record(nil).k[185], nil, "someone else's window says nothing about us")
+	end,
+
+	test_only_unusual_items_are_sent = function(t)
+		local env = setmetatable({ spells = {} }, { __index = COOKING })
+		local ns = boot(t, env, CATALOG)
+		local list = ns.Prof.Catalog[185]
+		local prev = { p = {}, k = { [185] = { [list[1]] = list[2], [list[6]] = 77, [5] = 99 } } }
+		local k = ns.Prof.Scan.Record(prev).k[185]
+		t.eq(k[list[1]], 0, "the catalogue already says so")
+		t.eq(k[list[6]], 77, "it says something else")
+		t.eq(k[5], 99, "it has never heard of it")
+	end,
+
 	test_profs_include_secondary = function(t)
 		local env = {
 			profs = { 1, 2, nil, nil, 3 },

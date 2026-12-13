@@ -2385,8 +2385,11 @@ ns.Prof.Groups = {
 }
 -- Recipe spell id -> the profession it belongs to.
 ns.Prof.CatalogLine = {}
+-- Recipe spell id -> the item it makes (0 when it makes none).
+ns.Prof.CatalogItem = {}
 for line, list in pairs(ns.Prof.Catalog) do
 	for i = 1, #list, 5 do
 		ns.Prof.CatalogLine[list[i]] = line
+		ns.Prof.CatalogItem[list[i]] = list[i + 1]
 	end
 end
