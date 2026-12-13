@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.0.0
+## 0.7.0
 
 - Right-click someone who can make a recipe for the game's own menu, as in the Guild Roster.
 - **Whisper** now fills in the same message as **Ask guild**. Both link the item, and neither lists the materials any more.
