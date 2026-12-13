@@ -63,7 +63,11 @@ function UI.AttachGuildTab()
 	end
 	tab:SetScript("OnClick", function(self)
 		self:SetChecked(false)
-		UI.Open()
+		local name -- without a member list, the page last used
+		for _, m in ipairs(UI.PagedModules()) do
+			name = m.spec.members and m.name or name
+		end
+		UI.Open(name)
 	end)
 	tab:SetScript("OnEnter", function(self)
 		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")

@@ -1237,6 +1237,13 @@ local function launchers()
 	check(tab:IsShown(), "tab returns when the guild is selected again")
 	tab.__scripts.OnClick(tab)
 	check(type(calls[5]) == "table" and calls[5][1] == nil, "click opens the window where it was left")
+	local realPaged = ns.UI.PagedModules
+	ns.UI.PagedModules = function()
+		return { { name = "people", spec = { members = true } }, { name = "professions", spec = {} } }
+	end
+	tab.__scripts.OnClick(tab)
+	check(calls[6][1] == "people", "or on the member list when there is one")
+	ns.UI.PagedModules = realPaged
 
 	env.CommunitiesFrame = nil
 	ns.UI.Toggle, ns.UI.Open = realToggle, realOpen
@@ -1894,7 +1901,7 @@ local function prof_window_skin()
 	check(selectedColor() == "1.00 0.82 0.00 0.35", "without a skin the selected row is gold")
 	check(#view.professions.rows == 16, "without a skin, All and 12 professions fit")
 	check(#madeWith(seen, "InsetFrameTemplate") == 2, "without a skin the panels use Blizzard's inset")
-	check(#madeWith(seen, "UIPanelButtonTemplate") == 4, "and the buttons Blizzard's button")
+	check(#madeWith(seen, "UIPanelButtonTemplate") == 5, "and the buttons Blizzard's button")
 	ns.UI.Window.Reset()
 	restore()
 end
@@ -2062,6 +2069,7 @@ local function full_catalog()
 		SetItemByID = function(_, id)
 			tips[#tips + 1] = id
 		end,
+		AddLine = function() end,
 	})
 	local cell = view.reagents.rows[1]
 	check(cell:IsShown() and cell.info.__text:find("^%d+/%d+$") ~= nil, "the panel lists the recipe's reagents")
@@ -2073,6 +2081,38 @@ local function full_catalog()
 		"recipes and reagents show the item's tooltip under the mouse"
 	)
 	helpers.fake(env, "GameTooltip", nil)
+	-- A recipe with a reagent something makes, and one with a reagent nothing does.
+	local function recipeWith(craftable)
+		for _, e in ipairs(ns.Prof.Index.List(nil, 164)) do
+			for i, r in ipairs(ns.Prof.Lines.Reagents(e)) do
+				if i <= #view.reagents.rows and (r.recipe ~= nil) == craftable then
+					return e.recipeID, i, r.recipe
+				end
+			end
+		end
+	end
+	local back = view.panel.heading.back
+	local plainID, plainAt = recipeWith(false)
+	view.SetFilter({ skillLine = 164, recipeID = plainID })
+	clickRow(view.reagents.rows[plainAt])
+	check(view.State().recipeID == plainID and not back:IsShown(), "a click on a reagent nothing makes does nothing")
+	local fromID, at, made = recipeWith(true)
+	view.SetFilter({ query = "", recipeID = fromID })
+	clickRow(view.reagents.rows[at])
+	local now = view.State()
+	check(
+		now.recipeID == made.recipeID and now.skillLine == made.skillLine and back:IsShown(),
+		"a click on one that can be crafted opens its recipe, with a Back button"
+	)
+	back.__scripts.OnClick(back)
+	now = view.State()
+	check(
+		now.recipeID == fromID and now.skillLine == nil and not back:IsShown(),
+		"which returns to the recipe and the list it was in"
+	)
+	clickRow(view.reagents.rows[at])
+	view.SetFilter({ skillLine = 164 })
+	check(not back:IsShown(), "and is gone once you go somewhere else")
 	check(#view.professions:Lines() == 16, "every profession is listed, under three headings")
 	check(view.professions:Lines()[1].detail:find("^%d+ of 2209 recipes$") ~= nil, "All counts every recipe")
 	ns.UI.Window.Reset()
@@ -2210,7 +2250,20 @@ local function hooks()
 	local pf = env.CreateFrame("Frame")
 	pf.BookPage = env.CreateFrame("Frame", nil, pf)
 	pf.BookPage:Hide()
+	pf.ProfessionsOverviewTab = env.CreateFrame("Frame", nil, pf)
+	pf.rightProfessionTabs = { env.CreateFrame("Frame", nil, pf), env.CreateFrame("Frame", nil, pf) }
+	pf.rightProfessionTabs[2]:Hide()
+	pf.RefreshRightTabs = function() end
 	local tab = Hooks.AttachTab(pf)
+	local under
+	tab.SetPoint = function(_, _, anchor)
+		under = anchor
+	end
+	pf:RefreshRightTabs()
+	check(under == pf.rightProfessionTabs[1], "the tab sits under the last of Blizzard's that shows")
+	pf.rightProfessionTabs[2]:Show()
+	pf:RefreshRightTabs()
+	check(under == pf.rightProfessionTabs[2], "and moves down when a profession is learned")
 	check(tab ~= nil and Hooks.AttachTab(pf) == tab, "the tab is created once")
 	local function clickTab()
 		tab:GetScript("OnMouseUp")(tab, "LeftButton", true)

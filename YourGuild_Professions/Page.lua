@@ -32,6 +32,9 @@ local function showTip(owner, entry)
 	else
 		GameTooltip:SetSpellByID(entry.recipeID)
 	end
+	if entry.hint then
+		GameTooltip:AddLine(entry.hint, 0.5, 0.5, 0.5)
+	end
 	GameTooltip:Show()
 end
 
@@ -189,9 +192,13 @@ local function drawPerson(row, line)
 	row.may:SetText(may and line.text or "")
 end
 
+local function reagentTip(r)
+	return { kind = "item", id = r.id, hint = r.recipe and L.REAGENT_CLICK or nil }
+end
+
 -- A row of the panel's right side.
-local function reagentRow(row)
-	baseRow(row)
+local function reagentRow(row, onClick)
+	baseRow(row, onClick)
 	row.icon:SetSize(22, 22)
 	row.info:SetFontObject("GameFontHighlight")
 	row.info:SetPoint("RIGHT", row, "RIGHT", -6, 0)
@@ -199,7 +206,7 @@ local function reagentRow(row)
 	row.name:SetPoint("RIGHT", row.info, "LEFT", -8, 0)
 	drawSelected(row, false)
 	tipOnHover(row, function(self)
-		return { kind = "item", id = self.line.id }
+		return reagentTip(self.line)
 	end)
 end
 
@@ -210,7 +217,8 @@ local function drawReagent(row, r)
 	row.name:SetText(name)
 	row.info:SetText(count)
 	row.info:SetTextColor(unpack(enough and DOT.online or GREY))
-	refreshTip(row, { kind = "item", id = r.id })
+	row.hover:SetShown(r.recipe ~= nil)
+	refreshTip(row, reagentTip(r))
 end
 
 -- The panel's title: the item large, in its quality colour, on a wash of it like the game's loot pop-ups.
@@ -231,7 +239,8 @@ local function makeHeading(parent)
 	heading.ask:SetScript("OnClick", function()
 		Lines.AskGuild(heading.line)
 	end)
-	heading.name:SetPoint("RIGHT", heading.ask, "LEFT", -8, 0)
+	heading.back = W.makeButton(heading, L.BACK, 60, 22, "Button")
+	heading.back:SetPoint("RIGHT", heading.ask, "LEFT", -6, 0)
 	heading.source = makeText(heading, "GameFontHighlightSmall", 0.7, 0.7, 0.7)
 	heading.source:SetPoint("BOTTOMLEFT", heading.icon, "BOTTOMRIGHT", 10, 2)
 	tipOnHover(heading, function(self)
@@ -240,8 +249,10 @@ local function makeHeading(parent)
 	return heading
 end
 
-local function drawHeading(heading, line)
+local function drawHeading(heading, line, canGoBack)
 	heading.line, heading.entry = line, line.entry
+	heading.back:SetShown(canGoBack)
+	heading.name:SetPoint("RIGHT", canGoBack and heading.back or heading.ask, "LEFT", -8, 0)
 	heading.icon:SetTexture(Lines.Icon(line))
 	heading.name:SetText(line.text)
 	heading.source:SetText(Lines.Source(line.entry))
@@ -279,9 +290,9 @@ local hooked -- once per session: a rebuilt page is reached through view
 
 function Page.build(parent)
 	-- Also skillLine (nil: all professions), recipeID, and wanted: a skillLine asked for before anyone is known to have it.
-	-- closed: the headings whose recipes are hidden.
-	local state = { query = "", closed = {} }
-	local professions, main, panel, reagents, render
+	-- closed: the headings whose recipes are hidden. trail: where each click on a reagent was made, for Back.
+	local state = { query = "", closed = {}, trail = {} }
+	local professions, main, panel, reagents, render, show
 	local typing = 0
 
 	local box, hint = W.makeBox(parent, L.SEARCH_HINT)
@@ -299,7 +310,7 @@ function Page.build(parent)
 		create = function(row)
 			baseRow(row, function(line)
 				if line.kind ~= "section" then
-					state.skillLine, state.wanted, state.recipeID = line.skillLine, nil, nil
+					state.skillLine, state.wanted, state.recipeID, state.trail = line.skillLine, nil, nil, {}
 					render(true)
 				end
 			end)
@@ -371,7 +382,23 @@ function Page.build(parent)
 	panel.heading = heading
 	panel.frame:SetPoint("TOPLEFT", body, "TOPLEFT", 4, -LISTS_Y)
 	panel.frame:SetWidth(CRAFTERS_W)
-	reagents = UI.List(body, { rowHeight = REAGENT_H, rows = rows + 1, create = reagentRow, draw = drawReagent })
+	reagents = UI.List(body, {
+		rowHeight = REAGENT_H,
+		rows = rows + 1,
+		create = function(row)
+			reagentRow(row, function(r)
+				if r.recipe then
+					table.insert(state.trail, { state.query, state.skillLine, state.recipeID })
+					show("", r.recipe.skillLine, r.recipe.recipeID)
+				end
+			end)
+		end,
+		draw = drawReagent,
+	})
+	heading.back:SetScript("OnClick", function()
+		local from = table.remove(state.trail)
+		show(from[1], from[2], from[3])
+	end)
 	reagents.frame:SetPoint("TOPLEFT", body, "TOPLEFT", REAGENTS_X, -LISTS_Y)
 	reagents.frame:SetWidth(RIGHT_W - REAGENTS_X - UI.ScrollBarRoom())
 
@@ -379,7 +406,7 @@ function Page.build(parent)
 	local function showPanel(line, resetScroll)
 		heading:SetShown(line ~= nil)
 		if line then
-			drawHeading(heading, line)
+			drawHeading(heading, line, #state.trail > 0)
 		end
 		local needs = line and Lines.Reagents(line.entry) or {}
 		madeBy:SetShown(line ~= nil)
@@ -464,7 +491,7 @@ function Page.build(parent)
 		if not userInput then
 			return
 		end
-		state.query, state.wanted, state.recipeID = text, nil, nil
+		state.query, state.wanted, state.recipeID, state.trail = text, nil, nil, {}
 		typing = typing + 1
 		local mine = typing
 		C_Timer.After(TYPING_DELAY, function()
@@ -486,24 +513,26 @@ function Page.build(parent)
 
 	view = { professions = professions, main = main, panel = panel, reagents = reagents }
 
+	function show(query, skillLine, recipeID)
+		state.query, state.skillLine, state.wanted = query, nil, skillLine -- render selects it once it is known
+		state.recipeID, state.wantedRecipe = recipeID, recipeID -- selected if the list has it
+		typing = typing + 1 -- drops a search still waiting on the typing delay
+		box:SetText(query)
+		hint:SetShown(query == "")
+		render(true)
+	end
+
 	function view.SetFilter(filter)
 		if type(filter) == "string" then
 			filter = { query = filter }
 		elseif type(filter) ~= "table" then
 			return
 		end
-		if type(filter.skillLine) == "number" then
-			state.skillLine, state.wanted, state.query = nil, filter.skillLine, "" -- render selects it once it is known
-		elseif type(filter.query) == "string" then
-			state.skillLine, state.wanted, state.query = nil, nil, filter.query
-		else
-			return
+		local skillLine = type(filter.skillLine) == "number" and filter.skillLine or nil
+		if skillLine or type(filter.query) == "string" then
+			state.trail = {}
+			show(skillLine and "" or filter.query, skillLine, filter.recipeID)
 		end
-		state.recipeID, state.wantedRecipe = filter.recipeID, filter.recipeID -- selected if the list has it
-		typing = typing + 1 -- drops a search still waiting on the typing delay
-		box:SetText(state.query)
-		hint:SetShown(state.query == "")
-		render(true)
 	end
 
 	function view.Refresh()

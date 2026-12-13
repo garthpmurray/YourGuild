@@ -65,6 +65,7 @@ end
 -- events = { [EVENT] = fn(...) }, onEnable(), onDisable(),
 -- PLAYER_LOGIN and ADDON_LOADED are Core's own: they are skipped as module events (use onEnable),
 -- search = true: its page's filter takes { query = text }, so a slash command search goes there,
+-- members = true: its page lists the guild's members, so our tab on the guild window opens it,
 -- core = true: internal module, always enabled; SetEnabled refuses to disable it.
 function Core:RegisterModule(name, spec)
 	assert(not byName[name], "module registered twice: " .. tostring(name))

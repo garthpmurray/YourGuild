@@ -60,6 +60,7 @@ Core:RegisterModule(NAME, {
 	defaults = { guilds = {}, messages = { L.WELCOME_DEFAULT }, welcome = true, notices = true },
 	schema = 1,
 	page = Page,
+	members = true,
 	events = { PLAYER_REGEN_ENABLED = Welcome.Show },
 	onEnable = onEnable,
 	onDisable = Welcome.Cancel,

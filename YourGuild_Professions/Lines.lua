@@ -231,13 +231,16 @@ function Lines.Grouped(recipes, skillLine, closed)
 	return out
 end
 
+-- recipe is the entry that makes the reagent, nil when nothing does.
 function Lines.Reagents(entry)
 	local out = {}
 	for idText, need in (entry.reagents or ""):gmatch("(%d+),(%d+)") do
 		local id = tonumber(idText)
 		---@cast id -nil
 		local icon = C_Item.GetItemIconByID(id)
-		out[#out + 1] = { id = id, need = tonumber(need), icon = usable(icon) and icon or UNKNOWN_ICON }
+		local _, recipe = Index.CraftersFor(id)
+		out[#out + 1] =
+			{ id = id, need = tonumber(need), icon = usable(icon) and icon or UNKNOWN_ICON, recipe = recipe }
 	end
 	return out
 end
