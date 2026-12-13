@@ -196,7 +196,7 @@ return {
 		family(env)
 		t.eq(order(M, {}), "Ann Zoe* Cy Bo", "players with someone online first, alts under their main")
 		local lines = M.Lines.Members({})
-		t.eq(lines[1].alts, 1, "a main says how many alts it has")
+		t.ok(lines[1].around and not lines[4].around, "a player is around when any of their characters is on")
 		t.ok(lines[2].last and not lines[1].last, "the branch ends at the last alt")
 		t.eq(order(M, { query = "zoe" }), "Ann Zoe*", "finding an alt shows the whole player")
 		t.eq(order(M, { query = "officer" }), "Ann Zoe*", "ranks are searched too")
@@ -228,8 +228,13 @@ return {
 	test_filters = function(t)
 		local M, env = boot(t)
 		family(env)
-		t.eq(order(M, { show = "online" }), "Cy Zoe", "only who is online")
-		local zoe = M.Lines.Members({ show = "online" })[2]
+		env.members.A3 = member("Yan", false, 30, "Member")
+		env.players.A = { "A", "A2", "A3" }
+		env.players.A2, env.players.A3 = env.players.A, env.players.A
+		t.eq(order(M, { show = "online" }), "Ann Zoe* Cy", "who is online, an alt under their main, no other alts")
+		t.eq(order(M, { show = "online", sort = "seen" }), "Cy Zoe", "by zone: only who is online")
+		env.members.A3, env.players = nil, { A = { "A", "A2" }, A2 = { "A", "A2" } }
+		local zoe = M.Lines.Members({ show = 2 })[2]
 		t.eq(zoe.of, "Ann", "an alt listed alone says whose it is")
 		t.ok(not zoe.alt, "and hangs on no branch")
 		t.eq(order(M, { show = 1 }), "Ann", "one rank")

@@ -96,11 +96,11 @@ local function makeTabard(row)
 	row.tabard = tabard
 end
 
--- Right after the text row.name has now. A guild without a tabard gets the game's plain one.
-local function showTabard(row, on)
+-- Right after the text row.name has now, or at max for a longer one. A guild without a tabard gets the game's plain one.
+local function showTabard(row, on, max)
 	row.tabard:SetShown(on)
 	if on then
-		row.tabard:SetPoint("LEFT", row.name, "LEFT", row.name:GetStringWidth() or 0, 0)
+		row.tabard:SetPoint("LEFT", row.name, "LEFT", math.min(row.name:GetStringWidth() or 0, max or math.huge), 0)
 		SetSmallGuildTabardTextures("player", row.tabard.emblem, row.tabard.banner)
 	end
 end
@@ -242,6 +242,7 @@ end
 
 UI.Widgets = {
 	ICON_X = ICON_X,
+	TABARD_W = TABARD_W,
 	TABARD_GAP = "|TInterface\\Common\\spacer:1:" .. TABARD_W .. "|t", -- room for the tabard in a text that goes on after it
 	WHITE = { 1, 1, 1 },
 	GREY = { 0.5, 0.5, 0.5 },

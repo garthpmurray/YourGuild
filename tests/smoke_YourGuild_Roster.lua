@@ -236,6 +236,14 @@ local function marked()
 	end
 	return table.concat(out, " ")
 end
+local function crowns()
+	local n = 0
+	for _, r in ipairs(view.members.rows) do
+		n = n + (r:IsShown() and r.crown:IsShown() and 1 or 0)
+	end
+	return n
+end
+check(crowns() == 0, "members have no crown")
 ns.Crafters.Set(guid, 197, true)
 check(marked() == "", "members can't choose guild crafters")
 -- A list filed under Di Fenn, sent by Bo Reed.
@@ -250,6 +258,10 @@ helpers.fake(env.C_GuildInfo, "GuildControlGetRankFlags", function()
 	return { [22] = true }
 end)
 read()
+check(crowns() == #view.members:Lines(), "a rank with officer rights has one, whatever it is called")
+ns.UI.Open("roster", { show = view.members:Lines()[1].member.rankIndex })
+check(crowns() == 0, "but not in the list of a single rank")
+ns.UI.Open("roster", { show = "all" })
 ns.Crafters.Set(guid, 197, true)
 check(marked() == guid, "an officer's choice puts the tabard beside the name at once")
 check(ns.DB.Store("crafters")[ME].data.c[197][guid].on, "and is saved to be shared")
