@@ -238,6 +238,14 @@ local function marked()
 end
 ns.Crafters.Set(guid, 197, true)
 check(marked() == "", "members can't choose guild crafters")
+-- A list filed under Di Fenn, sent by Bo Reed.
+local function passOn()
+	local owner, data = "Player-1-00000005", { c = { [185] = { [ME] = { on = false, at = 1 } } } }
+	local msg = { t = "REC", d = "crafters", o = owner, ts = env.GetServerTime(), h = ns.Sync.Hash(data), data = data }
+	ns.SyncWiring.OnMessage("Bo Reed", msg)
+	return ns.DB.Store("crafters")[owner] ~= nil
+end
+check(not passOn(), "or pass them on")
 helpers.fake(env.C_GuildInfo, "GuildControlGetRankFlags", function()
 	return { [22] = true }
 end)
@@ -245,6 +253,7 @@ read()
 ns.Crafters.Set(guid, 197, true)
 check(marked() == guid, "an officer's choice puts the tabard beside the name at once")
 check(ns.DB.Store("crafters")[ME].data.c[197][guid].on, "and is saved to be shared")
+check(passOn(), "officers can pass them on")
 ns.Crafters.Set(guid, 197, false)
 check(marked() == "", "and undoing it takes it away")
 

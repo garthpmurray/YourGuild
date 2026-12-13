@@ -36,7 +36,7 @@ local function world(t)
 		end
 		w.now = stop
 	end
-	function w.node(guid, accept, validate)
+	function w.node(guid, accept, validate, trusts)
 		local n = { store = {} }
 		n.e = w.Sync.New({
 			self = guid,
@@ -56,7 +56,7 @@ local function world(t)
 				end
 			end,
 		})
-		n.e:AddDomain(D, { store = n.store, validate = validate })
+		n.e:AddDomain(D, { store = n.store, validate = validate, trusts = trusts })
 		w.nodes[guid] = n
 		return n
 	end
@@ -578,6 +578,38 @@ return {
 		t.ok(prof.validate(rec({ r = 1, m = 75 })))
 		t.ok(not prof.validate(rec({ r = 1, m = 75 }, 1)), "an extra field")
 		t.ok(not prof.validate(rec({ r = 1, m = 75, x = {} })), "one beside a rank")
+	end,
+
+	test_trusted_senders = function(t)
+		local w = world(t)
+		local function trusts(guid)
+			return guid:sub(1, 1) == "O"
+		end
+		local officer, member = w.node("O1", nil, nil, trusts), w.node("M1", nil, nil, trusts)
+		officer.e:SetOwn(D, { k = 1 })
+		w.run(60)
+		t.eq(member.store.O1.data.k, 1, "an officer's own record spreads")
+		local real = member.store.O1.ts
+		member.e:Receive("M2", w.rec("O1", real + 5, { k = 666 }))
+		officer.e:Receive("M2", w.rec("O2", 5, { k = 666 }))
+		t.eq(member.store.O1.data.k, 1, "a member can't replace it")
+		t.eq(officer.store.O2, nil, "or make one up for another officer")
+		officer.e:Receive("M2", { t = "ANN", d = D, o = "O1", ts = real + 5, h = "x" })
+		w.run(60)
+		t.eq(officer.store.O1.ts, real, "or make the officer send it again")
+		local late = w.node("M3", nil, nil, trusts)
+		w.nodes.O1 = nil
+		late.e:Login()
+		w.run(200)
+		t.eq(late.store.O1, nil, "with no officer on, a newcomer gets nothing from members")
+		w.nodes.O1 = officer
+		officer.e:Login()
+		w.run(200)
+		t.eq(late.store.O1.data.k, 1, "and the real one once an officer is")
+		local later = w.node("M4", nil, nil, trusts)
+		later.e:Login()
+		w.run(200)
+		t.eq(later.store.O1.data.k, 1, "as does anyone who logs in while one is on")
 	end,
 
 	test_validate_and_size_cap = function(t)

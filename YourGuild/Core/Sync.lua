@@ -93,6 +93,11 @@ local function held(D, o)
 	return r and r.ts or NONE
 end
 
+-- Anyone may ask, and say what they hold, but only a trusted sender can announce or pass on a record.
+local function trusted(D, guid)
+	return not D.trusts or D.trusts(guid)
+end
+
 -- Takes back our REC about o if it is still in the send queue, which can be minutes long when a newcomer needs everything.
 local function retract(D, o)
 	if D.out[o] then
@@ -174,6 +179,7 @@ function Engine:AddDomain(name, spec)
 		store = spec.store,
 		onApply = spec.onApply,
 		validate = spec.validate, -- optional fn(data) -> bool, run before a received record is stored or relayed
+		trusts = spec.trusts, -- optional fn(guid) -> bool: whose word on this domain counts, for any owner's record
 		members = {}, -- [bucket] = { [owner] = true }
 		bh = {}, -- [bucket] = cached hash
 		want = {}, -- [owner] = newest ts heard of that we don't hold
@@ -308,7 +314,13 @@ end
 -- Sends our copy of o's record after a jitter, unless we know it is stale.
 function Engine:offer(D, o)
 	local r = D.store[o]
-	if not r or D.recs[o] or (D.out[o] and D.out[o].waiting) or (D.want[o] or NONE) > r.ts then
+	if
+		not r
+		or not trusted(D, self.me)
+		or D.recs[o]
+		or (D.out[o] and D.out[o].waiting)
+		or (D.want[o] or NONE) > r.ts
+	then
 		return
 	end
 	local lo, hi = OWN_REC_MIN, OWN_REC_MAX
@@ -326,9 +338,9 @@ end
 
 local handle = {}
 
-function handle.ANN(E, D, _, m)
+function handle.ANN(E, D, sender, m)
 	local o = m.o
-	if type(o) ~= "string" or not isNum(m.ts) or type(m.h) ~= "string" then
+	if type(o) ~= "string" or not isNum(m.ts) or type(m.h) ~= "string" or not trusted(D, sender) then
 		return
 	elseif o == E.me and D.store[o] then
 		return E:claim(D, m.ts, m.h)
@@ -356,19 +368,21 @@ function handle.DIG(E, D, _, m)
 	end
 end
 
-function handle.BKT(E, D, _, m)
+function handle.BKT(E, D, sender, m)
 	local k, l = m.k, m.l
 	if type(k) ~= "number" or not D.members[k] or not listOk(l, strNum) then
 		return
 	end
-	if D.bkts[k] and listHash(l) == bucketHash(D, k) then
-		cancel(D.bkts, k)
-	end
-	if l[E.me] then
-		E:claim(D, l[E.me], nil)
-	end
-	for o, ts in pairs(l) do
-		E:want(D, o, ts)
+	if trusted(D, sender) then
+		if D.bkts[k] and listHash(l) == bucketHash(D, k) then
+			cancel(D.bkts, k)
+		end
+		if l[E.me] then
+			E:claim(D, l[E.me], nil)
+		end
+		for o, ts in pairs(l) do
+			E:want(D, o, ts)
+		end
 	end
 	for _, o in ipairs(sortedKeys(D.members[k])) do
 		if (l[o] or NONE) < D.store[o].ts then
@@ -394,8 +408,11 @@ function handle.PULL(E, D, _, m)
 	end
 end
 
-function handle.REC(E, D, _, m)
+function handle.REC(E, D, sender, m)
 	local o, ts, h, data = m.o, m.ts, m.h, m.data
+	if not trusted(D, sender) then
+		return
+	end
 	if type(o) ~= "string" or not isNum(ts) or type(h) ~= "string" or type(data) ~= "table" or E:future(ts) then
 		return
 	elseif o == E.me and D.store[o] then

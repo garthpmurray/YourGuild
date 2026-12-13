@@ -275,5 +275,6 @@ ns.Core:RegisterModule(NAME, {
 			fire()
 		end,
 		validate = validate,
+		trusts = Crafters.IsOfficer, -- or any member could pass on a made-up record as the guild master's
 	},
 })

@@ -176,7 +176,8 @@ local function start()
 	})
 	engine = e
 	for domain, d in pairs(domains) do
-		e:AddDomain(domain, { store = d.store, onApply = d.module and d.module.spec.sync.apply, validate = d.validate })
+		local sync = d.module and d.module.spec.sync or {}
+		e:AddDomain(domain, { store = d.store, onApply = sync.apply, validate = d.validate, trusts = sync.trusts })
 		added[domain] = true
 	end
 	for _, d in pairs(domains) do
