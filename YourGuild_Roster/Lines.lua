@@ -6,10 +6,12 @@ local L = ns.L
 
 local WELCOME_DAYS = 7 -- how long after joining someone can still be welcomed from the list
 
+-- The game leaves the officer note empty for anyone who may not read it.
 local function matches(m, query)
-	return query == ""
-		or m.name:lower():find(query, 1, true) ~= nil
-		or (m.rank ~= nil and m.rank:lower():find(query, 1, true) ~= nil)
+	local function has(text)
+		return text ~= nil and text:lower():find(query, 1, true) ~= nil
+	end
+	return query == "" or has(m.name) or has(m.rank) or has(m.note) or has(m.officerNote)
 end
 
 -- What the list is sorted by: the value of a player, taken from the first of their characters shown.

@@ -193,6 +193,9 @@ return {
 		t.eq(order(M, { query = "zoe" }), "Ann Zoe*", "finding an alt shows the whole player")
 		t.eq(order(M, { query = "officer" }), "Ann Zoe*", "ranks are searched too")
 		t.eq(M.Lines.Members({ query = "nobody" })[1].kind, "note")
+		env.members.C.note, env.members.C.officerNote = "Fishing buddy", "On trial"
+		t.eq(order(M, { query = "fishing" }), "Cy", "so are guild notes")
+		t.eq(order(M, { query = "trial" }), "Cy", "and officer notes, for those who can read them")
 	end,
 
 	test_sorting = function(t)
