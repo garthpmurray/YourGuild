@@ -229,6 +229,11 @@ local function build()
 		pcall(function()
 			if EllesmereUI.ForeverLookMajority() then
 				border = CreateFrame("Frame", nil, frame, "NineSlicePanelTemplate")
+				-- The art is drawn inside its own frame: Blizzard starts the background 6 in from the left and stops it 2
+				-- short on the right and at the bottom. The skin's fills our whole window, so the border goes out instead.
+				border:ClearAllPoints()
+				border:SetPoint("TOPLEFT", frame, "TOPLEFT", -6, 0)
+				border:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", 2, -2)
 				NineSliceUtil.ApplyLayoutByName(border, "ButtonFrameTemplateNoPortrait")
 				bronze = true
 			end
@@ -289,7 +294,7 @@ local function build()
 	gear:SetFrameLevel(510) -- the border art sits at 500
 	if bronze then
 		close:SetFrameLevel(510)
-		close:SetPoint("TOPRIGHT", frame, "TOPRIGHT", 1, 0) -- set into the border's corner, as on Blizzard's windows
+		close:SetPoint("TOPRIGHT", frame, "TOPRIGHT", 3, 0) -- set into the border's corner, as on Blizzard's windows
 	end
 	gear:SetScript("OnClick", UI.OpenSettings)
 	gear:SetScript("OnEnter", function(self)
