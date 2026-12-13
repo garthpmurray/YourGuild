@@ -2,7 +2,7 @@
 ## AllowLoadGameType: camelot
 ## Title: <Your Guild> Roster
 ## Notes: Your guild by player, alts included. See who joined and left, and welcome new members with one click.
-## Version: 0.7.2
+## Version: 0.8.0
 ## Group: YourGuild
 ## X-Curse-Project-ID: 1871671
 ## Dependencies: YourGuild

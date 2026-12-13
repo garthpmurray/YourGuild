@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.0.0
+## 0.8.0
 
 - Officers can make someone a guild crafter for a profession: right-click them and pick **Guild crafter**. They get the guild's tabard by their name in the Roster and under the recipes they can make, and a notice that only they see. A profession can have several, and it doesn't change who is listed first.
 - An icon on the minimap opens and closes the window. Drag it to move it, or turn it off in the settings.
