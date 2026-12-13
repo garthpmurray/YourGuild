@@ -2,7 +2,7 @@
 ## AllowLoadGameType: camelot
 ## Title: <Your Guild>
 ## Notes: The core of <Your Guild>: guild syncing, the window and settings. Turn on the features you like beside it.
-## Version: 0.3.0
+## Version: 0.4.0
 ## Group: YourGuild
 ## SavedVariables: YourGuildDB
 ## OptionalDeps: EllesmereUI

@@ -53,10 +53,10 @@ function M.lib(name)
 	return libenv.LibStub(name)
 end
 
--- Runs addon files in order with one shared ns; env falls back to stubs, then loaded Libs, then _G.
-function M.load(paths, stubs)
+-- Runs addon files in order with one shared ns (or the one given); env falls back to stubs, then loaded Libs, then _G.
+function M.load(paths, stubs, ns)
 	stubs = stubs or {}
-	local ns = {} -- one table for the core and its features, which is what Init.lua makes it look like in the game
+	ns = ns or {} -- one table for the core and its features, which is what Init.lua makes it look like in the game
 	local env = setmetatable({ YourGuild = ns }, {
 		__index = function(_, k)
 			local v = stubs[k]

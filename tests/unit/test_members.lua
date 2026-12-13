@@ -1,0 +1,205 @@
+-- Boots the Roster feature's logic against a fake core: env.members is the roster, env.players links characters.
+local function boot(t)
+	local env = { members = {}, players = {}, now = 1000000, complete = true, guild = "Night Watch" }
+	local db = { guilds = {}, messages = {} }
+	local ns = t.load({ "YourGuild/Locales/enUS.lua", "YourGuild/Core/Text.lua", "YourGuild_Roster/Locales/enUS.lua" })
+	ns.Members, ns.UI = {}, {}
+	ns.Core = {
+		ModuleDB = function()
+			return db
+		end,
+	}
+	ns.DB = {
+		GuildKey = function()
+			return env.guild
+		end,
+	}
+	ns.Roster = {
+		IsComplete = function()
+			return env.complete
+		end,
+		All = function()
+			return pairs(env.members)
+		end,
+		Get = function(guid)
+			return env.members[guid]
+		end,
+	}
+	ns.Alts = {
+		PlayerOf = function(guid)
+			return env.players[guid] or { guid }
+		end,
+		Main = function(group)
+			return group[1]
+		end,
+		IsMine = function(guid)
+			return guid == "ME" or guid == "MY-ALT"
+		end,
+	}
+	local stubs = {
+		strtrim = function(s)
+			return (s:gsub("^%s+", ""):gsub("%s+$", ""))
+		end,
+		GetServerTime = function()
+			return env.now
+		end,
+		UnitGUID = function()
+			return "ME"
+		end,
+	}
+	t.load({ "YourGuild_Roster/Log.lua", "YourGuild_Roster/Welcome.lua", "YourGuild_Roster/Lines.lua" }, stubs, ns)
+	return ns.Members, env, db
+end
+
+local function member(name, online, level, rank)
+	return { name = name, online = online or false, level = level, rank = rank }
+end
+
+local function namesOf(entries)
+	local out = {}
+	for i, e in ipairs(entries) do
+		out[i] = e.name
+	end
+	return table.concat(out, ",")
+end
+
+return {
+	test_first_look_is_silent = function(t)
+		local M, env = boot(t)
+		env.members = { A = member("Ann"), B = member("Bo") }
+		local joined, left = M.Log.Update()
+		t.eq(#joined + #left, 0, "everyone already here is not news")
+		t.eq(#M.Log.Entries(), 0)
+	end,
+
+	test_join_and_leave_while_watching = function(t)
+		local M, env = boot(t)
+		env.members = { A = member("Ann"), B = member("Bo") }
+		M.Log.Update()
+		env.members = { A = member("Ann"), C = member("Cy") }
+		local joined, left, watching = M.Log.Update()
+		t.eq(namesOf(joined), "Cy")
+		t.eq(namesOf(left), "Bo")
+		t.ok(watching, "seen as it happened")
+		t.eq(namesOf(M.Log.Entries()), "Cy,Bo", "newest first")
+		joined, left = M.Log.Update()
+		t.eq(#joined + #left, 0, "told once")
+	end,
+
+	test_changes_while_away = function(t)
+		local M, env, db = boot(t)
+		db.guilds["Night Watch"] = { known = { A = { name = "Ann" }, B = { name = "Bo" } }, log = {} }
+		env.members = { A = member("Ann"), C = member("Cy") }
+		local joined, left, watching = M.Log.Update()
+		t.eq(namesOf(joined), "Cy", "found at login")
+		t.ok(not watching, "but not seen as it happened")
+		t.eq(#left, 0, "someone missing gets a second look")
+		left = select(2, M.Log.Update())
+		t.eq(namesOf(left), "Bo")
+	end,
+
+	test_bad_reads = function(t)
+		local M, env = boot(t)
+		for i = 1, 20 do
+			env.members["P" .. i] = member("P" .. i)
+		end
+		local all = env.members
+		M.Log.Update()
+		env.complete, env.members = false, {}
+		t.eq(select(2, M.Log.Update())[1], nil, "an incomplete read proves nothing")
+		env.complete, env.members = true, { P1 = all.P1 }
+		for i = 1, 4 do
+			t.eq(#select(2, M.Log.Update()), 0, "most of the guild gone is not believed at read " .. i)
+		end
+		env.members = all
+		M.Log.Update()
+		env.members = { P1 = all.P1 }
+		t.eq(#select(2, M.Log.Update()), 0, "the count starts again once they are back")
+		for _ = 1, 3 do
+			M.Log.Update()
+		end
+		t.eq(#select(2, M.Log.Update()), 19, "until it has held for five reads")
+	end,
+
+	test_history_is_cleaned_up = function(t)
+		local M, env, db = boot(t)
+		env.members = { A = member("Ann"), B = member("Bo") }
+		M.Log.Update()
+		env.members = { A = member("Ann") }
+		M.Log.Update()
+		t.eq(db.guilds["Night Watch"].known.B, nil, "a leaver is dropped from the known members")
+		t.eq(#M.Log.Entries(), 1)
+		env.now = env.now + 61 * 86400
+		M.Log.Update()
+		t.eq(#M.Log.Entries(), 0, "and their name goes from the list after 60 days")
+	end,
+
+	test_each_guild_apart = function(t)
+		local M, env = boot(t)
+		env.members = { A = member("Ann") }
+		M.Log.Update()
+		env.guild, env.members = "Other", { Z = member("Zed") }
+		local joined, left = M.Log.Update()
+		t.eq(#joined + #left, 0, "another guild is a first look, not an exodus")
+	end,
+
+	test_welcome_text = function(t)
+		local W = boot(t).Welcome
+		t.eq(W.Fill("Hi {name}!", { "Ann" }), "Hi Ann!")
+		t.eq(W.Fill("Hi {name}!", { "Ann", "Bo", "Cy" }), "Hi Ann, Bo and Cy!")
+		t.eq(W.Fill("Hi {name}!", { "A", "B", "C", "D", "E" }), "Hi A, B, C and 2 more!")
+		t.eq(W.Fill("100% |cffff0000{name}", { "A%1" }), "100% cffff0000A%1", "no chat codes, and % is only a letter")
+		t.eq(#W.Fill(("x"):rep(300), { "A" }), 255, "cut to a chat message's limit")
+		t.eq(#W.Fill(("x"):rep(254) .. "é", { "A" }), 254, "never half a letter")
+		t.eq(#W.Fill(("x"):rep(253) .. "é" .. "y", { "A" }), 253, "a letter at the cut goes whole")
+	end,
+
+	test_empty_messages_are_skipped = function(t)
+		local M, _, db = boot(t)
+		db.messages = { "  ", "one", nil, "two" }
+		db.messages[4] = "two"
+		t.eq(table.concat(M.Welcome.Messages(), ","), "one,two")
+	end,
+
+	test_members_by_player = function(t)
+		local M, env = boot(t)
+		env.members = {
+			A = member("Ann", false, 60, "Officer"),
+			A2 = member("Zoe", true, 20, "Alt"),
+			B = member("Bo", false, 60, "Member"),
+			C = member("Cy", true, 10, "Member"),
+		}
+		env.players = { A = { "A", "A2" }, A2 = { "A", "A2" } }
+		local lines, players, characters = M.Lines.Members("")
+		local order = {}
+		for i, line in ipairs(lines) do
+			order[i] = line.member.name .. (line.alt and "*" or "")
+		end
+		t.eq(table.concat(order, " "), "Ann Zoe* Cy Bo", "players with someone online first, alts under their main")
+		t.eq(players, 3)
+		t.eq(characters, 4)
+		lines = M.Lines.Members("zoe")
+		t.eq(#lines, 2, "finding an alt shows the whole player")
+		t.eq(#M.Lines.Members("officer"), 2, "ranks are searched too")
+		t.eq(M.Lines.Members("nobody")[1].kind, "note")
+	end,
+
+	test_actions = function(t)
+		local M = boot(t)
+		t.eq(M.Lines.Action({ guid = "X", member = member("X", true) }), "whisper")
+		t.eq(M.Lines.Action({ guid = "X", member = member("X", false) }), nil)
+		t.eq(M.Lines.Action({ guid = "ME", member = member("Me", true) }), nil, "no whisper to myself")
+		t.eq(M.Lines.Action({ guid = "MY-ALT", alt = true, member = member("Mine") }), "main")
+	end,
+
+	test_history_welcome = function(t)
+		local M, env = boot(t)
+		env.members = { A = member("Ann") }
+		M.Log.Update()
+		env.members = { A = member("Ann"), B = member("Bo") }
+		M.Log.Update()
+		t.ok(M.Lines.History()[1].welcome, "a new member can be welcomed from the list")
+		env.now = env.now + 8 * 86400
+		t.ok(not M.Lines.History()[1].welcome, "but not a week later")
+	end,
+}

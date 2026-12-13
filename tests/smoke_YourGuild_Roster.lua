@@ -1,0 +1,118 @@
+-- The Roster feature on the real core: joins, leaves, the welcome prompt, the page and choosing a main.
+local helpers = ...
+local env, ns, fire, flushTimers, check = helpers.env, helpers.ns, helpers.fire, helpers.flushTimers, helpers.check
+
+local ME = "Player-1-00000001"
+local members = {
+	{ "Tester", ME, "Member", 30 },
+	{ "Ann Vale", "Player-1-00000002", "Officer", 60 },
+	{ "Bo Reed", "Player-1-00000003", "Member", 12 },
+}
+helpers.fake(env, "UnitGUID", function()
+	return ME
+end)
+helpers.fake(env, "IsInGuild", function()
+	return true
+end)
+helpers.fake(env, "GetGuildInfo", function()
+	return "Night Watch"
+end)
+helpers.fake(env, "GetNumGuildMembers", function()
+	return #members
+end)
+helpers.fake(env, "GetGuildRosterInfo", function(i)
+	local m = members[i]
+	return m[1], m[3], 1, m[4], "Mage", "Elwynn", "", "", true, nil, "MAGE", nil, nil, nil, nil, nil, m[2]
+end)
+helpers.fake(env.C_ClassColor, "GetClassColor", function()
+	return { r = 0.2, g = 0.8, b = 1 }
+end)
+local chat, sent = {}, {}
+helpers.fake(env, "print", function(text)
+	chat[#chat + 1] = text
+end)
+helpers.fake(env.C_ChatInfo, "SendChatMessage", function(text, kind)
+	sent[#sent + 1] = { text, kind }
+end)
+
+local M = ns.Members
+local function read()
+	fire("GUILD_ROSTER_UPDATE")
+	flushTimers("roster")
+end
+
+fire("PLAYER_GUILD_UPDATE", "player")
+read()
+check(#chat == 0 and M.Welcome.Prompt() == nil, "the members already here are not announced")
+
+members[#members + 1] = { "Cy Marsh", "Player-1-00000004", "Initiate", 5 }
+read()
+check(chat[1] == ns.L.JOINED_FMT:format("Cy Marsh"), "a new member is announced to you")
+local prompt = M.Welcome.Prompt()
+check(prompt and prompt:IsShown(), "and the welcome prompt opens")
+check(#sent == 0, "nothing is sent by itself")
+members[#members + 1] = { "Di Fenn", "Player-1-00000005", "Initiate", 5 }
+read()
+helpers.fake(env.C_ChatInfo, "InChatMessagingLockdown", function()
+	return true
+end)
+prompt.send.__scripts.OnClick(prompt.send)
+check(#sent == 0 and prompt:IsShown(), "while the game blocks addon chat, the prompt stays")
+helpers.fake(env.C_ChatInfo, "InChatMessagingLockdown", function()
+	return false
+end)
+prompt.send.__scripts.OnClick(prompt.send)
+check(
+	#sent == 1 and sent[1][1] == "Welcome to the guild, Cy Marsh and Di Fenn!" and sent[1][2] == "GUILD",
+	"one click welcomes everyone who is waiting, in guild chat"
+)
+check(not prompt:IsShown(), "and the prompt closes")
+
+helpers.fake(env, "InCombatLockdown", function()
+	return true
+end)
+members[#members + 1] = { "Ed Holt", "Player-1-00000006", "Initiate", 5 }
+read()
+check(not prompt:IsShown(), "in combat the prompt waits")
+helpers.fake(env, "InCombatLockdown", function()
+	return false
+end)
+fire("PLAYER_REGEN_ENABLED")
+check(prompt:IsShown(), "and opens after the fight")
+prompt.dismiss.__scripts.OnClick(prompt.dismiss)
+check(not prompt:IsShown() and #sent == 1, "Not now sends nothing")
+
+ns.DB.Store("alts")["Player-1-00000002"] = { ts = 1, h = "x", data = { a = { "Player-1-00000003" } } }
+table.remove(members, 2)
+read()
+read()
+read()
+check(chat[#chat] == ns.L.LEFT_FMT:format("Ann Vale"), "a leaver is announced to you")
+check(ns.DB.Store("alts")["Player-1-00000002"] == nil, "and what they shared is deleted")
+local entry = M.Log.Entries()[1]
+check(entry.kind == "left" and entry.name == "Ann Vale", "their name stays in the history")
+
+ns.Core:ModuleDB("roster").notices = false
+ns.Core:ModuleDB("roster").welcome = false
+local said = #chat
+members[#members + 1] = { "Flo Birch", "Player-1-00000007", "Initiate", 5 }
+read()
+check(#chat == said and not prompt:IsShown(), "both can be turned off")
+
+ns.UI.Open("roster")
+local view = ns.UI.BuildView("roster")
+check(view.members:Lines()[1].kind == "member", "the page lists members")
+view.SetFilter({ show = "history" })
+check(view.history.frame:IsShown() and not view.members.frame:IsShown(), "the history takes the list's place")
+check(view.history:Lines()[1].entry.name == "Flo Birch", "newest first")
+view.SetFilter({ show = "messages" })
+check(view.editor:IsShown() and not view.history.frame:IsShown(), "so do the welcome messages")
+local box = view.editor.boxes[2]
+box.GetText = function()
+	return "Hello {name}"
+end
+box.__scripts.OnTextChanged(box, true)
+check(#M.Welcome.Messages() == 2, "a message is saved as it is typed")
+ns.Core:SetEnabled("roster", false)
+check(not prompt:IsShown(), "turning the feature off closes the prompt")
+ns.Core:SetEnabled("roster", true)
