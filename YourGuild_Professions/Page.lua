@@ -149,6 +149,11 @@ end
 -- A row of the panel's left side: someone who can make the recipe, or a note. Two lines, like the professions.
 local function personRow(row)
 	baseRow(row)
+	row:HookScript("OnMouseDown", function(self, button)
+		if button == "RightButton" and self.line.kind == "crafter" then
+			UI.MemberMenu(Lines.Reach(self.line), self)
+		end
+	end)
 	row.dot = row:CreateTexture(nil, "ARTWORK")
 	row.dot:SetSize(8, 8)
 	row.dot:SetPoint("LEFT", row, "LEFT", ICON_X, 7)

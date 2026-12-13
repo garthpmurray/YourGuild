@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.0.0
+
+- Right-click someone who can make a recipe for the game's own menu, as in the Guild Roster.
+- **Whisper** now fills in the same message as **Ask guild**. Both link the item, and neither lists the materials any more.
+- Enchants now say who in your guild can do them when you hold the mouse over them, as items do. Alt-click works on them too.
+- Guild Roster: the search looks in guild notes too, and in officer notes if you can read them.
+- Guild Roster: a third click on a heading goes back to the order you started with.
+- Guild Roster: **Zone or last online** now sorts by what it shows: zones from A to Z, then who was on last. Alts are listed apart while it does.
+- Welcome messages each have their own box in the settings. The ones you wrote are kept.
+- The recipe list now comes straight from the game's current data.
+
 ## 0.6.0
 
 - In a recipe, click a reagent that can be crafted to see its own recipe. A Back button returns you to where you were.

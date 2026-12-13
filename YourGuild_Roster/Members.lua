@@ -67,6 +67,6 @@ Core:RegisterModule(NAME, {
 	settings = {
 		toggle(L.NOTICE_SETTING, "notices"),
 		toggle(L.WELCOME_SETTING, "welcome"),
-		{ L.MESSAGES, Welcome.Text, Welcome.SetText, help = L.WELCOME_HELP },
+		{ L.MESSAGES, Welcome.Saved, Welcome.Save, help = L.WELCOME_HELP, hint = L.WELCOME_HINT },
 	},
 })

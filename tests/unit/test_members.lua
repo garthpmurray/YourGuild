@@ -193,6 +193,9 @@ return {
 		t.eq(order(M, { query = "zoe" }), "Ann Zoe*", "finding an alt shows the whole player")
 		t.eq(order(M, { query = "officer" }), "Ann Zoe*", "ranks are searched too")
 		t.eq(M.Lines.Members({ query = "nobody" })[1].kind, "note")
+		env.members.C.note, env.members.C.officerNote = "Fishing buddy", "On trial"
+		t.eq(order(M, { query = "fishing" }), "Cy", "so are guild notes")
+		t.eq(order(M, { query = "trial" }), "Cy", "and officer notes, for those who can read them")
 	end,
 
 	test_sorting = function(t)
@@ -204,8 +207,14 @@ return {
 		t.eq(order(M, { sort = "rank" }), "Ann Zoe* Cy Bo", "equal ranks: online first")
 		env.members.A2.online, env.members.A2.lastOnline = false, 900
 		env.members.A.lastOnline, env.members.B.lastOnline = 50, 100
-		t.eq(order(M, { sort = "seen" }), "Cy Ann Zoe* Bo", "whichever character was on last")
-		t.eq(order(M, { sort = "seen", desc = true }), "Bo Ann Zoe* Cy")
+		t.eq(order(M, {}), "Cy Ann Zoe* Bo", "until a heading is clicked: whichever character was on last")
+		t.eq(order(M, { sort = "seen" }), "Cy Ann Bo Zoe", "each character by what the column shows")
+		t.eq(order(M, { sort = "seen", desc = true }), "Zoe Bo Ann Cy")
+		t.eq(M.Lines.Members({ sort = "seen" })[4].of, "Ann", "an alt listed apart says whose it is")
+		env.members.A.online, env.members.A.zone = true, "Westfall"
+		env.members.C.zone = "Ashenvale"
+		env.members.B.online, env.members.B.zone = true, "Duskwood"
+		t.eq(order(M, { sort = "seen" }), "Cy Bo Ann Zoe", "who is online by zone, then the rest")
 	end,
 
 	test_filters = function(t)
@@ -244,12 +253,14 @@ return {
 
 	test_message_list = function(t)
 		local M, _, db = boot(t)
-		M.Welcome.SetText("one\n\n  two ")
-		t.eq(table.concat(M.Welcome.Messages(), ","), "one,two", "a message a line, empty ones left out")
-		t.eq(M.Welcome.Text(), "one\n\n  two ", "but the text stays as typed")
 		db.messages = { "one", nil, "three" }
-		t.eq(M.Welcome.Text(), "one\nthree", "a gap left by 0.4.0 loses nothing")
-		M.Welcome.SetText("")
+		t.eq(table.concat(M.Welcome.Saved(), ","), "one,,three", "a gap left by 0.4.0 is an empty box")
+		M.Welcome.Save(5, "  five ")
+		t.eq(table.concat(M.Welcome.Saved(), ","), "one,,three,,  five ", "each stays in its box, as typed")
+		t.eq(table.concat(M.Welcome.Messages(), ","), "one,three,five", "empty ones are never picked")
+		for i = 1, 5 do
+			M.Welcome.Save(i, "")
+		end
 		t.eq(#M.Welcome.Messages(), 0)
 	end,
 

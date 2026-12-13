@@ -47,11 +47,11 @@ The CurseForge app does it for you. By hand: quit the game, delete the three old
 |---|---|
 | Open or close the window | `/yg`, the addon menu by the minimap, or the tab on the guild window |
 | Find who can make something | `/yg` and its name, such as `/yg silk bag` |
-| See who can make an item | Hold the mouse over it, or Alt-click it |
+| See who can make an item or do an enchant | Hold the mouse over it, or Alt-click it |
 | See how a reagent is made | Click it in a recipe. **Back** returns you |
 | Ask the guild for a craft | **Ask guild** on a recipe. It fills in the chat box, and you press Enter |
-| Sort the roster | Click a column's heading, and again to reverse it |
-| Invite, whisper or promote someone | Right-click them in the roster |
+| Sort the roster | Click a column's heading, again to reverse it, and a third time to undo it |
+| Invite, whisper or promote someone | Right-click them in the roster, or under a recipe they can make |
 | Choose your main | Click your character in the roster, then **Make main** |
 | Change settings | The gear in the window's corner |
 
@@ -64,7 +64,7 @@ The CurseForge app does it for you. By hand: quit the game, delete the three old
 
 ### Welcome messages
 
-Write your own in the settings, one per line. `{name}` becomes the new member's name. The addon offers one when someone joins and sends it only when you click.
+Write your own in the settings. `{name}` becomes the new member's name. The addon offers one when someone joins and sends it only when you click.
 
 ![The settings page in EllesmereUI](docs/images/settings.png)
 

@@ -9,7 +9,7 @@ ns.L = setmetatable({
 	CHANGES = "History",
 	HISTORY = "Joined and left",
 	MESSAGES = "Welcome messages",
-	SEARCH_MEMBERS = "Search names and ranks",
+	SEARCH_MEMBERS = "Search names, ranks and notes",
 	NO_MEMBER = "No one matches that.",
 	NO_ROSTER = "The guild roster hasn't loaded yet.",
 	NO_HISTORY = "Nobody has joined or left in the last 60 days.",
@@ -47,8 +47,9 @@ ns.L = setmetatable({
 	WELCOME = "Welcome",
 	WELCOME_TITLE_FMT = "%s joined the guild",
 	WELCOME_DEFAULT = "Welcome to the guild, {name}!",
-	WELCOME_HELP = "One message per line. {name} becomes the new member's name. One is picked at random, and nothing is "
-		.. "sent until you click. Chat cuts off a message after about 250 letters.",
+	WELCOME_HELP = "{name} becomes the new member's name. One message is picked at random, and nothing is sent until you "
+		.. "click.",
+	WELCOME_HINT = "Add a message",
 	WELCOME_SEND = "Send to guild",
 	WELCOME_OTHER = "Another",
 	WELCOME_DISMISS = "Not now",

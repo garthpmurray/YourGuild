@@ -112,12 +112,11 @@ local function makeBox(parent, hintText)
 	return box, hint
 end
 
--- A setting that is a list: its label and help above a box of text, one entry a line, saved as you type. The caller
--- places it and gives it a width; its height is set.
-local AREA_LINES, AREA_LINE_H, AREA_TOP = 7, 16, 52
-local function makeTextArea(parent, row)
+-- A setting that is a list of texts: its label and help above a box for each, saved as you type. The caller places it and
+-- gives it a width; its height is set.
+local FIELDS, FIELD_H, FIELDS_TOP = 5, 30, 52
+local function makeTextFields(parent, row)
 	local area = CreateFrame("Frame", nil, parent)
-	area:SetHeight(AREA_TOP + AREA_LINES * AREA_LINE_H + 12)
 	local label = makeText(area, "GameFontNormal", 1, 1, 1)
 	label:SetPoint("TOPLEFT")
 	label:SetText(row[1])
@@ -126,50 +125,55 @@ local function makeTextArea(parent, row)
 	help:SetPoint("RIGHT")
 	help:SetWordWrap(true)
 	help:SetText(row.help)
-	local border = makePanel(area)
-	border:SetPoint("TOPLEFT", area, "TOPLEFT", 0, -AREA_TOP)
-	border:SetPoint("BOTTOMRIGHT")
-	local scroll = CreateFrame("ScrollFrame", nil, border, "ScrollFrameTemplate")
-	scroll:SetPoint("TOPLEFT", border, "TOPLEFT", 8, -6)
-	scroll:SetPoint("BOTTOMRIGHT", border, "BOTTOMRIGHT", -20, 6)
-	if type(scroll.ScrollBar) == "table" then
-		UI.Skin("ScrollBar", scroll.ScrollBar)
-		scroll.ScrollBar:SetHideIfUnscrollable(true)
+	area.boxes = {}
+	local inset = UI.Skinned() and 0 or 6 -- Blizzard's art starts 5 to the left
+	for i = 1, math.max(FIELDS, #row[2]()) do -- a longer list, from when it was one a line, keeps all of its texts
+		local box, hint = makeBox(area, row.hint)
+		box:SetHeight(24)
+		box:SetPoint("TOPLEFT", area, "TOPLEFT", inset, -FIELDS_TOP - (i - 1) * FIELD_H)
+		box:SetPoint("RIGHT")
+		box:SetScript("OnTextChanged", function(self, userInput)
+			local text = self:GetText() or ""
+			hint:SetShown(text == "")
+			if userInput then
+				row[3](i, text)
+			end
+		end)
+		area.boxes[i] = box
 	end
-	local box = CreateFrame("EditBox", nil, scroll)
-	box:SetMultiLine(true)
-	box:SetAutoFocus(false)
-	box:SetFontObject("GameFontHighlight")
-	box:SetJustifyH("LEFT")
-	box:SetWidth(200)
-	scroll:SetScrollChild(box)
-	scroll:HookScript("OnSizeChanged", function(_, width)
-		box:SetWidth(width)
-	end)
-	border:EnableMouse(true)
-	border:SetScript("OnMouseDown", function() -- the empty part below the text takes a click too
-		box:SetFocus()
-	end)
-	box:SetScript("OnEscapePressed", box.ClearFocus)
-	box:SetScript("OnTextChanged", function(self, userInput)
-		if userInput then
-			row[3](self:GetText() or "")
+	area:SetHeight(FIELDS_TOP + #area.boxes * FIELD_H)
+	local function fill()
+		local texts = row[2]()
+		for i, box in ipairs(area.boxes) do
+			box:SetText(texts[i] or "")
+			box:SetCursorPosition(0) -- a long text shows its start
 		end
-	end)
-	box:SetScript("OnCursorChanged", function(_, _, y, _, height) -- keeps the line being typed in view
-		local top, seen = scroll:GetVerticalScroll() or 0, scroll:GetHeight() or 0
-		if -y < top then
-			scroll:SetVerticalScroll(-y)
-		elseif -y + height > top + seen then
-			scroll:SetVerticalScroll(-y + height - seen)
-		end
-	end)
-	area:SetScript("OnShow", function()
-		box:SetText(row[2]())
-	end)
-	box:SetText(row[2]())
-	area.box = box
+	end
+	area:SetScript("OnShow", fill)
+	fill()
 	return area
+end
+
+-- The menu a right click on a member gives in the game's own guild window.
+function UI.MemberMenu(guid, owner)
+	local m, clubId = ns.Roster.Get(guid), ns.Roster.ClubId()
+	if not m or not UnitPopup_OpenMenu then
+		return
+	end
+	local context = { name = m.name, guid = guid, isOffline = not m.online, isGuildMember = true, ownerFrame = owner }
+	if clubId then
+		for _, id in ipairs(C_Club.GetClubMembers(clubId) or {}) do
+			local info = C_Club.GetMemberInfo(clubId, id)
+			if info and not issecretvalue(info.guid) and info.guid == guid then
+				context.clubMemberInfo, context.isSelf = info, info.isSelf
+				context.clubInfo, context.clubPrivileges = C_Club.GetClubInfo(clubId), C_Club.GetClubPrivileges(clubId)
+				context.clubAssignableRoles = C_Club.GetAssignableRoles(clubId, id)
+				break
+			end
+		end
+	end
+	local full = context.clubInfo and "COMMUNITIES_GUILD_MEMBER"
+	UnitPopup_OpenMenu(full or (m.online and "FRIEND" or "FRIEND_OFFLINE"), context)
 end
 
 UI.Widgets = {
@@ -184,5 +188,5 @@ UI.Widgets = {
 	makeIcon = makeIcon,
 	makePanel = makePanel,
 	makeText = makeText,
-	makeTextArea = makeTextArea,
+	makeTextFields = makeTextFields,
 }

@@ -1,5 +1,5 @@
 local addonName, ns = ... -- luacheck: ignore 211
--- Hooks into Blizzard UI: a "Crafted by" block in item tooltips, Alt-click on an item, and a tab on the profession window.
+-- Hooks into Blizzard UI: a "Crafted by" block in item and recipe tooltips, Alt-click on either, and a tab on the profession window.
 ns.Prof = ns.Prof or {}
 local Hooks = {}
 ns.Prof.Hooks = Hooks
@@ -31,7 +31,7 @@ local function locked()
 end
 
 -- Hooks can't be unregistered, so every call re-checks the module and setting.
-function Hooks.OnTooltip(tooltip, data)
+function Hooks.OnTooltip(tooltip, data, find)
 	if not active() or Core:ModuleDB(NAME).tooltip == false or locked() or tooltip:IsForbidden() then
 		return
 	end
@@ -39,7 +39,7 @@ function Hooks.OnTooltip(tooltip, data)
 	if type(id) ~= "number" or issecretvalue(id) then
 		return
 	end
-	local crafters, entry = Index.CraftersFor(id)
+	local crafters, entry = (find or Index.CraftersFor)(id)
 	if not crafters then
 		return
 	end
@@ -68,15 +68,26 @@ function Hooks.OnTooltip(tooltip, data)
 	tooltip:AddLine(L.ALT_CLICK, 0.5, 0.5, 0.5)
 end
 
--- Alt-click on an item anywhere opens the window on its recipe, with everyone who can make it, be that one or a hundred.
+function Hooks.OnSpellTooltip(tooltip, data)
+	Hooks.OnTooltip(tooltip, data, Index.CraftersOf)
+end
+
+-- Alt-click on an item or enchant anywhere opens the window on its recipe, with everyone who can make it, be that one or a hundred.
 function Hooks.OnItemClick(link)
 	if not IsAltKeyDown() or IsShiftKeyDown() or IsControlKeyDown() then
 		return
 	elseif not active() or Core:ModuleDB(NAME).tooltip == false then
 		return
 	end
-	local id = type(link) == "string" and not issecretvalue(link) and tonumber(link:match("|Hitem:(%d+)"))
-	local crafters, entry = Index.CraftersFor(id or 0)
+	local kind, id
+	if type(link) == "string" and not issecretvalue(link) then
+		kind, id = link:match("|H(%a+):(%d+)")
+	end
+	local find = kind == "item" and Index.CraftersFor or (kind == "spell" or kind == "enchant") and Index.CraftersOf
+	if not find then
+		return
+	end
+	local crafters, entry = find(tonumber(id))
 	if crafters and #crafters > 0 then
 		UI.Open(NAME, { skillLine = entry.skillLine, recipeID = entry.recipeID })
 	end
@@ -92,7 +103,11 @@ if TooltipDataProcessor and Enum and Enum.TooltipDataType then
 	signUp:RegisterEvent("PLAYER_LOGIN")
 	signUp:SetScript("OnEvent", function()
 		C_Timer.After(0, function()
-			TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Item, Hooks.OnTooltip)
+			-- Called with our two arguments only, whatever the game adds after them.
+			TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Item, function(tooltip, data)
+				Hooks.OnTooltip(tooltip, data)
+			end)
+			TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Spell, Hooks.OnSpellTooltip)
 		end)
 	end)
 end

@@ -72,8 +72,8 @@ local function buildSettings(parent)
 		label:SetText(text)
 		y = y - 26
 	end
-	local function textArea(row)
-		local area = UI.Widgets.makeTextArea(parent, row)
+	local function textFields(row)
+		local area = UI.Widgets.makeTextFields(parent, row)
 		area:SetPoint("TOPLEFT", parent, "TOPLEFT", 12, y - 8)
 		area:SetPoint("RIGHT", parent, "RIGHT", -12, 0)
 		y = y - area:GetHeight() - 8
@@ -96,7 +96,7 @@ local function buildSettings(parent)
 		heading(group.title)
 		for _, row in ipairs(group.rows) do
 			if row.help then
-				textArea(row)
+				textFields(row)
 			else
 				toggle(row)
 			end

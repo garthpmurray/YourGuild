@@ -112,7 +112,7 @@ end
 
 -- The settings, a group per feature, shown alike in our window and in EllesmereUI: { title, rows = { row, ... } }, where
 -- a row is { label, get, set }. The first one turns the feature on or off, the rest are its own. A row with help = "..."
--- is a box of text, one entry a line, instead of a switch.
+-- is a list of texts with a box each, instead of a switch: get() gives them all, set(i, text) saves one.
 function UI.SettingGroups()
 	local groups = {}
 	for _, m in ipairs(ns.Core:Modules()) do
@@ -162,7 +162,7 @@ local function euiPage()
 						y = y - h
 					elseif not searching then -- that pass only wants labels, and this is a real frame
 						local pad = EllesmereUI.CONTENT_PAD or 45
-						local box = UI.Widgets.makeTextArea(parent, row)
+						local box = UI.Widgets.makeTextFields(parent, row)
 						box:SetPoint("TOPLEFT", parent, "TOPLEFT", pad + 20, y - 12)
 						box:SetPoint("RIGHT", parent, "RIGHT", -pad - 20, 0)
 						y = y - box:GetHeight() - 24

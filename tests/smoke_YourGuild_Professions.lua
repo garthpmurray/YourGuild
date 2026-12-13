@@ -1278,14 +1278,18 @@ ns.Prof.Catalog = {}
 local function professions_page()
 	print("scenario professions_page")
 	local P3, ALT = "Player-1-00000003", "Player-1-00000004"
-	local tells, links = {}, {}
+	local tells, asked = {}, {}
 	env.ChatFrameUtil = {
-		SendTell = function(name)
-			tells[#tells + 1] = name
+		ChooseBoxForSend = function()
+			return {
+				SetTellTarget = function(_, name)
+					tells[#tells + 1] = name
+				end,
+				SetChatType = function() end,
+			}
 		end,
-		InsertLink = function(link)
-			links[#links + 1] = link
-			return true
+		OpenChat = function(text)
+			asked[#asked + 1] = text
 		end,
 	}
 	ns.Core:SetEnabled("pagestub", false)
@@ -1386,7 +1390,14 @@ local function professions_page()
 		b.__scripts.OnClick(b)
 	end
 	check(tells[1] == "Peer Two", "whisper targets the crafter's name")
-	check(links[1] and links[1]:find("Hitem:100", 1, true), "whisper inserts the item link")
+	check(asked[1] and asked[1]:find("Looking for a crafter: |cff1eff00|Hitem:100", 1, true), "and links the item")
+	local menu
+	helpers.fake(env, "UnitPopup_OpenMenu", function(_, context)
+		menu = context
+	end)
+	local person = rowOf(view.panel, "guid", P3)
+	person.__scripts.OnMouseDown(person, "RightButton")
+	check(menu and menu.name == "Third Alt", "a right click on a crafter opens the game's menu, for who is online")
 	local ba = whisperButton(P3)
 	if ba then
 		ba.__scripts.OnClick(ba)
@@ -1970,16 +1981,14 @@ local function shift_click_link()
 	local row = rowOf(view.panel, "guid", PEER)
 	local button = row and row.button
 	check(button ~= nil, "the panel has a Whisper button")
-	-- Whisper inserts the item link too; in the game SendTell has already moved the focus to the chat box.
-	local realTell = pageChat.SendTell
-	helpers.fake(pageChat, "SendTell", function()
-		inBox = false
+	local realBox = pageChat.ChooseBoxForSend
+	helpers.fake(pageChat, "ChooseBoxForSend", function()
+		return { SetTellTarget = function() end, SetChatType = function() end }
 	end)
 	if button then
 		button.__scripts.OnClick(button)
 	end
-	helpers.fake(pageChat, "SendTell", realTell)
-	inBox = true
+	helpers.fake(pageChat, "ChooseBoxForSend", realBox)
 	untouched("a Whisper click leaves the search alone")
 
 	click(link)
@@ -2164,6 +2173,10 @@ local function hooks()
 	check(#t2.lines == 0, "an item no recipe makes gets no line")
 	Hooks.OnTooltip(t2, {})
 	check(#t2.lines == 0, "no item id gets no line")
+	Hooks.OnSpellTooltip(t2, { id = 100 })
+	check(#t2.lines == 0, "a spell that is no recipe gets no line")
+	Hooks.OnSpellTooltip(t2, { id = 1 })
+	check(table.concat(t2.lines, "\n") == block, "an enchant's tooltip has the same block")
 
 	ns.Core:ModuleDB("professions").tooltip = false
 	local t3 = tip()
@@ -2242,9 +2255,13 @@ local function hooks()
 	other = false
 	Hooks.OnItemClick("|cffffffff|Hitem:100::|h[x]|h|r")
 	check(#calls == 1 and calls[1][2].recipeID == 1, "Alt-click on an item opens the window on its recipe")
+	Hooks.OnItemClick("|cffffffff|Hspell:100|h[x]|h|r")
+	Hooks.OnItemClick("|cffffffff|Hspell:1|h[x]|h|r")
+	Hooks.OnItemClick("|cffffffff|Henchant:1|h[x]|h|r")
+	check(#calls == 3 and calls[3][2].recipeID == 1, "and on an enchant, but not on any other spell")
 	helpers.fake(env, "IsAltKeyDown", real[1])
 	helpers.fake(env, "IsShiftKeyDown", real[2])
-	calls[1] = nil
+	calls[1], calls[2], calls[3] = nil, nil, nil
 
 	-- profession window tab
 	local pf = env.CreateFrame("Frame")
@@ -2339,9 +2356,15 @@ local function hooks()
 	local told
 	local realTell = env.ChatFrameUtil
 	env.ChatFrameUtil = {
-		SendTell = function(name)
-			told = name
+		ChooseBoxForSend = function()
+			return {
+				SetTellTarget = function(_, name)
+					told = name
+				end,
+				SetChatType = function() end,
+			}
 		end,
+		OpenChat = function() end,
 	}
 	first.button.__scripts.OnClick(first.button)
 	env.ChatFrameUtil = realTell

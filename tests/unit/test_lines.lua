@@ -15,14 +15,18 @@ local function boot(t, env)
 			return env.secret ~= nil and v == env.secret
 		end,
 		ChatFrameUtil = {
-			SendTell = function(name)
-				env.sent[#env.sent + 1] = name
-			end,
 			OpenChat = function(text)
 				env.sent[#env.sent + 1] = text
 			end,
-			InsertLink = function(link)
-				env.sent[#env.sent + 1] = link
+			ChooseBoxForSend = function()
+				return {
+					SetTellTarget = function(_, name)
+						env.sent[#env.sent + 1] = name
+					end,
+					SetChatType = function(_, chatType)
+						env.sent[#env.sent + 1] = chatType
+					end,
+				}
 			end,
 		},
 		UnitGUID = function()
@@ -288,30 +292,25 @@ return {
 	test_ask_guild = function(t)
 		local env = { sent = {}, spells = {}, profs = { [333] = "Enchanting" }, members = {}, onlineAs = {}, me = "ME" }
 		local Lines = boot(t, env).Prof.Lines
-		local line = { text = "Runed Rod", entry = { skillLine = 333, recipeID = 1, reagents = "10,1,11,5" } }
-		t.eq(Lines.AskText(line), "Looking for a crafter: Runed Rod (Enchanting).", "unknown names: just the recipe")
-		env.items = { [10] = "Copper Rod", [11] = "Strange Dust" }
-		Lines.AskGuild(line)
-		t.eq(
-			env.sent[1],
-			"/g Looking for a crafter: Runed Rod (Enchanting). Still need: 3 Strange Dust. I have: 1 Copper Rod, 2 Strange Dust."
-		)
-		env.items[11] = ("Dust"):rep(60)
-		t.eq(
-			Lines.AskText(line),
-			"Looking for a crafter: Runed Rod (Enchanting).",
-			"what doesn't fit a message is left out"
-		)
+		Lines.AskGuild({ entry = { kind = "item", id = 7, name = "Runed Rod", skillLine = 333, recipeID = 1 } })
+		t.eq(env.sent[1], "/g Looking for a crafter: item:7 (Enchanting).", "links the item")
+		Lines.AskGuild({ entry = { kind = "spell", name = "Enchant Boots", skillLine = 333, recipeID = 1 } })
+		t.eq(env.sent[2], "/g Looking for a crafter: spell:1 (Enchanting).", "or the recipe that makes no item")
+		env.secret = "item:7"
+		Lines.AskGuild({ entry = { kind = "item", id = 7, name = "Runed Rod", skillLine = 333, recipeID = 1 } })
+		t.eq(env.sent[3], "/g Looking for a crafter: Runed Rod (Enchanting).", "or the name while there is no link")
 	end,
 
 	test_whisper = function(t)
 		local env = base()
 		local Lines = indexed(t, env)
-		Lines.Whisper({ guid = "A", status = "online", entry = { kind = "item", id = 7 } })
-		Lines.Whisper({ guid = "B", status = "alt", via = "Cx", entry = { kind = "recipe", recipeID = 10 } })
-		Lines.Whisper({ guid = "A", status = "online" })
-		Lines.Whisper({ guid = "C", status = "offline", entry = { kind = "item", id = 7 } })
-		t.eq(table.concat(env.sent, " "), "Anna item:7 Bobalt spell:10 Anna")
+		local entry = { kind = "item", id = 7, name = "Runed Rod", skillLine = 164 }
+		Lines.Whisper({ guid = "A", status = "online", entry = entry })
+		t.eq(table.concat(env.sent, "|"), "Anna|WHISPER|" .. Lines.AskText(entry), "the same text as Ask guild")
+		env.sent = {}
+		Lines.Whisper({ guid = "B", status = "alt", via = "Cx" })
+		Lines.Whisper({ guid = "C", status = "offline", entry = entry })
+		t.eq(table.concat(env.sent, "|"), "Bobalt|WHISPER|", "an alt who is online, and nobody who is offline")
 	end,
 
 	test_secret_values = function(t)
@@ -327,7 +326,6 @@ return {
 		env.secret = 910
 		t.eq(Lines.Icon(Lines.Recipes("Bread")[1]), 134400)
 		env.secret = "item:7"
-		Lines.Whisper({ guid = "A", status = "online", entry = { kind = "item", id = 7 } })
-		t.eq(table.concat(env.sent, " "), "Anna", "a secret link is not inserted")
+		t.eq(Lines.Link({ kind = "item", id = 7 }), nil, "a secret link is not used")
 	end,
 }

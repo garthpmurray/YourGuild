@@ -11,7 +11,7 @@ local Rules = ns.Domains.prof -- the caps and number check the core gates receiv
 local MAX_PROFS, MAX_RECIPES, num = Rules.MAX_PROFS, Rules.MAX_RECIPES, Rules.num
 ---@type table, table
 local roster, alts = {}, {}
-local entries, byItem, byProf, stats = {}, {}, {}, {}
+local entries, byItem, byRecipe, byProf, stats = {}, {}, {}, {}, {}
 local sorted = false -- entries are in list order: those someone can make first, then hardest first
 local records, recordProf = {}, {} -- the store as of the last Rebuild, and its browse rows by profession
 local requested, listeners, firePending = {}, {}, false
@@ -114,7 +114,7 @@ end
 -- Every recipe in the game is listed, known to someone or not; records add their owners, and recipes we don't ship.
 function Index.Rebuild(store, rosterApi, altsApi)
 	local newEntries, newByItem = {}, {} -- swapped in at the end, so an error keeps the old index
-	local byRecipe, rows = {}, {}
+	local newByRecipe, rows = {}, {}
 	store = store or {}
 	local function add(recipeID, line)
 		local raw = C_Spell.GetSpellName(recipeID)
@@ -129,7 +129,7 @@ function Index.Rebuild(store, rosterApi, altsApi)
 			level = 0,
 			owners = {},
 		}
-		byRecipe[recipeID] = e
+		newByRecipe[recipeID] = e
 		newEntries[#newEntries + 1] = e
 		return e
 	end
@@ -163,7 +163,7 @@ function Index.Rebuild(store, rosterApi, altsApi)
 						if count >= MAX_RECIPES then
 							break
 						end
-						local e = byRecipe[recipeID]
+						local e = newByRecipe[recipeID]
 						-- Earlier versions could also store a recipe under a second profession: only its own counts.
 						if num(recipeID) and num(itemID) and (not e or e.skillLine == line) then
 							count = count + 1
@@ -187,7 +187,7 @@ function Index.Rebuild(store, rosterApi, altsApi)
 	end
 	local newByProf = browseRows(store, rows, rosterApi)
 	roster, alts, records, recordProf = rosterApi, altsApi, store, rows
-	entries, byItem, byProf, sorted = newEntries, newByItem, newByProf, false
+	entries, byItem, byRecipe, byProf, sorted = newEntries, newByItem, newByRecipe, newByProf, false
 	stats = {}
 	for _, e in ipairs(entries) do
 		local s = stats[e.skillLine] or { known = 0, total = 0 }
@@ -298,6 +298,13 @@ function Index.CraftersFor(itemID)
 		end
 	end
 	return crafterList(owners), entry or list[1]
+end
+-- The same by recipe spell, for those that make no item, such as enchants.
+function Index.CraftersOf(recipeID)
+	local e = byRecipe[recipeID]
+	if e then
+		return crafterList(e.owners), e
+	end
 end
 -- Entries matching query (and skillLine when given), those someone can make first, then hardest first as in the game's
 -- own window, then by name; a short query matches all. A search goes by name instead, those starting with it first.
