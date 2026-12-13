@@ -41,6 +41,11 @@ local function onEnable()
 	if not listening then
 		listening = true
 		ns.Roster.OnChange(onRoster)
+		ns.Crafters.OnChange(function()
+			if Core:IsEnabled(NAME) then
+				Page.Refresh()
+			end
+		end)
 	end
 	onRoster()
 end

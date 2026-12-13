@@ -47,6 +47,7 @@ local function makeRow(row, onLeft)
 			UI.MemberMenu(guid, self)
 		end
 	end)
+	W.makeTabard(row)
 	row.class = row:CreateTexture(nil, "ARTWORK")
 	-- The branch an alt hangs on: down from the main's icon, then across to the alt's own.
 	row.down, row.across = row:CreateTexture(nil, "ARTWORK"), row:CreateTexture(nil, "ARTWORK")
@@ -107,6 +108,9 @@ local function drawRow(row, line, state)
 	row.across:SetShown(line.alt)
 	local selected = state.guid ~= nil and state.guid == (line.guid or (event and event.guid))
 	W.drawSelected(row, selected)
+	local crafter = m ~= nil and ns.Crafters.Names(line.guid) ~= ""
+	row.name:SetText(m and m.name or "") -- alone first: the tabard goes after the name, before what follows it
+	W.showTabard(row, crafter)
 	if not someone then
 		place(row, {}, false, width, 0)
 		row.class:Hide()
@@ -131,7 +135,7 @@ local function drawRow(row, line, state)
 	if m then
 		Panel.DrawClass(row.class, m)
 		row.down:SetHeight(line.last and ROWH / 2 or ROWH)
-		row.name:SetText(m.name .. suffix(line))
+		row.name:SetText(m.name .. (crafter and W.TABARD_GAP or "") .. suffix(line))
 		row.name:SetTextColor(Panel.NameColor(m, selected))
 		cells.level:SetText(m.level or "")
 		cells.rank:SetText(m.rank or "")

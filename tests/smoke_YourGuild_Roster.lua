@@ -180,6 +180,27 @@ end)
 click(row, "RightButton")
 check(menu[1] == "FRIEND", "or the plain one when the guild's data isn't there")
 
+local function marked()
+	local out = {}
+	for _, r in ipairs(view.members.rows) do
+		if r:IsShown() and r.tabard:IsShown() then
+			out[#out + 1] = r.line.guid
+		end
+	end
+	return table.concat(out, " ")
+end
+ns.Crafters.Set(guid, 197, true)
+check(marked() == "", "members can't choose guild crafters")
+helpers.fake(env.C_GuildInfo, "GuildControlGetRankFlags", function()
+	return { [22] = true }
+end)
+read()
+ns.Crafters.Set(guid, 197, true)
+check(marked() == guid, "an officer's choice puts the tabard beside the name at once")
+check(ns.DB.Store("crafters")[ME].data.c[197][guid].on, "and is saved to be shared")
+ns.Crafters.Set(guid, 197, false)
+check(marked() == "", "and undoing it takes it away")
+
 local level = view.headers.members.buttons[2]
 level.__scripts.OnClick(level)
 local first = view.members:Lines()[1].member.level

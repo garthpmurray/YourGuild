@@ -52,6 +52,7 @@ The CurseForge app does it for you. By hand: quit the game, delete the three old
 | Ask the guild for a craft | **Ask guild** on a recipe. It fills in the chat box, and you press Enter |
 | Sort the roster | Click a column's heading, again to reverse it, and a third time to undo it |
 | Invite, whisper or promote someone | Right-click them in the roster, or under a recipe they can make |
+| Make someone a guild crafter (officers) | Right-click them in the roster, then **Guild crafter** and the profession. The guild's tabard shows by their name |
 | Choose your main | Click your character in the roster, then **Make main** |
 | Change settings | The gear in the window's corner |
 
@@ -61,6 +62,10 @@ The CurseForge app does it for you. By hand: quit the game, delete the three old
 
 - **Recipes** are known only for guildmates who have the addon. The more of you who install it, the more it knows. Guildmates pass recipe lists on, so a crafter doesn't have to be online.
 - **Alts** are linked for players who have the addon, and from guild notes such as `alt of Aldric` or `Aldric's alt`.
+
+### Guild crafters
+
+Officers can name guild crafters for each profession, so everyone knows who gets the guild's materials first. There can be several for one profession. The guild master can do it too, and so can any rank with the officer permission in the game's rank settings. Whoever is chosen gets a notice that only they see.
 
 ### Welcome messages
 
@@ -74,7 +79,7 @@ Write your own in the settings. `{name}` becomes the new member's name. The addo
 
 ## What it shares
 
-The addon sends your professions, the recipes you know, and which characters in the guild are yours. It sends them through the game's own guild channel, so only your guild gets them. Nothing leaves the game.
+The addon sends your professions, the recipes you know, and which characters in the guild are yours. For officers, it also sends who the guild crafters are. It sends them through the game's own guild channel, so only your guild gets them. Nothing leaves the game.
 
 ## Something broke
 

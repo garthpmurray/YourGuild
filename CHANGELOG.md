@@ -2,6 +2,7 @@
 
 ## 0.0.0
 
+- Officers can make someone a guild crafter for a profession: right-click them and pick **Guild crafter**. They get the guild's tabard by their name in the Roster and under the recipes they can make, and a notice that only they see. A profession can have several, and it doesn't change who is listed first.
 - Guild Roster: a character with no guild now sees "You're not in a guild" instead of a message about loading.
 
 ## 0.7.2

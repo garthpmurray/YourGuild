@@ -81,6 +81,30 @@ local function drawSelected(row, on)
 	end
 end
 
+-- The guild's tabard, which marks a guild crafter: the banner and emblem of the game's own guild button, at 5/8 its size.
+local TABARD_W, TABARD_H = 20, 25
+local function makeTabard(row)
+	local tabard = CreateFrame("Frame", nil, row)
+	tabard:SetSize(TABARD_W, TABARD_H)
+	tabard.banner = tabard:CreateTexture(nil, "ARTWORK")
+	tabard.banner:SetAllPoints()
+	tabard.banner:SetAtlas("UI-HUD-MicroMenu-GuildCommunities-GuildColor-Up")
+	tabard.emblem = tabard:CreateTexture(nil, "OVERLAY")
+	tabard.emblem:SetSize(8, 9)
+	tabard.emblem:SetPoint("CENTER", tabard, "CENTER", 0, 1)
+	tabard:Hide()
+	row.tabard = tabard
+end
+
+-- Right after the text row.name has now. A guild without a tabard gets the game's plain one.
+local function showTabard(row, on)
+	row.tabard:SetShown(on)
+	if on then
+		row.tabard:SetPoint("LEFT", row.name, "LEFT", row.name:GetStringWidth() or 0, 0)
+		SetSmallGuildTabardTextures("player", row.tabard.emblem, row.tabard.banner)
+	end
+end
+
 -- A one-line edit box and its grey hint; the caller sizes and places it, and hides the hint once there is text.
 local function makeBox(parent, hintText)
 	local skinned = UI.Skinned()
@@ -217,6 +241,7 @@ end
 
 UI.Widgets = {
 	ICON_X = ICON_X,
+	TABARD_GAP = "|TInterface\\Common\\spacer:1:" .. TABARD_W .. "|t", -- room for the tabard in a text that goes on after it
 	WHITE = { 1, 1, 1 },
 	GREY = { 0.5, 0.5, 0.5 },
 	DOT = { online = { 0.2, 0.9, 0.2 }, alt = { 0.95, 0.8, 0.2 }, offline = { 0.5, 0.5, 0.5 } },
@@ -226,6 +251,8 @@ UI.Widgets = {
 	makeButton = makeButton,
 	makeIcon = makeIcon,
 	makePanel = makePanel,
+	makeTabard = makeTabard,
 	makeText = makeText,
 	makeTextFields = makeTextFields,
+	showTabard = showTabard,
 }

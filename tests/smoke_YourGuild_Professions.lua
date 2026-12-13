@@ -1422,6 +1422,31 @@ local function professions_page()
 	end
 	check(tells[2] == "Third Alt", "whisper to an alt's offline owner targets the online character")
 
+	local realIs, realNames = ns.Crafters.Is, ns.Crafters.Names
+	helpers.fake(ns.Crafters, "Is", function(guid, line)
+		return guid == P3 and line == 164
+	end)
+	helpers.fake(ns.Crafters, "Names", function()
+		return "Blacksmithing"
+	end)
+	local order = { view.panel.rows[1].line.guid, view.panel.rows[2].line.guid }
+	ns.Prof.Page.Refresh()
+	person = rowOf(view.panel, "guid", P3)
+	check(person.tabard:IsShown(), "a guild crafter has the guild's tabard")
+	check(not rowOf(view.panel, "guid", PEER).tabard:IsShown(), "and nobody else")
+	check(
+		view.panel.rows[1].line.guid == order[1] and view.panel.rows[2].line.guid == order[2],
+		"the tabard moves nobody up the list"
+	)
+	local tip
+	helpers.fake(env.GameTooltip, "SetText", function(_, text)
+		tip = text
+	end)
+	person.__scripts.OnEnter(person)
+	check(tip == "Guild crafter: Blacksmithing", "the mouse over them says what the tabard means")
+	ns.Crafters.Is, ns.Crafters.Names = realIs, realNames
+	ns.Prof.Page.Refresh()
+
 	guild.members[2].offline = true
 	refreshRoster()
 	flushTimers("peer offline")
