@@ -2,7 +2,7 @@
 ## AllowLoadGameType: camelot
 ## Title: <Your Guild> Roster
 ## Notes: Your guild by player, alts included. See who joined and left, and welcome new members with one click.
-## Version: 0.4.0
+## Version: 0.5.0
 ## Group: YourGuild
 ## Dependencies: YourGuild
 ## IconTexture: Interface\Icons\INV_Misc_GroupNeedMore
