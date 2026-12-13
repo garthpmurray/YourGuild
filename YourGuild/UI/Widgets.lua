@@ -197,21 +197,22 @@ end
 
 function UI.Toast(text)
 	if not toast then
-		toast = CreateFrame("Frame", nil, UIParent, not UI.Skinned() and "InsetFrameTemplate" or nil)
-		toast:SetSize(420, 52)
-		toast:SetPoint("TOP", UIParent, "TOP", 0, -80) -- just above the welcome prompt
-		toast:SetFrameStrata("FULLSCREEN_DIALOG") -- over a settings window
-		UI.Skin("Shell", toast)
-		local body = CreateFrame("Frame", nil, toast) -- the skin fades what is put on the panel itself
+		local frame = CreateFrame("Frame", nil, UIParent, not UI.Skinned() and "InsetFrameTemplate" or nil)
+		frame:Hide()
+		frame:SetSize(420, 52)
+		frame:SetPoint("TOP", UIParent, "TOP", 0, -80) -- just above the welcome prompt
+		frame:SetFrameStrata("FULLSCREEN_DIALOG") -- over a settings window
+		UI.Skin("Shell", frame)
+		local body = CreateFrame("Frame", nil, frame) -- the skin fades what is put on the panel itself
 		body:SetAllPoints()
-		toast.text = makeText(body, "GameFontNormal", 1, 0.82, 0)
-		toast.text:SetPoint("TOPLEFT", body, "TOPLEFT", 14, -8)
-		toast.text:SetPoint("BOTTOMRIGHT", body, "BOTTOMRIGHT", -14, 8)
-		toast.text:SetJustifyH("CENTER")
-		toast.text:SetWordWrap(true)
-		toast:Hide()
-		toast:RegisterEvent("PLAYER_REGEN_ENABLED")
-		toast:SetScript("OnEvent", nextToast)
+		frame.text = makeText(body, "GameFontNormal", 1, 0.82, 0)
+		frame.text:SetPoint("TOPLEFT", body, "TOPLEFT", 14, -8)
+		frame.text:SetPoint("BOTTOMRIGHT", body, "BOTTOMRIGHT", -14, 8)
+		frame.text:SetJustifyH("CENTER")
+		frame.text:SetWordWrap(true)
+		frame:RegisterEvent("PLAYER_REGEN_ENABLED")
+		frame:SetScript("OnEvent", nextToast)
+		toast = frame -- kept only once it is whole, as a skin can fail half way
 	end
 	toasts[#toasts + 1] = text
 	nextToast()

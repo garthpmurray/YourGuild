@@ -84,6 +84,12 @@ local function window()
 	ns.UI.Toggle()
 	check(env.YourGuildFrame:IsShown() and texts[ns.L.NO_FEATURES], "the window says how to get a feature")
 	check(title == "<Night Watch>", "the title is the guild's name")
+	local raised = false
+	env.YourGuildFrame.Raise = function()
+		raised = true
+	end
+	ns.UI.Open()
+	check(raised, "opening it again brings it in front of the game's windows")
 	ns.UI.OpenSettings()
 	check(
 		texts[ns.L.NO_FEATURES_SHORT] and title == "<Night Watch> " .. ns.L.SETTINGS,
@@ -96,6 +102,21 @@ local function window()
 	check(env.YourGuildFrame:IsShown(), "a search with nothing to search opens the window")
 	env.CreateFrame = realCreate
 	ns.UI.Window.Reset()
+end
+
+local function brokenToast()
+	local frame
+	local skin, realCreate = ns.UI.Skin, env.CreateFrame
+	env.CreateFrame = function(...)
+		frame = realCreate(...)
+		return frame
+	end
+	helpers.fake(ns.UI, "Skin", function()
+		error("skin fails")
+	end)
+	check(not pcall(ns.UI.Toast, "lost") and not frame:IsShown(), "a notice that fails half built is dropped")
+	helpers.fake(ns.UI, "Skin", skin)
+	env.CreateFrame = realCreate
 end
 
 local function toast()
@@ -200,4 +221,5 @@ relay()
 window()
 minimap()
 settingsScroll()
+brokenToast()
 toast()

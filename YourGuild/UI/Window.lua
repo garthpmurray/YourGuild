@@ -390,6 +390,7 @@ function Window.Show(key)
 		return
 	end
 	frame:Show()
+	frame:Raise() -- OnShow does not run when it was open already, behind the game's window whose button was clicked
 	local last = (current == "settings" or ns.Core:IsEnabled(current)) and current
 	local view = showPage(key or last or firstPage())
 	if view and view.Focus then
