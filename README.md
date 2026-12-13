@@ -11,10 +11,12 @@ They look like EllesmereUI if you use it, and like Blizzard's own windows if you
 
 ## Install
 
-You need the zip file, named `YourGuild-` and a version number.
+The easy way is the CurseForge app: search for YourGuild and click **Install**. Then start the game and type `/yg`.
+
+To install it by hand:
 
 1. **Quit the game completely.** Typing `/reload` is not enough for a new addon.
-2. Open the zip and copy its three `YourGuild` folders into the game's AddOns folder:
+2. Download the zip, open it, and copy its three `YourGuild` folders into the game's AddOns folder:
    - **Windows:** `C:\Program Files (x86)\World of Warcraft\_forever_\Interface\AddOns`
    - **Mac:** `/Applications/World of Warcraft/_forever_/Interface/AddOns`
 
@@ -22,7 +24,7 @@ You need the zip file, named `YourGuild-` and a version number.
 3. Start the game. On the character screen, click **AddOns** and check that the three are turned on.
 4. Log in and type `/yg`.
 
-It should look like this. If you see a folder called `YourGuild-0.5.0` there, the three folders are one level too deep: move them up.
+It should look like this. If you see a folder called `YourGuild-` and a version number there, the three folders are one level too deep: move them up.
 
 ```
 _forever_
@@ -37,9 +39,7 @@ _forever_
 
 ### Update
 
-Quit the game, delete the three old folders, and copy in the new ones. Your settings are kept.
-
-If you still have a folder called `Hearthstead`, delete it. That was this addon's first name.
+The CurseForge app does it for you. By hand: quit the game, delete the three old folders, and copy in the new ones. Your settings are kept.
 
 ## Use
 
@@ -48,6 +48,7 @@ If you still have a folder called `Hearthstead`, delete it. That was this addon'
 | Open or close the window | `/yg`, the addon menu by the minimap, or the tab on the guild window |
 | Find who can make something | `/yg` and its name, such as `/yg silk bag` |
 | See who can make an item | Hold the mouse over it, or Alt-click it |
+| See how a reagent is made | Click it in a recipe. **Back** returns you |
 | Ask the guild for a craft | **Ask guild** on a recipe. It fills in the chat box, and you press Enter |
 | Sort the roster | Click a column's heading, and again to reverse it |
 | Invite, whisper or promote someone | Right-click them in the roster |
@@ -77,14 +78,17 @@ The addon sends your professions, the recipes you know, and which characters in 
 
 ## Something broke
 
-Report the error text, what you were doing, and the version number from the AddOns list.
+Leave a comment on the addon's CurseForge page, or open an issue in this repository. Say what you were doing, and include the error text and the version number from the AddOns list.
 
 ## Work on it
 
 ```sh
 luajit tests/run.lua        # the unit tests, from the repo's root
 scripts/build-zip.sh out.zip
+scripts/build-catalog.py 1.60.1.71346   # after a game patch: the recipe list, for that client build
 ```
+
+The recipe list is generated from the game's own data tables, read from [wago.tools](https://wago.tools).
 
 To make a release:
 
