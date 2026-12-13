@@ -46,6 +46,9 @@ local function boot(t)
 		UnitGUID = function()
 			return "ME"
 		end,
+		IsInGuild = function()
+			return env.guild ~= nil
+		end,
 		issecretvalue = function()
 			return false
 		end,

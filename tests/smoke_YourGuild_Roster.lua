@@ -205,3 +205,17 @@ check(M.Welcome.Saved()[4] == "Hello {name}", "and saved as they are typed")
 ns.Core:SetEnabled("roster", false)
 check(not prompt:IsShown(), "turning the feature off closes the prompt")
 ns.Core:SetEnabled("roster", true)
+
+helpers.fake(env, "IsInGuild", function()
+	return false
+end)
+helpers.fake(env, "GetGuildInfo", function() end)
+fire("PLAYER_GUILD_UPDATE", "player")
+read()
+view.SetFilter({ show = "all" })
+check(
+	view.members:Lines()[1].text == "You're not in a guild.",
+	"without a guild the list says so, not that it is loading"
+)
+view.SetFilter({ show = "history" })
+check(view.history:Lines()[1].text == "You're not in a guild.", "and so does the history")

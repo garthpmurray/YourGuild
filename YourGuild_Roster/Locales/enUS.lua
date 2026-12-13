@@ -11,6 +11,7 @@ ns.L = setmetatable({
 	MESSAGES = "Welcome messages",
 	SEARCH_MEMBERS = "Search names, ranks and notes",
 	NO_MEMBER = "No one matches that.",
+	NO_GUILD = "You're not in a guild.",
 	NO_ROSTER = "The guild roster hasn't loaded yet.",
 	NO_HISTORY = "Nobody has joined or left in the last 60 days.",
 	NAME = "Name",

@@ -138,7 +138,7 @@ function Lines.Members(opts)
 		end
 	end
 	if #out == 0 then
-		out[1] = { kind = "note", text = #guids == 0 and L.NO_ROSTER or L.NO_MEMBER }
+		out[1] = { kind = "note", text = not IsInGuild() and L.NO_GUILD or #guids == 0 and L.NO_ROSTER or L.NO_MEMBER }
 	end
 	return out
 end
@@ -186,7 +186,7 @@ function Lines.History()
 		}
 	end
 	if #out == 0 then
-		out[1] = { kind = "note", text = L.NO_HISTORY }
+		out[1] = { kind = "note", text = IsInGuild() and L.NO_HISTORY or L.NO_GUILD }
 	end
 	return out
 end

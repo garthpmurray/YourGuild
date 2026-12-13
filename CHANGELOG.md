@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.0.0
+
+- Guild Roster: a character with no guild now sees "You're not in a guild" instead of a message about loading.
+
 ## 0.7.2
 
 - YourGuild is now on CurseForge, as a beta.
