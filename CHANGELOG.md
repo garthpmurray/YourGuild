@@ -5,6 +5,9 @@
 - Officers can make someone a guild crafter for a profession: right-click them and pick **Guild crafter**. They get the guild's tabard by their name in the Roster and under the recipes they can make, and a notice that only they see. A profession can have several, and it doesn't change who is listed first.
 - An icon on the minimap opens and closes the window. Drag it to move it, or turn it off in the settings.
 - The settings in the addon's own window scroll when they don't fit.
+- In the search on Blizzard's Professions window, the arrow keys move through the results and Enter opens one. A recipe you know opens in your own profession, ready to craft.
+- Guild Roster: crowns show who can help, gold for the guild master and silver for officers. A bright crown means they're on, with any of their characters.
+- Guild Roster: when someone is on an alt, **Online** lists it under their main. Offline characters are more faded, and the number of alts is gone.
 - Guild Roster: a character with no guild now sees "You're not in a guild" instead of a message about loading.
 - Fixed recipes sometimes showing no crafters after you log in or change guilds.
 - Fixed the roster sometimes being slow to notice who came online, joined or left.
@@ -12,7 +15,6 @@
 - Fixed new and returning members sometimes not being seen, or not getting the guild's recipes, until someone else logged in.
 - Fixed some crafters' recipes never reaching guildmates who log in later. New members also get them sooner, with far fewer messages.
 - Fixed alts not being linked for players with many characters.
-- Fixed a guildmate's recipes being shared as your own after you looked at their recipe list.
 - Fixed recipes still counting as craftable after the only person who could make them left the guild.
 - Fixed some item names staying blank, or missing from search, until you reload.
 - Fixed an error when clicking **Back** right after typing in the search box.
