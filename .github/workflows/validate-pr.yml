@@ -1,0 +1,41 @@
+name: Validate
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    types: [opened, reopened, synchronize, labeled, unlabeled]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq luajit
+      - run: luajit tests/run.lua
+      - run: scripts/version.sh
+
+  release-ready:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: A changed addon needs one bump label and a changelog entry
+        env:
+          BASE_REF: ${{ github.base_ref }}
+          LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
+        run: |
+          if git diff --quiet "origin/$BASE_REF"...HEAD -- 'YourGuild*'; then
+            echo "No addon changed: merging this releases nothing."
+            exit 0
+          fi
+          if [[ $(jq '[.[] | select(IN("bump:patch", "bump:minor", "bump:major"))] | length' <<<"$LABELS") != 1 ]]; then
+            echo "::error::Label this pull request with exactly one of bump:patch, bump:minor or bump:major."
+            exit 1
+          fi
+          scripts/release-notes.sh 0.0.0

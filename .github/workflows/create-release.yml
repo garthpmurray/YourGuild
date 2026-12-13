@@ -1,0 +1,67 @@
+name: Release on merge
+
+on:
+  pull_request:
+    types: [closed]
+    branches: [main]
+
+jobs:
+  release:
+    if: github.event.pull_request.merged == true
+    runs-on: ubuntu-latest
+    concurrency:
+      group: release
+      cancel-in-progress: false
+    permissions:
+      contents: write
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Find the bump
+        id: find
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          set -euo pipefail
+          files=$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR/files" --jq '.[].filename')
+          if ! grep -q '^YourGuild[^/]*/' <<<"$files"; then
+            echo "No addon changed: nothing to release."
+            exit 0
+          fi
+          bump=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" --jq '.labels[].name | select(test("^bump:(patch|minor|major)$")) | ltrimstr("bump:")')
+          if [[ ! $bump =~ ^(patch|minor|major)$ ]]; then
+            echo "::error::Expected exactly one bump label, found: ${bump:-none}"
+            exit 1
+          fi
+          echo "bump=$bump" >>"$GITHUB_OUTPUT"
+
+      - name: Set the version, commit and tag
+        id: tag
+        if: steps.find.outputs.bump
+        env:
+          BUMP: ${{ steps.find.outputs.bump }}
+        run: |
+          set -euo pipefail
+          version=$(scripts/bump-version.sh "$BUMP")
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -qam "release: $version"
+          git tag "v$version" # fails if the tag exists, before anything is pushed
+          git push --atomic origin HEAD:main "v$version" # both or neither
+          echo "version=$version" >>"$GITHUB_OUTPUT"
+
+      - name: Publish the zip
+        if: steps.tag.outputs.version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.tag.outputs.version }}
+        run: |
+          set -euo pipefail
+          scripts/build-zip.sh "$RUNNER_TEMP/YourGuild-$VERSION.zip"
+          scripts/release-notes.sh "$VERSION" >"$RUNNER_TEMP/notes.md"
+          gh release create "v$VERSION" "$RUNNER_TEMP/YourGuild-$VERSION.zip" --verify-tag --title "$VERSION" --notes-file "$RUNNER_TEMP/notes.md"
