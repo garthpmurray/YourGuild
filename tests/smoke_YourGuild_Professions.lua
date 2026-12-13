@@ -2210,7 +2210,20 @@ local function hooks()
 	local pf = env.CreateFrame("Frame")
 	pf.BookPage = env.CreateFrame("Frame", nil, pf)
 	pf.BookPage:Hide()
+	pf.ProfessionsOverviewTab = env.CreateFrame("Frame", nil, pf)
+	pf.rightProfessionTabs = { env.CreateFrame("Frame", nil, pf), env.CreateFrame("Frame", nil, pf) }
+	pf.rightProfessionTabs[2]:Hide()
+	pf.RefreshRightTabs = function() end
 	local tab = Hooks.AttachTab(pf)
+	local under
+	tab.SetPoint = function(_, _, anchor)
+		under = anchor
+	end
+	pf:RefreshRightTabs()
+	check(under == pf.rightProfessionTabs[1], "the tab sits under the last of Blizzard's that shows")
+	pf.rightProfessionTabs[2]:Show()
+	pf:RefreshRightTabs()
+	check(under == pf.rightProfessionTabs[2], "and moves down when a profession is learned")
 	check(tab ~= nil and Hooks.AttachTab(pf) == tab, "the tab is created once")
 	local function clickTab()
 		tab:GetScript("OnMouseUp")(tab, "LeftButton", true)

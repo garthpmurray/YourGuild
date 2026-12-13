@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.0.0
+
+- Fixed our tab on Blizzard's Professions window covering, or hiding under, the one from What's Training?. It now sits right under Blizzard's own tabs.
+
 ## 0.5.0
 
 - Professions: your recipes are read when you log in. You no longer have to open each profession's window first.

@@ -97,8 +97,9 @@ if TooltipDataProcessor and Enum and Enum.TooltipDataType then
 	end)
 end
 
--- Our tab under Blizzard's on the right of the profession window, at the bottom, where theirs never reach. It is our
--- own frame from their template: no Blizzard field is written, and it opens our window instead of a page of theirs.
+-- Our tab under Blizzard's last one on the right of the profession window; the corner below is where What's Training?
+-- puts its own. It is our own frame from their template: no Blizzard field is written, and it opens our window instead
+-- of a page of theirs.
 local tabs = {}
 
 function Hooks.AttachTab(frame)
@@ -108,7 +109,6 @@ function Hooks.AttachTab(frame)
 	---@type any
 	local tab = CreateFrame("Frame", nil, frame, "LargeSideTabButtonTemplate")
 	tabs[frame] = tab
-	tab:SetPoint("BOTTOMLEFT", frame, "BOTTOMRIGHT", 0, 6)
 	tab.tooltipText = L.TAB_TOOLTIP -- shown by the template
 	if type(tab.Icon) == "table" then
 		local overviewTab = frame.ProfessionsOverviewTab
@@ -128,9 +128,22 @@ function Hooks.AttachTab(frame)
 		end
 	end)
 	local function update()
+		local last = frame.ProfessionsOverviewTab
+		for _, theirs in ipairs(frame.rightProfessionTabs or {}) do -- one per profession, the spare ones hidden
+			last = theirs:IsShown() and theirs or last
+		end
+		tab:ClearAllPoints()
+		if last then
+			tab:SetPoint("TOPLEFT", last, "BOTTOMLEFT", 0, -16)
+		else
+			tab:SetPoint("BOTTOMLEFT", frame, "BOTTOMRIGHT", 0, 6)
+		end
 		tab:SetShown(active())
 	end
 	frame:HookScript("OnShow", update)
+	if frame.RefreshRightTabs then
+		hooksecurefunc(frame, "RefreshRightTabs", update)
+	end
 	update()
 	return tab
 end
