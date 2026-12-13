@@ -47,7 +47,7 @@ The CurseForge app does it for you. By hand: quit the game, delete the three old
 |---|---|
 | Open or close the window | `/yg`, the addon menu by the minimap, or the tab on the guild window |
 | Find who can make something | `/yg` and its name, such as `/yg silk bag` |
-| See who can make an item | Hold the mouse over it, or Alt-click it |
+| See who can make an item or do an enchant | Hold the mouse over it, or Alt-click it |
 | See how a reagent is made | Click it in a recipe. **Back** returns you |
 | Ask the guild for a craft | **Ask guild** on a recipe. It fills in the chat box, and you press Enter |
 | Sort the roster | Click a column's heading, and again to reverse it |

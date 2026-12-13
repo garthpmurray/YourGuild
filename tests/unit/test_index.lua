@@ -127,6 +127,10 @@ return {
 		local s = Index.Stats()[164]
 		t.eq(s.known .. "/" .. s.total, "1/2")
 		t.eq(#Index.CraftersFor(104), 0, "an item nobody makes has no crafters, but is known")
+		local owners, recipe = Index.CraftersOf(1)
+		t.eq(#owners .. ":" .. recipe.recipeID, "1:1", "crafters by recipe")
+		t.eq(#Index.CraftersOf(4), 0)
+		t.eq(Index.CraftersOf(999), nil, "a spell that is no recipe")
 		t.eq(table.concat(env.requests, ","), "103", "only known items are asked for")
 		Index.LoadNames()
 		t.eq(table.concat(env.requests, ","), "103,104", "until the page opens")

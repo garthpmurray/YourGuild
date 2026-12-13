@@ -45,5 +45,5 @@ ns.L = setmetatable({
 	CRAFTED_BY = "Crafted by",
 	MORE_FMT = "and %d more",
 	ALT_CLICK = "Alt-click to see and whisper crafters",
-	TOOLTIP_SETTING = "Show crafters in item tooltips",
+	TOOLTIP_SETTING = "Show crafters in item and enchant tooltips",
 }, { __index = YourGuild.L })

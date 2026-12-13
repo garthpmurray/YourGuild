@@ -4,6 +4,7 @@
 
 - Right-click someone who can make a recipe for the game's own menu, as in the Guild Roster.
 - **Whisper** now fills in the same message as **Ask guild**. Both link the item, and neither lists the materials any more.
+- Enchants now say who in your guild can do them when you hold the mouse over them, as items do. Alt-click works on them too.
 - The recipe list now comes straight from the game's current data.
 
 ## 0.6.0

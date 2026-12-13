@@ -2173,6 +2173,10 @@ local function hooks()
 	check(#t2.lines == 0, "an item no recipe makes gets no line")
 	Hooks.OnTooltip(t2, {})
 	check(#t2.lines == 0, "no item id gets no line")
+	Hooks.OnSpellTooltip(t2, { id = 100 })
+	check(#t2.lines == 0, "a spell that is no recipe gets no line")
+	Hooks.OnSpellTooltip(t2, { id = 1 })
+	check(table.concat(t2.lines, "\n") == block, "an enchant's tooltip has the same block")
 
 	ns.Core:ModuleDB("professions").tooltip = false
 	local t3 = tip()
@@ -2251,9 +2255,13 @@ local function hooks()
 	other = false
 	Hooks.OnItemClick("|cffffffff|Hitem:100::|h[x]|h|r")
 	check(#calls == 1 and calls[1][2].recipeID == 1, "Alt-click on an item opens the window on its recipe")
+	Hooks.OnItemClick("|cffffffff|Hspell:100|h[x]|h|r")
+	Hooks.OnItemClick("|cffffffff|Hspell:1|h[x]|h|r")
+	Hooks.OnItemClick("|cffffffff|Henchant:1|h[x]|h|r")
+	check(#calls == 3 and calls[3][2].recipeID == 1, "and on an enchant, but not on any other spell")
 	helpers.fake(env, "IsAltKeyDown", real[1])
 	helpers.fake(env, "IsShiftKeyDown", real[2])
-	calls[1] = nil
+	calls[1], calls[2], calls[3] = nil, nil, nil
 
 	-- profession window tab
 	local pf = env.CreateFrame("Frame")
