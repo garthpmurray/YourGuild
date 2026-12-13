@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.0.0
+
+- The recipe list now comes straight from the game's current data.
+
 ## 0.6.0
 
 - In a recipe, click a reagent that can be crafted to see its own recipe. A Back button returns you to where you were.
