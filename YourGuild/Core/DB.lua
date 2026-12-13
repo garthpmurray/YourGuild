@@ -20,6 +20,7 @@ function DB.Init()
 	db.version = db.version or VERSION
 	ensure(ensure(db, "account"), "chars")
 	ensure(ensure(db, "settings"), "modules")
+	ensure(db.settings, "minimap") -- LibDBIcon keeps the icon's position here too
 	ensure(db, "modules")
 	ensure(db, "guilds")
 end

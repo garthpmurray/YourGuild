@@ -122,7 +122,8 @@ end
 
 -- The settings, a group per feature, shown alike in our window and in EllesmereUI: { title, rows = { row, ... } }, where
 -- a row is { label, get, set }. The first one turns the feature on or off, the rest are its own. A row with help = "..."
--- is a list of texts with a box each, instead of a switch: get() gives them all, set(i, text) saves one.
+-- is a list of texts with a box each, instead of a switch: get() gives them all, set(i, text) saves one. The last group
+-- is the minimap icon's.
 function UI.SettingGroups()
 	local groups = {}
 	for _, m in ipairs(ns.Core:Modules()) do
@@ -153,6 +154,7 @@ function UI.SettingGroups()
 	if #groups == 0 then
 		groups[1] = { title = L.NO_FEATURES_SHORT, rows = {} }
 	end
+	groups[#groups + 1] = { title = L.MINIMAP, rows = { UI.MINIMAP_ROW } }
 	return groups
 end
 
@@ -189,6 +191,7 @@ end
 
 function UI.Init()
 	UI.SkinRegister()
+	xpcall(UI.AttachMinimapIcon, CallErrorHandler) -- Core turns the features on after this, with or without an icon
 	if not registered and EllesmereUI and EllesmereUI.RegisterPlugin then
 		registered = EllesmereUI.RegisterPlugin(addonName, { label = L.ADDON_TITLE, modules = { euiPage() } })
 	end

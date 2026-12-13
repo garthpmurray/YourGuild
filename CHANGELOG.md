@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.0.0
+
+- An icon on the minimap opens and closes the window. Drag it to move it, or turn it off in the settings.
+- The settings in the addon's own window scroll when they don't fit.
+
 ## 0.7.2
 
 - YourGuild is now on CurseForge, as a beta.

@@ -10,15 +10,14 @@ function UI.ScrollBarRoom()
 	return UI.Skinned() and 14 or 18
 end
 
--- opts = { rowHeight, rows, create(row), draw(row, line) }; the caller positions list.frame.
-function UI.List(parent, opts)
-	local rowHeight = opts.rowHeight
-	-- Blizzard's current scroll frame: its bar is the new kind, which the skin can style, and sits right of the frame.
+-- Blizzard's current scroll frame: its bar is the new kind, which the skin can style, and sits right of the frame.
+-- Returns it and its scroll child, which the caller sizes; the wheel moves by step.
+function UI.ScrollFrame(parent, step)
 	local scroll = CreateFrame("ScrollFrame", nil, parent, "ScrollFrameTemplate")
-	scroll:SetPanExtent(rowHeight * WHEEL_ROWS) -- the wheel moves whole rows
-	local spacer = CreateFrame("Frame", nil, scroll)
-	spacer:SetSize(10, 1)
-	scroll:SetScrollChild(spacer)
+	scroll:SetPanExtent(step)
+	local child = CreateFrame("Frame", nil, scroll)
+	child:SetSize(10, 1)
+	scroll:SetScrollChild(child)
 	local bar = scroll.ScrollBar
 	if type(bar) == "table" then
 		UI.Skin("ScrollBar", bar)
@@ -27,7 +26,13 @@ function UI.List(parent, opts)
 		bar:SetPoint("BOTTOMLEFT", scroll, "BOTTOMRIGHT", 5, 0)
 		bar:SetHideIfUnscrollable(true)
 	end
+	return scroll, child
+end
 
+-- opts = { rowHeight, rows, create(row), draw(row, line) }; the caller positions list.frame.
+function UI.List(parent, opts)
+	local rowHeight = opts.rowHeight
+	local scroll, spacer = UI.ScrollFrame(parent, rowHeight * WHEEL_ROWS) -- the wheel moves whole rows
 	local list = { frame = scroll, rows = {} }
 	local lines, count = {}, 0
 
