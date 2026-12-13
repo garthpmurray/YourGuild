@@ -63,6 +63,36 @@ local function record(ns, owner, a)
 end
 
 return {
+	test_main = function(t)
+		local env = { members = { P1 = { level = 20 }, P2 = { level = 60 }, P3 = { level = 60 } } }
+		local ns = boot(t, env)
+		record(ns, "P1", { "P2", "P3" })
+		local player = ns.Alts.PlayerOf("P1")
+		t.eq(ns.Alts.Main(player), "P2", "nobody chose: the highest level, then the lowest guid")
+		ns.DB.Store("alts").P1 = { ts = 5, h = "x", data = { a = { "P2", "P3" }, m = "P1" } }
+		ns.DB.Store("alts").P3 = { ts = 9, h = "x", data = { a = { "P1", "P2" }, m = "P3" } }
+		ns.DB.Store("alts").P2 = { ts = 99, h = "x", data = { a = { "P1", "P3" }, m = "STRANGER" } }
+		ns.Core:Modules()[1].spec.sync.apply()
+		t.eq(
+			ns.Alts.Main(ns.Alts.PlayerOf("P1")),
+			"P3",
+			"the newest choice wins; one outside the player's own list is ignored"
+		)
+	end,
+	test_set_main = function(t)
+		local env = {}
+		local ns = boot(t, env)
+		ns.DB.Root().account.chars =
+			{ ["P-a"] = { name = "A", guild = "Hearth" }, ["P-b"] = { name = "B", guild = "Other" } }
+		ns.Alts.SetMain("P-b")
+		ns.Alts.SetMain("P-stranger")
+		t.eq(ns.Core:Modules()[1].spec.sync.collect().m, nil, "only my characters in this guild can be my main")
+		ns.Alts.SetMain("P-a")
+		t.eq(env.lastRefresh, "alts", "the choice is shared")
+		t.eq(ns.Core:Modules()[1].spec.sync.collect().m, "P-a")
+		env.guild = "Other"
+		t.eq(ns.Core:Modules()[1].spec.sync.collect().m, nil, "each guild has its own main")
+	end,
 	test_account_chars_in_guild_only = function(t)
 		local env = {}
 		local ns = boot(t, env)
