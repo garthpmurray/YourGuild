@@ -6,7 +6,7 @@ ns.Members.Welcome = Welcome
 
 local NAME = "roster"
 local MAX_NAMES, MAX_BYTES = 3, 255 -- a chat message's limit
-local WIDTH, HEIGHT = 420, 132
+local WIDTH, HEIGHT = 420, 172 -- room for three full names in the title and the longest message
 local SECONDS = 30 -- how long the prompt waits for a click
 
 local waiting = {} -- names to welcome, oldest first
@@ -72,7 +72,8 @@ end
 
 local function draw()
 	prompt.title:SetText(L.WELCOME_TITLE_FMT:format(Welcome.Names(waiting)))
-	prompt.text:SetText(text())
+	prompt.message = text() -- what a click sends: exactly what is shown, even if the messages change meanwhile
+	prompt.text:SetText(prompt.message)
 	prompt.other:SetShown(#Welcome.Messages() > 1)
 end
 
@@ -81,37 +82,40 @@ local function done()
 	prompt:Hide()
 end
 
+-- Kept only once it is whole, as a skin can fail half way: a broken one would stay on the screen with no button to close it.
 local function build()
 	local W = UI.Widgets
-	prompt = CreateFrame("Frame", nil, UIParent, not UI.Skinned() and "InsetFrameTemplate" or nil)
-	prompt:SetSize(WIDTH, HEIGHT)
-	prompt:SetPoint("TOP", UIParent, "TOP", 0, -140)
-	prompt:SetFrameStrata("DIALOG")
-	prompt:EnableMouse(true)
-	UI.Skin("Shell", prompt)
-	local body = CreateFrame("Frame", nil, prompt) -- the skin fades what is put on the panel itself
+	local frame = CreateFrame("Frame", nil, UIParent, not UI.Skinned() and "InsetFrameTemplate" or nil)
+	frame:Hide()
+	frame:SetSize(WIDTH, HEIGHT)
+	frame:SetPoint("TOP", UIParent, "TOP", 0, -140)
+	frame:SetFrameStrata("DIALOG")
+	frame:EnableMouse(true)
+	UI.Skin("Shell", frame)
+	local body = CreateFrame("Frame", nil, frame) -- the skin fades what is put on the panel itself
 	body:SetAllPoints()
-	prompt.title = W.makeText(body, "GameFontNormal", 1, 0.82, 0)
-	prompt.title:SetPoint("TOPLEFT", body, "TOPLEFT", 14, -14)
-	prompt.title:SetPoint("RIGHT", body, "RIGHT", -14, 0)
-	prompt.text = W.makeText(body, "GameFontHighlight", 1, 1, 1)
-	prompt.text:SetPoint("TOPLEFT", body, "TOPLEFT", 14, -38)
-	prompt.text:SetPoint("BOTTOMRIGHT", body, "BOTTOMRIGHT", -14, 46)
-	prompt.text:SetJustifyV("TOP")
-	prompt.text:SetWordWrap(true)
-	prompt.send = W.makeButton(body, L.WELCOME_SEND, 130, 24, "Button")
-	prompt.send:SetPoint("BOTTOMLEFT", body, "BOTTOMLEFT", 14, 12)
-	prompt.send:SetScript("OnClick", Welcome.Send)
-	prompt.other = W.makeButton(body, L.WELCOME_OTHER, 100, 24, "Button")
-	prompt.other:SetPoint("LEFT", prompt.send, "RIGHT", 8, 0)
-	prompt.other:SetScript("OnClick", function()
+	frame.title = W.makeText(body, "GameFontNormal", 1, 0.82, 0)
+	frame.title:SetPoint("TOPLEFT", body, "TOPLEFT", 14, -14)
+	frame.title:SetPoint("RIGHT", body, "RIGHT", -14, 0)
+	frame.title:SetWordWrap(true)
+	frame.text = W.makeText(body, "GameFontHighlight", 1, 1, 1)
+	frame.text:SetPoint("TOPLEFT", frame.title, "BOTTOMLEFT", 0, -10)
+	frame.text:SetPoint("BOTTOMRIGHT", body, "BOTTOMRIGHT", -14, 46)
+	frame.text:SetJustifyV("TOP")
+	frame.text:SetWordWrap(true)
+	frame.send = W.makeButton(body, L.WELCOME_SEND, 130, 24, "Button")
+	frame.send:SetPoint("BOTTOMLEFT", body, "BOTTOMLEFT", 14, 12)
+	frame.send:SetScript("OnClick", Welcome.Send)
+	frame.other = W.makeButton(body, L.WELCOME_OTHER, 100, 24, "Button")
+	frame.other:SetPoint("LEFT", frame.send, "RIGHT", 8, 0)
+	frame.other:SetScript("OnClick", function()
 		picked = picked % #Welcome.Messages() + 1
 		draw()
 	end)
-	prompt.dismiss = W.makeButton(body, L.WELCOME_DISMISS, 100, 24, "Button")
-	prompt.dismiss:SetPoint("BOTTOMRIGHT", body, "BOTTOMRIGHT", -14, 12)
-	prompt.dismiss:SetScript("OnClick", done)
-	prompt:Hide()
+	frame.dismiss = W.makeButton(body, L.WELCOME_DISMISS, 100, 24, "Button")
+	frame.dismiss:SetPoint("BOTTOMRIGHT", body, "BOTTOMRIGHT", -14, 12)
+	frame.dismiss:SetScript("OnClick", done)
+	prompt = frame
 end
 
 -- Closes the prompt when its time is up, but not under the mouse. The list of who joined keeps a button for it.
@@ -127,9 +131,10 @@ local function expire(show)
 	end)
 end
 
--- Shows the prompt for whoever is waiting; in combat it waits for the end of the fight (Members.lua calls again).
+-- Shows the prompt for whoever is waiting. In combat it doesn't open until the end of the fight (Members.lua calls
+-- again), but one that is already open takes the new names.
 function Welcome.Show()
-	if #waiting == 0 or InCombatLockdown() then
+	if #waiting == 0 or (InCombatLockdown() and not (prompt and prompt:IsShown())) then
 		return
 	end
 	if not prompt then
@@ -163,7 +168,7 @@ function Welcome.Send()
 		print(L.WELCOME_LOCKED)
 		return
 	end
-	C_ChatInfo.SendChatMessage(text(), "GUILD")
+	C_ChatInfo.SendChatMessage(prompt.message, "GUILD")
 	done()
 end
 

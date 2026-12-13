@@ -13,9 +13,17 @@ local function names(entries)
 	return out
 end
 
+local function stop()
+	Log.Pause()
+	Welcome.Cancel()
+end
+
 local function onRoster()
 	if not Core:IsEnabled(NAME) then
 		return
+	end
+	if not IsInGuild() then -- no guild chat to welcome anyone in
+		stop()
 	end
 	local db = Core:ModuleDB(NAME)
 	local joined, left, watching = Log.Update()
@@ -69,7 +77,7 @@ Core:RegisterModule(NAME, {
 	members = true,
 	events = { PLAYER_REGEN_ENABLED = Welcome.Show },
 	onEnable = onEnable,
-	onDisable = Welcome.Cancel,
+	onDisable = stop,
 	settings = {
 		toggle(L.NOTICE_SETTING, "notices"),
 		toggle(L.WELCOME_SETTING, "welcome"),
