@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.0.0
+## 0.8.1
 
 - Fixed clicking a recipe you know in the search on Blizzard's Professions window. The game blocked it, so nothing opened.
 
