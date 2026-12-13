@@ -14,6 +14,7 @@ local LIST_X = SIDE_W + GAP
 local WIDE, NARROW = WIDTH - LIST_X, WIDTH - LIST_X - Panel.WIDTH - GAP
 local ROWH, BAR_H, HEADER_H = 26, 40, 22
 local NAME_X, BRANCH_X, INDENT, BUTTON_W = 30, 14, 18, 84
+local CROWN = 16
 
 -- Where each column starts. With the player panel open there is less room, and the panel shows the rank.
 local COLUMNS = {
@@ -47,6 +48,9 @@ local function makeRow(row, onLeft)
 			UI.MemberMenu(guid, self)
 		end
 	end)
+	W.makeTabard(row)
+	row.crown = row:CreateTexture(nil, "ARTWORK")
+	row.crown:SetSize(CROWN, CROWN)
 	row.class = row:CreateTexture(nil, "ARTWORK")
 	-- The branch an alt hangs on: down from the main's icon, then across to the alt's own.
 	row.down, row.across = row:CreateTexture(nil, "ARTWORK"), row:CreateTexture(nil, "ARTWORK")
@@ -68,31 +72,50 @@ local function makeRow(row, onLeft)
 	end)
 end
 
--- What follows a name, in grey: how many alts a main has, or whose alt this is when the main isn't listed above it.
+-- What follows a name, in grey: whose alt this is, when the main isn't listed above it.
 local function suffix(line)
-	local text = line.of and L.ALT_OF_FMT:format(line.of)
-		or line.alts == 1 and L.ONE_ALT
-		or (line.alts or 0) > 1 and L.ALTS_FMT:format(line.alts)
-	return text and "  |cff999999" .. text .. "|r" or ""
+	return line.of and "  |cff999999" .. L.ALT_OF_FMT:format(line.of) .. "|r" or ""
 end
 
-local function place(row, columns, narrow, width, indent)
+-- room = what the name leaves free for what comes after it. Returns the width the name has.
+local function place(row, columns, narrow, width, indent, room)
 	for _, fs in pairs(row.cells) do
 		fs:Hide()
 	end
-	local right = width
+	local right, nameW = width, 0
 	for i = #columns, 1, -1 do
 		local c = columns[i]
 		local x = narrow and c.narrow or not narrow and c.wide
 		if x then
 			local fs = c.key == "name" and row.name or row.cells[c.key]
 			fs:ClearAllPoints()
-			fs:SetPoint("LEFT", row, "LEFT", x + (c.key == "name" and indent or 0), 0)
-			fs:SetPoint("RIGHT", row, "LEFT", right - 8, 0)
+			local from, to = x, right - 8
+			if c.key == "name" then
+				row.crown:SetPoint("RIGHT", row, "LEFT", to, 0)
+				from, to = x + indent, to - room
+				nameW = to - from
+			end
+			fs:SetPoint("LEFT", row, "LEFT", from, 0)
+			fs:SetPoint("RIGHT", row, "LEFT", to, 0)
 			fs:Show()
 			right = x
 		end
 	end
+	return nameW
+end
+
+-- The game's own crowns for a group's leader and assistant: gold for the guild master, silver for officers. Faded while
+-- none of the player's characters is on.
+local function drawCrown(row, line, state)
+	local staff = line.member ~= nil and type(state.show) == "string" and ns.Crafters.IsOfficer(line.guid)
+	row.crown:SetShown(staff)
+	if staff then
+		local master = line.member.rankIndex == 0
+		row.crown:SetTexture("Interface\\GroupFrame\\UI-Group-" .. (master and "LeaderIcon" or "AssistantIcon"))
+		row.crown:SetDesaturated(not master)
+		row.crown:SetAlpha(line.around and 1 or 0.35)
+	end
+	return staff
 end
 
 local function drawRow(row, line, state)
@@ -107,8 +130,17 @@ local function drawRow(row, line, state)
 	row.across:SetShown(line.alt)
 	local selected = state.guid ~= nil and state.guid == (line.guid or (event and event.guid))
 	W.drawSelected(row, selected)
+	local crafter = m ~= nil and ns.Crafters.Names(line.guid) ~= ""
+	local staff = drawCrown(row, line, state)
+	-- Offline characters stand back, so that an alt who is on stands out from a main who isn't.
+	local away = m ~= nil and not m.online and not selected
+	row.name:SetAlpha(away and 0.6 or 1)
+	for _, fs in pairs(row.cells) do
+		fs:SetAlpha(away and 0.6 or 1)
+	end
 	if not someone then
-		place(row, {}, false, width, 0)
+		W.showTabard(row, false)
+		place(row, {}, false, width, 0, 0)
 		row.class:Hide()
 		row.name:ClearAllPoints()
 		row.name:SetPoint("LEFT", row, "LEFT", W.ICON_X, 0)
@@ -117,21 +149,28 @@ local function drawRow(row, line, state)
 		row.name:SetTextColor(unpack(W.GREY))
 		return
 	end
-	place(
+	local tabardW = crafter and W.TABARD_W or 0
+	local nameW = place(
 		row,
 		COLUMNS[m and "members" or "history"],
 		state.guid ~= nil,
 		width - (line.welcome and BUTTON_W or 0),
-		indent
+		indent,
+		tabardW + (staff and CROWN + 4 or 0)
 	)
+	row.name:SetText(m and m.name or "") -- alone first: the tabard goes after the name, before what follows it
+	W.showTabard(row, crafter, nameW)
 	local size = line.alt and 16 or 20
 	row.class:SetSize(size, size)
 	row.class:SetPoint("CENTER", row, "LEFT", BRANCH_X + indent, 0)
 	local cells = row.cells
 	if m then
 		Panel.DrawClass(row.class, m)
+		row.class:SetAlpha(away and 0.4 or 1)
 		row.down:SetHeight(line.last and ROWH / 2 or ROWH)
-		row.name:SetText(m.name .. suffix(line))
+		if line.of then
+			row.name:SetText(m.name .. (crafter and W.TABARD_GAP or "") .. suffix(line))
+		end
 		row.name:SetTextColor(Panel.NameColor(m, selected))
 		cells.level:SetText(m.level or "")
 		cells.rank:SetText(m.rank or "")

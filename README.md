@@ -11,7 +11,7 @@ They look like EllesmereUI if you use it, and like Blizzard's own windows if you
 
 ## Install
 
-The easy way is the CurseForge app: search for YourGuild and click **Install**. Then start the game and type `/yg`.
+The easy way is the CurseForge app: search for [YourGuild](https://www.curseforge.com/wow/addons/yourguild) and click **Install**. Then start the game and type `/yg`.
 
 To install it by hand:
 
@@ -45,13 +45,15 @@ The CurseForge app does it for you. By hand: quit the game, delete the three old
 
 | To do this | Do this |
 |---|---|
-| Open or close the window | `/yg`, the addon menu by the minimap, or the tab on the guild window |
+| Open or close the window | `/yg`, the minimap icon, the addon menu by the minimap, or the tab on the guild window |
+| Move or hide the minimap icon | Drag it around the edge, or turn it off in the settings |
 | Find who can make something | `/yg` and its name, such as `/yg silk bag` |
 | See who can make an item or do an enchant | Hold the mouse over it, or Alt-click it |
 | See how a reagent is made | Click it in a recipe. **Back** returns you |
 | Ask the guild for a craft | **Ask guild** on a recipe. It fills in the chat box, and you press Enter |
 | Sort the roster | Click a column's heading, again to reverse it, and a third time to undo it |
 | Invite, whisper or promote someone | Right-click them in the roster, or under a recipe they can make |
+| Make someone a guild crafter (officers) | Right-click them in the roster, then **Guild crafter** and the profession. The guild's tabard shows by their name |
 | Choose your main | Click your character in the roster, then **Make main** |
 | Change settings | The gear in the window's corner |
 
@@ -61,6 +63,10 @@ The CurseForge app does it for you. By hand: quit the game, delete the three old
 
 - **Recipes** are known only for guildmates who have the addon. The more of you who install it, the more it knows. Guildmates pass recipe lists on, so a crafter doesn't have to be online.
 - **Alts** are linked for players who have the addon, and from guild notes such as `alt of Aldric` or `Aldric's alt`.
+
+### Guild crafters
+
+Officers can name guild crafters for each profession, so everyone knows who gets the guild's materials first. There can be several for one profession. The guild master can do it too, and so can any rank with the officer permission in the game's rank settings. Whoever is chosen gets a notice that only they see.
 
 ### Welcome messages
 
@@ -74,11 +80,11 @@ Write your own in the settings. `{name}` becomes the new member's name. The addo
 
 ## What it shares
 
-The addon sends your professions, the recipes you know, and which characters in the guild are yours. It sends them through the game's own guild channel, so only your guild gets them. Nothing leaves the game.
+The addon sends your professions, the recipes you know, and which characters in the guild are yours. For officers, it also sends who the guild crafters are. It sends them through the game's own guild channel, so only your guild gets them. Nothing leaves the game.
 
 ## Something broke
 
-Leave a comment on the addon's CurseForge page, or open an issue in this repository. Say what you were doing, and include the error text and the version number from the AddOns list.
+Leave a comment on the addon's [CurseForge page](https://www.curseforge.com/wow/addons/yourguild), or open an issue in this repository. Say what you were doing, and include the error text and the version number from the AddOns list.
 
 ## Work on it
 

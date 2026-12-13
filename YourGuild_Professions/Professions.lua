@@ -7,11 +7,13 @@ local NAME, DOMAIN = "professions", "prof"
 local REBUILD_DELAY, SCAN_DELAY = 0.5, 0.5
 
 local rebuildPending, rosterPending, namesPending, scanTimer
+local built -- the store the index was last built from
 
 local function rebuild()
 	rebuildPending = false
 	-- A failed rebuild must not leave a half-built index: Index.Rebuild swaps its tables in only on success.
-	local ok, err = pcall(Index.Rebuild, ns.DB.Store(DOMAIN), ns.Roster, ns.Alts)
+	local store = ns.DB.Store(DOMAIN)
+	local ok, err = pcall(Index.Rebuild, store, ns.Roster, ns.Alts)
 	if not ok then
 		local handler = geterrorhandler and geterrorhandler()
 		if handler then
@@ -19,6 +21,7 @@ local function rebuild()
 		end
 		return
 	end
+	built = store
 	Page.Refresh()
 end
 
@@ -55,13 +58,17 @@ local function onListUpdate()
 	end)
 end
 
--- A roster change leaves the store alone: refresh the roster-only browse rows and the visible page. Deferred like
--- rebuild, so other roster listeners (the alts index) have run first.
+-- A roster change leaves the store alone: refresh the roster-only browse rows and the visible page. Another guild has
+-- another store, though, and at login the guild's name can arrive after the first rebuild. Deferred like rebuild, so other
+-- roster listeners (the alts index) have run first.
 ns.Roster.OnChange(function()
 	if not rosterPending and Core:IsEnabled(NAME) then
 		rosterPending = true
 		C_Timer.After(REBUILD_DELAY, function()
 			rosterPending = false
+			if ns.DB.Store(DOMAIN) ~= built then
+				return rebuild()
+			end
 			Index.RefreshRoster(ns.Roster)
 			Page.Refresh()
 		end)
@@ -76,6 +83,12 @@ Index.OnNamesLoaded(function()
 			namesPending = false
 			Page.Refresh()
 		end)
+	end
+end)
+
+ns.Crafters.OnChange(function()
+	if Core:IsEnabled(NAME) then
+		Page.Refresh()
 	end
 end)
 

@@ -81,6 +81,30 @@ local function drawSelected(row, on)
 	end
 end
 
+-- The guild's tabard, which marks a guild crafter: the banner and emblem of the game's own guild button, at 5/8 its size.
+local TABARD_W, TABARD_H = 20, 25
+local function makeTabard(row)
+	local tabard = CreateFrame("Frame", nil, row)
+	tabard:SetSize(TABARD_W, TABARD_H)
+	tabard.banner = tabard:CreateTexture(nil, "ARTWORK")
+	tabard.banner:SetAllPoints()
+	tabard.banner:SetAtlas("UI-HUD-MicroMenu-GuildCommunities-GuildColor-Up")
+	tabard.emblem = tabard:CreateTexture(nil, "OVERLAY")
+	tabard.emblem:SetSize(8, 9)
+	tabard.emblem:SetPoint("CENTER", tabard, "CENTER", 0, 1)
+	tabard:Hide()
+	row.tabard = tabard
+end
+
+-- Right after the text row.name has now, or at max for a longer one. A guild without a tabard gets the game's plain one.
+local function showTabard(row, on, max)
+	row.tabard:SetShown(on)
+	if on then
+		row.tabard:SetPoint("LEFT", row.name, "LEFT", math.min(row.name:GetStringWidth() or 0, max or math.huge), 0)
+		SetSmallGuildTabardTextures("player", row.tabard.emblem, row.tabard.banner)
+	end
+end
+
 -- A one-line edit box and its grey hint; the caller sizes and places it, and hides the hint once there is text.
 local function makeBox(parent, hintText)
 	local skinned = UI.Skinned()
@@ -173,21 +197,22 @@ end
 
 function UI.Toast(text)
 	if not toast then
-		toast = CreateFrame("Frame", nil, UIParent, not UI.Skinned() and "InsetFrameTemplate" or nil)
-		toast:SetSize(420, 52)
-		toast:SetPoint("TOP", UIParent, "TOP", 0, -80) -- just above the welcome prompt
-		toast:SetFrameStrata("FULLSCREEN_DIALOG") -- over a settings window
-		UI.Skin("Shell", toast)
-		local body = CreateFrame("Frame", nil, toast) -- the skin fades what is put on the panel itself
+		local frame = CreateFrame("Frame", nil, UIParent, not UI.Skinned() and "InsetFrameTemplate" or nil)
+		frame:Hide()
+		frame:SetSize(420, 52)
+		frame:SetPoint("TOP", UIParent, "TOP", 0, -80) -- just above the welcome prompt
+		frame:SetFrameStrata("FULLSCREEN_DIALOG") -- over a settings window
+		UI.Skin("Shell", frame)
+		local body = CreateFrame("Frame", nil, frame) -- the skin fades what is put on the panel itself
 		body:SetAllPoints()
-		toast.text = makeText(body, "GameFontNormal", 1, 0.82, 0)
-		toast.text:SetPoint("TOPLEFT", body, "TOPLEFT", 14, -8)
-		toast.text:SetPoint("BOTTOMRIGHT", body, "BOTTOMRIGHT", -14, 8)
-		toast.text:SetJustifyH("CENTER")
-		toast.text:SetWordWrap(true)
-		toast:Hide()
-		toast:RegisterEvent("PLAYER_REGEN_ENABLED")
-		toast:SetScript("OnEvent", nextToast)
+		frame.text = makeText(body, "GameFontNormal", 1, 0.82, 0)
+		frame.text:SetPoint("TOPLEFT", body, "TOPLEFT", 14, -8)
+		frame.text:SetPoint("BOTTOMRIGHT", body, "BOTTOMRIGHT", -14, 8)
+		frame.text:SetJustifyH("CENTER")
+		frame.text:SetWordWrap(true)
+		frame:RegisterEvent("PLAYER_REGEN_ENABLED")
+		frame:SetScript("OnEvent", nextToast)
+		toast = frame -- kept only once it is whole, as a skin can fail half way
 	end
 	toasts[#toasts + 1] = text
 	nextToast()
@@ -217,6 +242,8 @@ end
 
 UI.Widgets = {
 	ICON_X = ICON_X,
+	TABARD_W = TABARD_W,
+	TABARD_GAP = "|TInterface\\Common\\spacer:1:" .. TABARD_W .. "|t", -- room for the tabard in a text that goes on after it
 	WHITE = { 1, 1, 1 },
 	GREY = { 0.5, 0.5, 0.5 },
 	DOT = { online = { 0.2, 0.9, 0.2 }, alt = { 0.95, 0.8, 0.2 }, offline = { 0.5, 0.5, 0.5 } },
@@ -226,6 +253,8 @@ UI.Widgets = {
 	makeButton = makeButton,
 	makeIcon = makeIcon,
 	makePanel = makePanel,
+	makeTabard = makeTabard,
 	makeText = makeText,
 	makeTextFields = makeTextFields,
+	showTabard = showTabard,
 }

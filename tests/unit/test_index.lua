@@ -148,6 +148,15 @@ return {
 		t.eq(Index.ItemName(555), "Thread")
 		t.eq(#env.requests, fired, "and not again once it is there")
 	end,
+	test_names_asked_for_before_the_first_rebuild = function(t)
+		local env = base()
+		local Index, roster, alts = boot(t, env)
+		env.ns.Prof.Catalog = { [164] = { 4, 104, 7, 60, "" } }
+		Index.LoadNames() -- the page opened before there was an index
+		t.eq(#env.requests, 0)
+		Index.Rebuild({}, roster, alts)
+		t.eq(table.concat(env.requests, ","), "104", "are asked for once there is one")
+	end,
 	test_item_and_recipe_name_match = function(t)
 		local env = base()
 		local Index, roster, alts = boot(t, env)
@@ -219,6 +228,9 @@ return {
 		Index.Rebuild({ a = rec({ [164] = { [1] = 100, [2] = 101 } }) }, roster, alts)
 		Index.Rebuild({ a = rec({ [164] = { [1] = 100, [2] = 101 } }) }, roster, alts)
 		t.eq(#env.requests, 2, "one request per item id")
+		env.frame.onEvent(env.frame, "ITEM_DATA_LOAD_RESULT", 100, false)
+		Index.LoadNames()
+		t.eq(#env.requests, 3, "a failed one is asked for again")
 		t.eq(#Index.List("mithril"), 0)
 		env.items[100], env.items[101] = "Mithril Bracers", "Mithril Belt"
 		env.frame.onEvent(env.frame, "ITEM_DATA_LOAD_RESULT", 100, true)
@@ -398,6 +410,7 @@ return {
 		store.a = nil
 		Index.RefreshRoster(roster)
 		t.eq(#Index.ByProfession()[164], 2, "a record purged since the rebuild drops its row")
+		t.eq(Index.Stats()[164], nil, "and its recipes no longer count as known")
 	end,
 	test_ts_read_at_render = function(t)
 		local env = base()

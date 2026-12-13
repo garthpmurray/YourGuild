@@ -86,6 +86,11 @@ function Log.Update()
 	return joined, left, watching
 end
 
+-- We stopped looking (switched off, or out of the guild): what the next read finds may be hours old.
+function Log.Pause()
+	seenKey = nil
+end
+
 -- Newest first.
 function Log.Entries()
 	local g, out = guild(), {}

@@ -174,7 +174,7 @@ end
 
 local function login()
 	loggedIn = true
-	for _, key in ipairs({ "Comm", "Roster", "Alts", "SyncWiring", "UI" }) do
+	for _, key in ipairs({ "Comm", "Roster", "Alts", "Crafters", "SyncWiring", "UI" }) do
 		local mod = ns[key]
 		if type(mod) == "table" and type(mod.Init) == "function" then
 			mod.Init()

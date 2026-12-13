@@ -32,7 +32,7 @@ function YourGuild_OnAddonCompartmentClick()
 	UI.Toggle()
 end
 
-LibStub("LibDataBroker-1.1"):NewDataObject(addonName, {
+local launcher = LibStub("LibDataBroker-1.1"):NewDataObject(addonName, {
 	type = "launcher",
 	icon = UI.ICON,
 	label = L.ADDON_TITLE,
@@ -44,6 +44,31 @@ LibStub("LibDataBroker-1.1"):NewDataObject(addonName, {
 		tooltip:AddLine(L.LAUNCHER_HINT)
 	end,
 })
+
+local minimapIcon = LibStub("LibDBIcon-1.0")
+
+-- Needs the saved variables, so UI.Init calls it at login.
+function UI.AttachMinimapIcon()
+	if not minimapIcon:IsRegistered(addonName) then
+		minimapIcon:Register(addonName, launcher, ns.DB.Root().settings.minimap)
+	end
+end
+
+-- A settings row, as UI.SettingGroups has them.
+UI.MINIMAP_ROW = {
+	L.MINIMAP_ICON,
+	function()
+		return not ns.DB.Root().settings.minimap.hide
+	end,
+	function(on)
+		ns.DB.Root().settings.minimap.hide = not on
+		if on then
+			minimapIcon:Show(addonName)
+		else
+			minimapIcon:Hide(addonName)
+		end
+	end,
+}
 
 -- Guild window side tab. Blizzard's tabs (Blizzard_Communities/CommunitiesFrame.xml) are CheckButtons on
 -- RightSideTabTemplate, a plain template; CommunitiesFrameTabTemplate adds SetDisplayMode, so we avoid it.

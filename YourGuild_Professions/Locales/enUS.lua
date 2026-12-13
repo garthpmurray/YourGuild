@@ -40,7 +40,6 @@ ns.L = setmetatable({
 	UPDATED_FMT = "updated %s ago",
 	MAY_CRAFT_FMT = "May be able to craft: %s",
 	MAY_CRAFT_MORE_FMT = "%s and %d more",
-	PROFESSION_FMT = "Profession %d",
 	UNKNOWN_MEMBER = "Unknown",
 	CRAFTED_BY = "Crafted by",
 	MORE_FMT = "and %d more",

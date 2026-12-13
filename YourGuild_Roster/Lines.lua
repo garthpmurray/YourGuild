@@ -43,8 +43,8 @@ local SORTS = {
 }
 Lines.DESCENDS = { level = true } -- what the first click on a heading gives: the highest level, but A before Z
 
--- show = "all", "online" or a rank index. Everyone keeps a player's characters together; the others only list the
--- characters that fit.
+-- show = "all", "online" or a rank index. Everyone lists all of a player's characters, Online those who are on and the
+-- main they belong to, and a rank only the characters that have it.
 local function fits(m, show)
 	return show == "all" or (show == "online" and m.online) or m.rankIndex == show
 end
@@ -88,13 +88,16 @@ function Lines.Members(opts)
 	for _, guid in ipairs(guids) do
 		if not placed[guid] then
 			local group, main = family(guid)
-			local found, lines, withMain = false, {}, false
+			local found, lines, withMain, around = false, {}, false, false
+			for _, g in ipairs(group) do
+				around = around or ns.Roster.Get(g).online
+			end
 			for _, g in ipairs(group) do
 				if not placed[g] then
 					placed[g] = true
 					local m = ns.Roster.Get(g)
 					found = found or matches(m, query)
-					if fits(m, show) then
+					if fits(m, show) or (show == "online" and g == main and around and not apart) then
 						withMain = not apart and (withMain or g == main)
 						lines[#lines + 1] = {
 							kind = "member",
@@ -102,7 +105,7 @@ function Lines.Members(opts)
 							member = m,
 							alt = g ~= main and withMain,
 							of = g ~= main and not withMain and ns.Roster.Get(main).name or nil,
-							alts = g == main and #group - 1 or 0,
+							around = around, -- the player is on, with whichever character
 						}
 					end
 				end
@@ -138,7 +141,7 @@ function Lines.Members(opts)
 		end
 	end
 	if #out == 0 then
-		out[1] = { kind = "note", text = #guids == 0 and L.NO_ROSTER or L.NO_MEMBER }
+		out[1] = { kind = "note", text = not IsInGuild() and L.NO_GUILD or #guids == 0 and L.NO_ROSTER or L.NO_MEMBER }
 	end
 	return out
 end
@@ -186,7 +189,7 @@ function Lines.History()
 		}
 	end
 	if #out == 0 then
-		out[1] = { kind = "note", text = L.NO_HISTORY }
+		out[1] = { kind = "note", text = IsInGuild() and L.NO_HISTORY or L.NO_GUILD }
 	end
 	return out
 end
@@ -217,6 +220,7 @@ function Lines.Facts(guid)
 		end
 	end
 	add(L.PROFESSIONS, table.concat(profs, ", "))
+	add(L.GUILD_CRAFTER, ns.Crafters.Names(guid))
 	for _, entry in ipairs(ns.Members.Log.Entries()) do
 		if entry.guid == guid and entry.kind == "joined" then
 			add(L.JOINED_ON, L.AGO_FMT:format(ns.Age(GetServerTime() - entry.at)))

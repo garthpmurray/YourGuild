@@ -97,9 +97,15 @@ function Panel.Build(parent, on)
 	local half = (Panel.WIDTH - 2 * PAD - 8) / 2
 	local whisper = W.makeButton(body, L.WHISPER, half, 24, "Button")
 	whisper:SetPoint("BOTTOMLEFT", body, "BOTTOMLEFT", PAD, PAD)
+	-- As the game's own reply key does it: SendTell has to guess where the name ends, and takes the first word typed after a
+	-- name without a surname for one.
 	whisper:SetScript("OnClick", function()
-		ChatFrameUtil.SendTell(ns.Roster.Get(panel.guid).name)
+		local box = ChatFrameUtil.ChooseBoxForSend()
+		box:SetTellTarget(ns.Roster.Get(panel.guid).name)
+		box:SetChatType("WHISPER")
+		ChatFrameUtil.OpenChat("", box.chatFrame)
 	end)
+	panel.whisper = whisper
 	local invite = W.makeButton(body, L.INVITE, half, 24, "Button")
 	invite:SetPoint("BOTTOMRIGHT", body, "BOTTOMRIGHT", -PAD, PAD)
 	invite:SetScript("OnClick", function()

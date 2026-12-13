@@ -1,0 +1,301 @@
+-- Who the officers chose as guild crafters: one client of Crafters on a fake roster, store and sync wiring.
+-- Rank 0 is the guild master, 1 the officers, 2 everyone else.
+local function boot(t, me, members)
+	local env =
+		{ me = me, members = members, now = 1000, complete = true, store = {}, prof = {}, toasts = {}, fired = 0 }
+	local db = { told = {} }
+	local ns = t.load({ "YourGuild/Locales/enUS.lua", "YourGuild/Core/Codec.lua", "YourGuild/Core/Domains.lua" }, {
+		issecretvalue = function()
+			return false
+		end,
+	})
+	t.load({ "YourGuild/Core/Sync.lua" }, nil, ns)
+	ns.DB = {
+		Store = function(domain)
+			return domain == "prof" and env.prof or env.store
+		end,
+	}
+	ns.Roster = {
+		Get = function(guid)
+			return env.members[guid]
+		end,
+		IsComplete = function()
+			return env.complete
+		end,
+		OnChange = function(fn)
+			env.rosterChanged = fn
+		end,
+	}
+	ns.UI = {
+		Toast = function(text)
+			env.toasts[#env.toasts + 1] = text
+		end,
+	}
+	ns.Core = {
+		RegisterModule = function(_, _, spec)
+			env.spec = spec
+		end,
+		ModuleDB = function()
+			return db
+		end,
+	}
+	ns.SyncWiring = {
+		Refresh = function() -- what the engine's SetOwn does: equal contents are not published again
+			local data = env.spec.sync.collect()
+			local own = env.store[env.me]
+			local h = data and ns.Sync.Hash(data)
+			if data and not (own and own.h == h) then
+				env.store[env.me] = { ts = env.now, h = h, data = data }
+				env.published = (env.published or 0) + 1
+			end
+		end,
+	}
+	t.load({ "YourGuild/Core/Crafters.lua" }, {
+		issecretvalue = function(v)
+			return env.secret ~= nil and v == env.secret
+		end,
+		UnitGUID = function()
+			return env.me
+		end,
+		GetServerTime = function()
+			return env.now
+		end,
+		C_GuildInfo = {
+			GuildControlGetRankFlags = function(order)
+				return { [22] = order == 2 }
+			end,
+		},
+		C_TradeSkillUI = {
+			GetTradeSkillDisplayName = function(line)
+				return ({ [197] = "Tailoring", [185] = "Cooking", [171] = "Alchemy" })[line]
+			end,
+		},
+		Menu = {
+			ModifyMenu = function(tag, fn)
+				env.tag, env.menu = tag, fn
+			end,
+		},
+	}, ns)
+	ns.Crafters.OnChange(function()
+		env.fired = env.fired + 1
+	end)
+	ns.Crafters.Init()
+	-- A record arriving from a guildmate.
+	function env.receive(owner, data)
+		env.store[owner] = { ts = env.now, h = ns.Sync.Hash(data), data = data }
+		env.spec.sync.apply(owner, data, env.now)
+	end
+	return ns.Crafters, env, ns
+end
+
+local function guild()
+	return {
+		GM = { name = "Gil", rankIndex = 0 },
+		O1 = { name = "Ann", rankIndex = 1 },
+		O2 = { name = "Bo", rankIndex = 1 },
+		M1 = { name = "Cy", rankIndex = 2, profs = { 197 } },
+		M2 = { name = "Di", rankIndex = 2 },
+	}
+end
+
+local function choice(line, guid, on, at)
+	return { c = { [line] = { [guid] = { on = on, at = at } } } }
+end
+
+return {
+	test_who_is_an_officer = function(t)
+		local C, env = boot(t, "M1", guild())
+		t.ok(C.IsOfficer("GM"), "the guild master, whatever the rank's flags")
+		t.ok(C.IsOfficer("O1"))
+		t.ok(not C.IsOfficer("M1"))
+		t.ok(not C.IsOfficer("NOBODY"))
+		t.ok(not C.IsOfficer(nil))
+		env.members.M2.rankIndex = nil
+		t.ok(not C.IsOfficer("M2"), "an unreadable rank")
+	end,
+
+	test_set_and_clear = function(t)
+		local C, env = boot(t, "O1", guild())
+		C.Set("M1", 197, true)
+		C.Set("M2", 197, true)
+		C.Set("M1", 185, true)
+		t.ok(C.Is("M1", 197) and C.Is("M2", 197), "a profession can have several")
+		t.ok(not C.Is("M2", 185))
+		t.eq(C.Names("M1"), "Cooking, Tailoring")
+		t.eq(C.Names("GM"), "")
+		t.eq(env.fired, 3, "the pages hear of each")
+		C.Set("M1", 197, false)
+		t.ok(not C.Is("M1", 197), "undone in the same second")
+		t.ok(C.Is("M2", 197), "the other stays")
+	end,
+
+	test_only_officers_choose = function(t)
+		local C, env = boot(t, "M1", guild())
+		C.Set("M1", 197, true)
+		t.ok(not C.Is("M1", 197))
+		t.eq(env.published, nil)
+		env.receive("M2", choice(197, "M2", true, 900))
+		t.ok(not C.Is("M2", 197), "a record from someone who is no officer")
+		env.receive("O1", choice(197, "M2", true, 900))
+		t.ok(C.Is("M2", 197))
+		t.eq(env.published, nil, "members only read")
+		env.members.O1.rankIndex = 2
+		env.rosterChanged()
+		t.ok(not C.Is("M2", 197), "demoted, and nobody else had a copy")
+	end,
+
+	test_newest_choice_wins = function(t)
+		local C, env = boot(t, "M1", guild())
+		env.receive("O1", choice(197, "M1", true, 900))
+		env.receive("O2", choice(197, "M1", false, 800))
+		t.ok(C.Is("M1", 197), "an older removal")
+		env.receive("O2", choice(197, "M1", false, 900))
+		t.ok(not C.Is("M1", 197), "a tie goes to the removal")
+		env.receive("O1", choice(197, "M1", true, 901))
+		t.ok(C.Is("M1", 197))
+		env.receive("O2", choice(197, "M1", false, env.now + 601))
+		t.ok(C.Is("M1", 197), "a time far ahead of ours is ignored")
+	end,
+
+	test_choice_outlives_its_officer = function(t)
+		local C, env = boot(t, "O2", guild())
+		env.receive("O1", choice(197, "M1", true, 900))
+		t.eq(env.store.O2.data.c[197].M1.at, 900, "taken over as it was")
+		env.members.O1, env.store.O1 = nil, nil
+		env.rosterChanged()
+		t.ok(C.Is("M1", 197))
+	end,
+
+	test_officers_settle = function(t)
+		local members = guild()
+		local A, a = boot(t, "O1", members)
+		local B, b = boot(t, "O2", members)
+		A.Set("M1", 197, true)
+		B.Set("M2", 185, true)
+		for _ = 1, 3 do
+			b.receive("O1", a.store.O1.data)
+			a.receive("O2", b.store.O2.data)
+		end
+		t.eq(a.store.O1.h, b.store.O2.h, "both hold the same")
+		t.ok(A.Is("M2", 185) and B.Is("M1", 197))
+		t.eq(a.published, 2)
+		t.eq(b.published, 2, "and go quiet")
+	end,
+
+	test_members_who_left_are_dropped = function(t)
+		local C, env = boot(t, "O1", guild())
+		C.Set("M1", 197, true)
+		C.Set("M2", 197, true)
+		env.members.M1 = nil
+		t.ok(not C.Is("M1", 197))
+		env.complete = false
+		env.rosterChanged()
+		t.ok(env.store.O1.data.c[197].M1, "not on a roster we could only read in part")
+		env.complete = true
+		env.rosterChanged()
+		t.eq(env.store.O1.data.c[197].M1, nil)
+		t.ok(env.store.O1.data.c[197].M2)
+	end,
+
+	test_validate = function(t)
+		local _, env, ns = boot(t, "M1", guild())
+		local ok = env.spec.sync.validate
+		t.ok(ok(choice(197, "M1", true, 900)))
+		t.ok(not ok({}), "no choices table")
+		t.ok(not ok({ c = {}, x = 1 }), "an extra field")
+		t.ok(not ok({ c = { [197] = 5 } }))
+		t.ok(not ok({ c = { [197] = {} } }), "a profession with no one")
+		t.ok(not ok(choice("197", "M1", true, 900)))
+		t.ok(not ok(choice(197, 5, true, 900)))
+		t.ok(not ok(choice(197, ("x"):rep(41), true, 900)))
+		t.ok(not ok(choice(197, "M1", 1, 900)))
+		t.ok(not ok(choice(197, "M1", true, -1)))
+		t.ok(not ok(choice(197, "M1", true, 0 / 0)))
+		t.ok(not ok({ c = { [197] = { M1 = { on = true, at = 900, x = 1 } } } }))
+		local big = { c = { [197] = {} } }
+		for i = 1, 200 do
+			big.c[197][("%040d"):format(i)] = { on = true, at = 1800000000 + i }
+		end
+		t.ok(ok(big))
+		local LS = t.lib(ns.LIBSERIALIZE)
+		t.ok(#LS:SerializeEx({ stable = true }, big) <= ns.Sync.MAX_RECORD, "a full record fits")
+		big.c[197].M1 = { on = true, at = 900 }
+		t.ok(not ok(big), "one too many")
+	end,
+
+	test_newest_are_kept_when_full = function(t)
+		local C, env = boot(t, "O1", guild())
+		local c = {}
+		for i = 1, 200 do
+			local guid = "P" .. i
+			env.members[guid] = { name = guid, rankIndex = 2 }
+			c[guid] = { on = true, at = 100 + i }
+		end
+		env.receive("O2", { c = { [197] = c } })
+		C.Set("M1", 197, true)
+		local mine = env.store.O1.data
+		t.ok(env.spec.sync.validate(mine), "guildmates will accept it")
+		t.ok(mine.c[197].M1)
+		t.eq(mine.c[197].P1, nil, "the oldest made room")
+	end,
+
+	test_notice = function(t)
+		local _, env = boot(t, "M1", guild())
+		env.receive("O1", choice(197, "M2", true, 900))
+		t.eq(#env.toasts, 0, "someone else")
+		env.receive("O1", choice(197, "M1", true, 901))
+		t.eq(#env.toasts, 1)
+		t.ok(env.toasts[1]:find("Tailoring", 1, true))
+		env.receive("O2", choice(197, "M1", true, 901))
+		env.rosterChanged()
+		t.eq(#env.toasts, 1, "told once")
+		env.receive("O1", choice(197, "M1", false, 902))
+		t.eq(#env.toasts, 1, "not told of a removal")
+		env.receive("O1", choice(197, "M1", true, 903))
+		t.eq(#env.toasts, 2, "chosen again")
+	end,
+
+	test_no_notice_for_your_own_choice = function(t)
+		local C, env = boot(t, "O1", guild())
+		C.Set("O1", 197, true)
+		env.rosterChanged()
+		t.eq(#env.toasts, 0)
+	end,
+
+	test_menu = function(t)
+		local members = guild()
+		local C, env = boot(t, "O1", members)
+		env.prof.M1 = { data = { p = { [185] = { r = 1, m = 75 } }, k = {} } }
+		local function open(context)
+			local boxes = {}
+			env.menu(nil, {
+				CreateDivider = function() end,
+				CreateButton = function()
+					return {
+						CreateCheckbox = function(_, text, get, set)
+							boxes[#boxes + 1] = { text = text, get = get, set = set }
+						end,
+					}
+				end,
+			}, context)
+			return boxes
+		end
+		t.eq(env.tag, "MENU_UNIT_COMMUNITIES_GUILD_MEMBER")
+		local boxes = open({ guid = "M1" })
+		t.eq(#boxes, 2, "the roster's professions and those they share")
+		t.eq(boxes[1].text .. boxes[2].text, "CookingTailoring")
+		boxes[2].set()
+		t.ok(boxes[2].get() and C.Is("M1", 197))
+		members.M1.profs = {}
+		t.eq(#open({ guid = "M1" }), 2, "one they were chosen for can still be undone")
+		boxes[2].set()
+		t.ok(not C.Is("M1", 197))
+		t.eq(#open({ guid = "M2" }), 0, "no known professions")
+		t.eq(#open({ guid = "NOBODY" }), 0)
+		t.eq(#open({}), 0)
+		env.secret = "M1"
+		t.eq(#open({ guid = "M1" }), 0, "a secret guid")
+		env.secret, env.me = nil, "M2"
+		t.eq(#open({ guid = "M1" }), 0, "members get no menu")
+	end,
+}

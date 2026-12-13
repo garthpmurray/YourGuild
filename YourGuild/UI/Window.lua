@@ -62,8 +62,14 @@ local function onEvent(self, event)
 	end
 end
 
--- shortcut: does not scroll; two features fill two thirds of the page. Put it in a scroll frame when a third comes.
-local function buildSettings(parent)
+local SETTINGS_STEP = 60 -- how far the wheel moves the settings
+local function buildSettings(container)
+	local scroll, parent = UI.ScrollFrame(container, SETTINGS_STEP)
+	scroll:SetPoint("TOPLEFT")
+	scroll:SetPoint("BOTTOMRIGHT", -UI.ScrollBarRoom(), 0)
+	scroll:HookScript("OnSizeChanged", function(_, width)
+		parent:SetWidth(width)
+	end)
 	local checks, y = {}, -8
 	local function heading(text)
 		local label = parent:CreateFontString(nil, "ARTWORK", "GameFontNormalLarge")
@@ -103,6 +109,7 @@ local function buildSettings(parent)
 		end
 		y = y - 12
 	end
+	parent:SetHeight(-y)
 	return function()
 		for _, c in ipairs(checks) do
 			c[1]:SetChecked(c[2]())
@@ -383,6 +390,7 @@ function Window.Show(key)
 		return
 	end
 	frame:Show()
+	frame:Raise() -- OnShow does not run when it was open already, behind the game's window whose button was clicked
 	local last = (current == "settings" or ns.Core:IsEnabled(current)) and current
 	local view = showPage(key or last or firstPage())
 	if view and view.Focus then

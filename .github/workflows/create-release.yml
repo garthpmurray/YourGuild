@@ -46,9 +46,16 @@ jobs:
         id: tag
         if: steps.find.outputs.bump
         env:
+          GH_TOKEN: ${{ github.token }}
           BUMP: ${{ steps.find.outputs.bump }}
         run: |
           set -euo pipefail
+          version=$(scripts/version.sh)
+          if [[ $(git log -1 --format=%s) == "release: $version" ]] && ! gh release view "v$version" >/dev/null; then
+            echo "v$version is tagged but was never published: publishing it." # a rerun after the next step failed
+            echo "version=$version" >>"$GITHUB_OUTPUT"
+            exit 0
+          fi
           version=$(scripts/bump-version.sh "$BUMP")
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"

@@ -752,7 +752,11 @@ local function gear_from_settings()
 	local function settingsShown()
 		for _, made in ipairs(seen.made) do
 			if made[1] == "UICheckButtonTemplate" then
-				return made[3]:IsShown()
+				local f = made[3] -- on the part that scrolls; showing means every frame up to the window shows
+				while f ~= env.YourGuildFrame and f:IsShown() do
+					f = f.__parent
+				end
+				return f:IsShown()
 			end
 		end
 		return false
@@ -1368,6 +1372,20 @@ local function professions_page()
 	check(rebuilds == 0, "a roster change or an unchanged rescan does not rebuild the index")
 	ns.Prof.Index.Rebuild = realRebuild
 
+	local function makers()
+		return #(ns.Prof.Index.CraftersFor(100) or {})
+	end
+	local members = guild.members
+	check(makers() == 2, "the index knows who makes an item")
+	fakeGuild(nil)
+	refreshRoster()
+	flushTimers("no guild name")
+	check(makers() == 0, "without a guild it knows nobody")
+	fakeGuild("Hearthfolk", members)
+	refreshRoster()
+	flushTimers("guild name arrives")
+	check(makers() == 2, "once the guild's name is known it reads that guild's records")
+
 	ns.UI.Window.Reset()
 	ns.UI.Init()
 	local seen = watchWindow()
@@ -1421,6 +1439,31 @@ local function professions_page()
 		ba.__scripts.OnClick(ba)
 	end
 	check(tells[2] == "Third Alt", "whisper to an alt's offline owner targets the online character")
+
+	local realIs, realNames = ns.Crafters.Is, ns.Crafters.Names
+	helpers.fake(ns.Crafters, "Is", function(guid, line)
+		return guid == P3 and line == 164
+	end)
+	helpers.fake(ns.Crafters, "Names", function()
+		return "Blacksmithing"
+	end)
+	local order = { view.panel.rows[1].line.guid, view.panel.rows[2].line.guid }
+	ns.Prof.Page.Refresh()
+	person = rowOf(view.panel, "guid", P3)
+	check(person.tabard:IsShown(), "a guild crafter has the guild's tabard")
+	check(not rowOf(view.panel, "guid", PEER).tabard:IsShown(), "and nobody else")
+	check(
+		view.panel.rows[1].line.guid == order[1] and view.panel.rows[2].line.guid == order[2],
+		"the tabard moves nobody up the list"
+	)
+	local tip
+	helpers.fake(env.GameTooltip, "SetText", function(_, text)
+		tip = text
+	end)
+	person.__scripts.OnEnter(person)
+	check(tip == "Guild crafter: Blacksmithing", "the mouse over them says what the tabard means")
+	ns.Crafters.Is, ns.Crafters.Names = realIs, realNames
+	ns.Prof.Page.Refresh()
 
 	guild.members[2].offline = true
 	refreshRoster()
@@ -2140,6 +2183,16 @@ local function full_catalog()
 	clickRow(view.reagents.rows[at])
 	view.SetFilter({ skillLine = 164 })
 	check(not back:IsShown(), "and is gone once you go somewhere else")
+	view.SetFilter({ query = "", recipeID = fromID })
+	clickRow(view.reagents.rows[at])
+	local box = view.Box()
+	box.GetText = function()
+		return "zz"
+	end
+	box.__scripts.OnTextChanged(box, true)
+	back.__scripts.OnClick(back)
+	check(view.State().query == "zz", "a click on it while the search is still waiting does nothing")
+	flushTimers("typing")
 	check(#view.professions:Lines() == 16, "every profession is listed, under three headings")
 	check(view.professions:Lines()[1].detail:find("^%d+ of 2209 recipes$") ~= nil, "All counts every recipe")
 	ns.UI.Window.Reset()
@@ -2387,6 +2440,73 @@ local function hooks()
 	first.button.__scripts.OnClick(first.button)
 	env.ChatFrameUtil = realTell
 	check(told == "Peer Two", "which whispers them")
+	local box, lines = strip.box, strip.list:Lines()
+	local function press(key)
+		box.__scripts.OnArrowPressed(box, key)
+	end
+	local function marked()
+		local at
+		for _, row in ipairs(strip.list.rows) do
+			if row:IsShown() and row.bar:IsShown() then
+				check(at == nil, "one result is marked")
+				at = row.line.entry.recipeID
+			end
+		end
+		return at
+	end
+	check(marked() == lines[1].entry.recipeID, "the first result is marked")
+	press("UP")
+	press("LEFT")
+	check(marked() == lines[1].entry.recipeID, "up stops at the top, and left and right are the box's own")
+	press("DOWN")
+	press("DOWN")
+	strip.search()
+	check(marked() == lines[3].entry.recipeID, "the arrows move the mark, and new data leaves it there")
+	for _ = 1, #lines do
+		press("DOWN")
+	end
+	check(marked() == lines[#lines].entry.recipeID, "down stops at the end, scrolled into view")
+	box.__scripts.OnEnterPressed(box)
+	check(calls[#calls][2].recipeID == lines[#lines].entry.recipeID, "Enter opens the marked one")
+	typed = "R01"
+	box.__scripts.OnTextChanged(box, true)
+	box.__scripts.OnEnterPressed(box)
+	check(calls[#calls][2].query == "R01", "right after typing, Enter searches first")
+	local count = #calls
+	typed = "nothing has this name"
+	box.__scripts.OnTextChanged(box, true)
+	box.__scripts.OnEnterPressed(box)
+	check(#calls == count, "and with no results it opens nothing")
+
+	-- a recipe of our own
+	local did = {}
+	local realIsMe = ns.Prof.Lines.IsMe
+	helpers.fake(ns.Prof.Lines, "IsMe", function()
+		return true
+	end)
+	helpers.fake(env.C_TradeSkillUI, "CloseTradeSkill", function()
+		did[#did + 1] = "close"
+	end)
+	helpers.fake(env.C_TradeSkillUI, "OpenRecipe", function(id)
+		did[#did + 1] = id
+	end)
+	typed = "R0"
+	box.__scripts.OnTextChanged(box, true)
+	box.__scripts.OnEnterPressed(box)
+	check(did[1] == "close" and did[2] == lines[1].entry.recipeID and #calls == count, "our own opens in Blizzard's")
+	helpers.fake(env, "InCombatLockdown", function()
+		return true
+	end)
+	typed = "R0"
+	box.__scripts.OnTextChanged(box, true)
+	box.__scripts.OnEnterPressed(box)
+	check(#did == 2 and #calls == count + 1, "but not in a fight")
+	helpers.fake(env, "InCombatLockdown", inCombat)
+	helpers.fake(ns.Prof.Lines, "IsMe", realIsMe)
+
+	typed = "R0"
+	box.__scripts.OnTextChanged(box, true)
+	flushTimers("strip typing again")
 	clickRow(strip.list.rows[3])
 	local opened = calls[#calls][2]
 	check(opened.query == "R0" and opened.recipeID == 3, "a click opens the window on that recipe")

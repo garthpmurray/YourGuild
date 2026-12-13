@@ -66,7 +66,7 @@ end
 -- Pending messages are keyed by sender, then id, so two senders reusing an id never mix.
 function Codec.NewReassembler(timeout)
 	timeout = timeout or 30
-	local pending = {} -- [sender][id] = { n, got, parts, t, seq }
+	local pending = {} -- [sender][id] = { n, got, parts, t = when its last chunk came, seq }
 	local seq = 0
 	local r = {}
 
@@ -114,6 +114,7 @@ function Codec.NewReassembler(timeout)
 			e.got = e.got + 1
 		end
 		e.parts[i] = part
+		e.t = now -- a long message can take longer than the timeout to send
 		if e.got < n then
 			return nil
 		end

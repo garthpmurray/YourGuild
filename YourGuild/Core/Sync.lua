@@ -93,8 +93,22 @@ local function held(D, o)
 	return r and r.ts or NONE
 end
 
+-- Anyone may ask, and say what they hold, but only a trusted sender can announce or pass on a record.
+local function trusted(D, guid)
+	return not D.trusts or D.trusts(guid)
+end
+
+-- Takes back our REC about o if it is still in the send queue, which can be minutes long when a newcomer needs everything.
+local function retract(D, o)
+	if D.out[o] then
+		D.out[o].cancel()
+		D.out[o] = nil
+	end
+end
+
 -- The only store writer: keeps the bucket index and cached bucket hashes in step.
 local function put(D, o, r)
+	retract(D, o)
 	local k = bucketOf(o)
 	D.store[o] = r
 	D.members[k][o] = r and true or nil
@@ -138,7 +152,7 @@ end
 local Engine = {}
 Engine.__index = Engine
 
--- opts = { self = guid, send = fn(msg), now = fn() -> seconds, after = fn(seconds, fn) -> cancel,
+-- opts = { self = guid, send = fn(msg) -> optional { waiting, cancel } as Comm.Send returns, now = fn() -> seconds, after = fn(seconds, fn) -> cancel,
 --   random = fn() -> float in [0, 1) (math.random works), onlineCount = optional fn() -> online guildmates }
 -- Without onlineCount the relay window assumes 1 online, i.e. 2-6 s.
 -- accept = optional fn(owner) -> bool: false drops ANN/BKT entries and RECs about that owner (e.g. not on the roster).
@@ -165,13 +179,14 @@ function Engine:AddDomain(name, spec)
 		store = spec.store,
 		onApply = spec.onApply,
 		validate = spec.validate, -- optional fn(data) -> bool, run before a received record is stored or relayed
+		trusts = spec.trusts, -- optional fn(guid) -> bool: whose word on this domain counts, for any owner's record
 		members = {}, -- [bucket] = { [owner] = true }
 		bh = {}, -- [bucket] = cached hash
 		want = {}, -- [owner] = newest ts heard of that we don't hold
 		pulls = {}, -- [owner] = true, waiting for the PULL timer
 		recs = {}, -- [owner] = cancel, pending REC
+		out = {}, -- [owner] = what send returned for our last REC
 		bkts = {}, -- [bucket] = cancel, pending BKT
-		dropped = {},
 		retried = {}, -- [owner] = want ts already retried once
 	}
 	for k = 1, BUCKETS do
@@ -210,15 +225,20 @@ function Engine:jitter(fn, lo, hi)
 	end
 end
 
--- One retry per wanted ts: if a pulled record still hasn't come once every relay has had its turn, pull again.
+-- One retry per wanted ts: if a pulled record still hasn't come once every relay has had its turn, pull again. After
+-- that nobody online has it (its owner logged off first, say): stop waiting, or we'd never relay the copy we do hold.
 function Engine:recheck(D, owners)
 	local wait = RELAY_REC_MAX + self.onlineCount() * RELAY_PER_ONLINE + 2
 	self:jitter(function()
 		for _, o in ipairs(owners) do
 			local w = D.want[o]
-			if w and w > held(D, o) and D.retried[o] ~= w then
-				D.retried[o] = w
-				self:want(D, o, w)
+			if w and w > held(D, o) and not D.pulls[o] then
+				if D.retried[o] ~= w then
+					D.retried[o] = w
+					self:want(D, o, w)
+				else
+					D.want[o] = nil
+				end
 			end
 		end
 	end, wait, wait)
@@ -259,9 +279,12 @@ function Engine:claim(D, ts, h)
 	self:publish(D, math.max(now, ts + 1), r.h, r.data)
 end
 
--- Asks for owner o's record at ts or newer, batched into one jittered PULL.
+-- Asks for owner o's record at ts or newer, batched into one jittered PULL. Our own only while we hold none (saved data
+-- lost, or another computer): a guildmate's copy is then the only one left.
 function Engine:want(D, o, ts)
-	if o == self.me or D.dropped[o] or ts <= held(D, o) or self:future(ts) or (self.accept and not self.accept(o)) then
+	if o == self.me and D.store[o] then
+		return
+	elseif ts <= held(D, o) or self:future(ts) or (self.accept and not self.accept(o)) then
 		return
 	end
 	D.want[o] = math.max(D.want[o] or NONE, ts)
@@ -291,7 +314,13 @@ end
 -- Sends our copy of o's record after a jitter, unless we know it is stale.
 function Engine:offer(D, o)
 	local r = D.store[o]
-	if not r or D.recs[o] or (D.want[o] or NONE) > r.ts then
+	if
+		not r
+		or not trusted(D, self.me)
+		or D.recs[o]
+		or (D.out[o] and D.out[o].waiting)
+		or (D.want[o] or NONE) > r.ts
+	then
 		return
 	end
 	local lo, hi = OWN_REC_MIN, OWN_REC_MAX
@@ -302,7 +331,7 @@ function Engine:offer(D, o)
 		D.recs[o] = nil
 		local cur = D.store[o]
 		if cur then
-			self.send({ t = "REC", d = D.name, o = o, ts = cur.ts, h = cur.h, data = cur.data })
+			D.out[o] = self.send({ t = "REC", d = D.name, o = o, ts = cur.ts, h = cur.h, data = cur.data })
 		end
 	end, lo, hi)
 end
@@ -311,13 +340,10 @@ local handle = {}
 
 function handle.ANN(E, D, sender, m)
 	local o = m.o
-	if type(o) ~= "string" or not isNum(m.ts) or type(m.h) ~= "string" then
+	if type(o) ~= "string" or not isNum(m.ts) or type(m.h) ~= "string" or not trusted(D, sender) then
 		return
-	elseif o == E.me then
+	elseif o == E.me and D.store[o] then
 		return E:claim(D, m.ts, m.h)
-	end
-	if sender == o then
-		D.dropped[o] = nil -- the owner itself is back (rejoined the guild)
 	end
 	E:want(D, o, m.ts)
 end
@@ -342,19 +368,21 @@ function handle.DIG(E, D, _, m)
 	end
 end
 
-function handle.BKT(E, D, _, m)
+function handle.BKT(E, D, sender, m)
 	local k, l = m.k, m.l
 	if type(k) ~= "number" or not D.members[k] or not listOk(l, strNum) then
 		return
 	end
-	if D.bkts[k] and listHash(l) == bucketHash(D, k) then
-		cancel(D.bkts, k)
-	end
-	if l[E.me] then
-		E:claim(D, l[E.me], nil)
-	end
-	for o, ts in pairs(l) do
-		E:want(D, o, ts)
+	if trusted(D, sender) then
+		if D.bkts[k] and listHash(l) == bucketHash(D, k) then
+			cancel(D.bkts, k)
+		end
+		if l[E.me] then
+			E:claim(D, l[E.me], nil)
+		end
+		for o, ts in pairs(l) do
+			E:want(D, o, ts)
+		end
 	end
 	for _, o in ipairs(sortedKeys(D.members[k])) do
 		if (l[o] or NONE) < D.store[o].ts then
@@ -380,11 +408,14 @@ function handle.PULL(E, D, _, m)
 	end
 end
 
-function handle.REC(E, D, _, m)
+function handle.REC(E, D, sender, m)
 	local o, ts, h, data = m.o, m.ts, m.h, m.data
+	if not trusted(D, sender) then
+		return
+	end
 	if type(o) ~= "string" or not isNum(ts) or type(h) ~= "string" or type(data) ~= "table" or E:future(ts) then
 		return
-	elseif o == E.me then
+	elseif o == E.me and D.store[o] then
 		return E:claim(D, ts, h)
 	end
 	if E.accept and not E.accept(o) then
@@ -397,11 +428,9 @@ function handle.REC(E, D, _, m)
 	if ts == mine then
 		if h == D.store[o].h then
 			cancel(D.recs, o) -- our copy is already out
+			retract(D, o)
 		end
 		return -- equal ts: keep ours
-	end
-	if D.dropped[o] then
-		return
 	end
 	local ok, s = pcall(LS.SerializeEx, LS, STABLE, data) -- a crafted payload could still fail to serialize
 	if not ok or #s > Sync.MAX_RECORD or hex(s) ~= h or (D.validate and not D.validate(data)) then
@@ -463,6 +492,7 @@ function Engine:Login()
 	end, LOGIN_DIG, LOGIN_DIG)
 end
 
+-- Forgets an owner who left. accept() is what keeps a relayed copy out, so one who comes back is welcome again.
 function Engine:Drop(owner)
 	for _, D in pairs(self.domains) do
 		if D.store[owner] then
@@ -470,7 +500,6 @@ function Engine:Drop(owner)
 		end
 		cancel(D.recs, owner)
 		D.want[owner], D.pulls[owner] = nil, nil
-		D.dropped[owner] = true
 	end
 end
 

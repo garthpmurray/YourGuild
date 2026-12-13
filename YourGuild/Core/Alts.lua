@@ -5,7 +5,7 @@ local addonName, ns = ... -- luacheck: ignore 211
 local Alts = {}
 ns.Alts = Alts
 
-local MAX_LINKS = 50
+local MAX_LINKS, MAX_GUID = 50, 40 -- per record
 
 local function chars()
 	return ns.DB.Root().account.chars
@@ -29,16 +29,32 @@ local function record()
 	end
 end
 
+local function validGuid(g)
+	return type(g) == "string" and #g <= MAX_GUID
+end
+
 local function validList(a)
-	if type(a) ~= "table" or #a > MAX_LINKS then
+	if type(a) ~= "table" then
 		return false
 	end
-	for _, g in ipairs(a) do
-		if type(g) ~= "string" then
+	local n = 0
+	for i, g in pairs(a) do
+		n = n + 1
+		if n > MAX_LINKS or type(i) ~= "number" or not validGuid(g) then
 			return false
 		end
 	end
-	return true
+	return n == #a -- no gaps
+end
+
+-- Sync's gate for a received record: exactly collect's shape.
+local function validate(data)
+	for key in pairs(data) do
+		if key ~= "a" and key ~= "m" then
+			return false
+		end
+	end
+	return validList(data.a) and (data.m == nil or validGuid(data.m))
 end
 
 local function collect()
@@ -53,6 +69,9 @@ local function collect()
 		end
 	end
 	table.sort(a)
+	for i = #a, MAX_LINKS + 1, -1 do -- deleted characters stay in the list, and guildmates refuse a longer one
+		a[i] = nil
+	end
 	local main = (ns.DB.Root().account.mains or {})[key]
 	local known = main and chars()[main]
 	return { a = a, m = known and known.guild == key and main or nil }
@@ -280,7 +299,13 @@ function Alts.SetMain(guid)
 end
 
 function Alts.Init()
-	ns.Roster.OnChange(invalidate)
+	ns.Roster.OnChange(function()
+		invalidate()
+		local c, key = chars()[UnitGUID("player")], ns.DB.GuildKey()
+		if c and key and c.guild ~= key then -- the guild's name can arrive after login
+			record()
+		end
+	end)
 	ns.Roster.OnDeparted(invalidate)
 	record()
 end
@@ -299,8 +324,6 @@ ns.Core:RegisterModule("alts", {
 		collect = collect,
 		-- Records are validated when the index is built; a new record just drops the index.
 		apply = invalidate,
-		validate = function(data)
-			return validList(data.a) and (data.m == nil or type(data.m) == "string")
-		end,
+		validate = validate,
 	},
 })

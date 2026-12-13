@@ -9,7 +9,8 @@ root="$(dirname "$0")/.."
 site=https://wow.curseforge.com
 forever=88568 # CurseForge's game version type for WoW Forever
 
-toc() { sed -n "s/^## $1: *\([0-9]*\).*/\1/p" "$root/YourGuild/YourGuild.toc"; }
+# From the zip, not the checkout: an older release may be for an older game version.
+toc() { unzip -p "$zip" YourGuild/YourGuild.toc | sed -n "s/^## $1: *\([0-9]*\).*/\1/p"; }
 project=$(toc X-Curse-Project-ID)
 interface=$(toc Interface)
 game=$((interface / 10000)).$((interface / 100 % 100)).$((interface % 100)) # 16001 is 1.60.1
@@ -33,4 +34,8 @@ result=$(curl -sS --fail-with-body -H "X-Api-Token: $CF_API_KEY" --form-string "
 	echo "CurseForge refused the upload: $result" >&2
 	exit 1
 }
-echo "Uploaded $version for WoW Forever $game as a beta: file $(jq -er .id <<<"$result")"
+file=$(jq -er .id <<<"$result") || {
+	echo "CurseForge's answer has no file id. Check the project's files before trying again: $result" >&2
+	exit 1
+}
+echo "Uploaded $version for WoW Forever $game as a beta: file $file"

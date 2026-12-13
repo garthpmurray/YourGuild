@@ -36,6 +36,11 @@ local function boot(t)
 			return guid == "ME" or guid == "MY-ALT"
 		end,
 	}
+	ns.Crafters = {
+		Names = function(guid)
+			return env.crafter == guid and "Tailoring" or ""
+		end,
+	}
 	local stubs = {
 		strtrim = function(s)
 			return (s:gsub("^%s+", ""):gsub("%s+$", ""))
@@ -45,6 +50,9 @@ local function boot(t)
 		end,
 		UnitGUID = function()
 			return "ME"
+		end,
+		IsInGuild = function()
+			return env.guild ~= nil
 		end,
 		issecretvalue = function()
 			return false
@@ -188,7 +196,7 @@ return {
 		family(env)
 		t.eq(order(M, {}), "Ann Zoe* Cy Bo", "players with someone online first, alts under their main")
 		local lines = M.Lines.Members({})
-		t.eq(lines[1].alts, 1, "a main says how many alts it has")
+		t.ok(lines[1].around and not lines[4].around, "a player is around when any of their characters is on")
 		t.ok(lines[2].last and not lines[1].last, "the branch ends at the last alt")
 		t.eq(order(M, { query = "zoe" }), "Ann Zoe*", "finding an alt shows the whole player")
 		t.eq(order(M, { query = "officer" }), "Ann Zoe*", "ranks are searched too")
@@ -220,8 +228,13 @@ return {
 	test_filters = function(t)
 		local M, env = boot(t)
 		family(env)
-		t.eq(order(M, { show = "online" }), "Cy Zoe", "only who is online")
-		local zoe = M.Lines.Members({ show = "online" })[2]
+		env.members.A3 = member("Yan", false, 30, "Member")
+		env.players.A = { "A", "A2", "A3" }
+		env.players.A2, env.players.A3 = env.players.A, env.players.A
+		t.eq(order(M, { show = "online" }), "Ann Zoe* Cy", "who is online, an alt under their main, no other alts")
+		t.eq(order(M, { show = "online", sort = "seen" }), "Cy Zoe", "by zone: only who is online")
+		env.members.A3, env.players = nil, { A = { "A", "A2" }, A2 = { "A", "A2" } }
+		local zoe = M.Lines.Members({ show = 2 })[2]
 		t.eq(zoe.of, "Ann", "an alt listed alone says whose it is")
 		t.ok(not zoe.alt, "and hangs on no branch")
 		t.eq(order(M, { show = 1 }), "Ann", "one rank")
@@ -240,13 +253,14 @@ return {
 		env.members.B.lastOnline, env.members.B.note, env.members.B.profs = 7200, "Ann's alt", { 197, 5 }
 		M.Log.Update()
 		env.now = env.now + 2 * 86400
+		env.crafter = "B"
 		local out = {}
 		for i, fact in ipairs(M.Lines.Facts("B")) do
 			out[i] = fact[1] .. "=" .. fact[2]
 		end
 		t.eq(
 			table.concat(out, "; "),
-			"Rank=Member; Last online=2h ago; Professions=Tailoring; Joined=2d ago; Note=Ann's alt",
+			"Rank=Member; Last online=2h ago; Professions=Tailoring; Guild crafter=Tailoring; Joined=2d ago; Note=Ann's alt",
 			"what is known, and nothing that isn't"
 		)
 	end,

@@ -55,6 +55,17 @@ fire("PLAYER_GUILD_UPDATE", "player")
 read()
 check(#toasts == 0 and M.Welcome.Prompt() == nil, "the members already here are not announced")
 
+local skin = ns.UI.Skin
+helpers.fake(ns.UI, "Skin", function(kind)
+	assert(kind ~= "Button", "skin fails")
+end)
+check(
+	not pcall(M.Welcome.Offer, { "Cy Marsh" }) and M.Welcome.Prompt() == nil,
+	"a prompt that fails half built is dropped"
+)
+helpers.fake(ns.UI, "Skin", skin)
+M.Welcome.Cancel()
+
 members[#members + 1] = { "Cy Marsh", "Player-1-00000004", "Initiate", 5 }
 read()
 local prompt = M.Welcome.Prompt()
@@ -109,6 +120,24 @@ over = false
 timers[3]()
 check(not prompt:IsShown() and #sent == 1, "then closes by itself and sends nothing")
 
+M.Welcome.Offer({ "Ed Holt" })
+helpers.fake(env, "InCombatLockdown", function()
+	return true
+end)
+local shown
+prompt.text.SetText = function(_, text) -- the fake client keeps no text
+	shown = text
+end
+M.Welcome.Offer({ "Cy Marsh" })
+check(shown == "Welcome to the guild, Ed Holt and Cy Marsh!", "a prompt already open in a fight takes new names")
+M.Welcome.Save(1, "Changed, {name}")
+prompt.send.__scripts.OnClick(prompt.send)
+check(#sent == 2 and sent[2][1] == shown, "a click sends exactly what the prompt shows")
+M.Welcome.Save(1, ns.L.WELCOME_DEFAULT)
+helpers.fake(env, "InCombatLockdown", function()
+	return false
+end)
+
 ns.DB.Store("alts")["Player-1-00000002"] = { ts = 1, h = "x", data = { a = { "Player-1-00000003" } } }
 table.remove(members, 2)
 read()
@@ -130,7 +159,7 @@ ns.Core:ModuleDB("roster").notices = false
 members[#members + 1] = { "Flo Birch", "Player-1-00000007", "Initiate", 5 }
 read()
 check(#toasts == 2 and not prompt:IsShown(), "both can be turned off")
-check(#sent == 1, "and none of it was sent to the guild")
+check(#sent == 2, "and none of it was sent to the guild")
 
 ns.UI.Open("roster")
 local view = ns.UI.BuildView("roster")
@@ -151,6 +180,24 @@ local guid = row.line.guid
 check(not view.panel.frame:IsShown(), "no player is open at first")
 click(row, "LeftButton")
 check(view.panel.frame:IsShown() and view.panel.guid == guid, "a click opens the player")
+local told
+local realChat = env.ChatFrameUtil
+env.ChatFrameUtil = {
+	ChooseBoxForSend = function()
+		return {
+			SetTellTarget = function(_, name)
+				told = name
+			end,
+			SetChatType = function() end,
+		}
+	end,
+	OpenChat = function(text)
+		told = told .. "|" .. text
+	end,
+}
+view.panel.whisper.__scripts.OnClick(view.panel.whisper)
+env.ChatFrameUtil = realChat
+check(told == row.line.member.name .. "|", "Whisper opens the chat box to them, with nothing in it")
 click(row, "LeftButton")
 check(not view.panel.frame:IsShown(), "a second click closes them")
 local menu
@@ -180,6 +227,48 @@ end)
 click(row, "RightButton")
 check(menu[1] == "FRIEND", "or the plain one when the guild's data isn't there")
 
+local function marked()
+	local out = {}
+	for _, r in ipairs(view.members.rows) do
+		if r:IsShown() and r.tabard:IsShown() then
+			out[#out + 1] = r.line.guid
+		end
+	end
+	return table.concat(out, " ")
+end
+local function crowns()
+	local n = 0
+	for _, r in ipairs(view.members.rows) do
+		n = n + (r:IsShown() and r.crown:IsShown() and 1 or 0)
+	end
+	return n
+end
+check(crowns() == 0, "members have no crown")
+ns.Crafters.Set(guid, 197, true)
+check(marked() == "", "members can't choose guild crafters")
+-- A list filed under Di Fenn, sent by Bo Reed.
+local function passOn()
+	local owner, data = "Player-1-00000005", { c = { [185] = { [ME] = { on = false, at = 1 } } } }
+	local msg = { t = "REC", d = "crafters", o = owner, ts = env.GetServerTime(), h = ns.Sync.Hash(data), data = data }
+	ns.SyncWiring.OnMessage("Bo Reed", msg)
+	return ns.DB.Store("crafters")[owner] ~= nil
+end
+check(not passOn(), "or pass them on")
+helpers.fake(env.C_GuildInfo, "GuildControlGetRankFlags", function()
+	return { [22] = true }
+end)
+read()
+check(crowns() == #view.members:Lines(), "a rank with officer rights has one, whatever it is called")
+ns.UI.Open("roster", { show = view.members:Lines()[1].member.rankIndex })
+check(crowns() == 0, "but not in the list of a single rank")
+ns.UI.Open("roster", { show = "all" })
+ns.Crafters.Set(guid, 197, true)
+check(marked() == guid, "an officer's choice puts the tabard beside the name at once")
+check(ns.DB.Store("crafters")[ME].data.c[197][guid].on, "and is saved to be shared")
+check(passOn(), "officers can pass them on")
+ns.Crafters.Set(guid, 197, false)
+check(marked() == "", "and undoing it takes it away")
+
 local level = view.headers.members.buttons[2]
 level.__scripts.OnClick(level)
 local first = view.members:Lines()[1].member.level
@@ -204,4 +293,25 @@ area.boxes[4].__scripts.OnTextChanged(area.boxes[4], true)
 check(M.Welcome.Saved()[4] == "Hello {name}", "and saved as they are typed")
 ns.Core:SetEnabled("roster", false)
 check(not prompt:IsShown(), "turning the feature off closes the prompt")
+members[#members + 1] = { "Hal Dunn", "Player-1-00000009", "Initiate", 5 }
+read()
+ns.Core:ModuleDB("roster").welcome = true
 ns.Core:SetEnabled("roster", true)
+check(M.Log.Entries()[1].name == "Hal Dunn", "who joined while it was off is found when it is back on")
+check(not prompt:IsShown(), "but not offered a late welcome")
+M.Welcome.Offer({ "Hal Dunn" })
+
+helpers.fake(env, "IsInGuild", function()
+	return false
+end)
+helpers.fake(env, "GetGuildInfo", function() end)
+fire("PLAYER_GUILD_UPDATE", "player")
+read()
+check(not prompt:IsShown(), "leaving the guild closes the prompt")
+view.SetFilter({ show = "all" })
+check(
+	view.members:Lines()[1].text == "You're not in a guild.",
+	"without a guild the list says so, not that it is loading"
+)
+view.SetFilter({ show = "history" })
+check(view.history:Lines()[1].text == "You're not in a guild.", "and so does the history")

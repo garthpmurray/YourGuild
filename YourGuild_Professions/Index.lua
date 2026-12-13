@@ -1,6 +1,6 @@
 local addonName, ns = ... -- luacheck: ignore 211
 -- Search index over synced professions records: "who can craft this?". Names are resolved once per Rebuild.
--- Rebuild runs when the store changes; a roster change only redoes the browse rows (RefreshRoster).
+-- Rebuild runs when the store changes; a roster change redoes the browse rows alone, unless a record is gone (RefreshRoster).
 ns.Prof = ns.Prof or {}
 local Index = {}
 ns.Prof.Index = Index
@@ -15,6 +15,7 @@ local entries, byItem, byRecipe, byProf, stats = {}, {}, {}, {}, {}
 local sorted = false -- entries are in list order: those someone can make first, then hardest first
 local records, recordProf = {}, {} -- the store as of the last Rebuild, and its browse rows by profession
 local requested, listeners, firePending = {}, {}, false
+local namesWanted = false -- LoadNames was called: a rebuild asks for the names it finds missing
 local STATUS_RANK = { online = 1, alt = 2, offline = 3 }
 local function usable(v)
 	return v ~= nil and not issecretvalue(v)
@@ -48,14 +49,14 @@ end
 local frame = CreateFrame("Frame")
 frame:RegisterEvent("ITEM_DATA_LOAD_RESULT")
 frame:SetScript("OnEvent", function(_, _, id, success)
-	if not success or not usable(id) or not (byItem[id] or requested[id]) then
+	if not usable(id) or not (byItem[id] or requested[id]) then
 		return
 	end
-	local name = itemName(id)
+	requested[id] = nil -- a failed load may be asked for again
+	local name = success and itemName(id)
 	if not name then
 		return
 	end
-	requested[id] = nil
 	for _, e in ipairs(byItem[id] or {}) do
 		setItemName(e, name)
 	end
@@ -88,17 +89,14 @@ local function validRecord(rec)
 		and type(rec.data.p) == "table"
 		and type(rec.data.k) == "table"
 end
--- Browse rows: each profession's record rows whose owner is still stored, then roster members with no record for it.
-local function browseRows(store, rows, rosterApi)
+-- Browse rows: each profession's record rows, then roster members with no record for it.
+local function browseRows(rows, rosterApi)
 	local out, known = {}, {}
 	for line, list in pairs(rows) do
-		known[line] = {}
-		for _, row in ipairs(list) do
-			if store[row.guid] then
-				out[line] = out[line] or {}
-				table.insert(out[line], row)
-				known[line][row.guid] = true
-			end
+		out[line], known[line] = {}, {}
+		for i, row in ipairs(list) do
+			out[line][i] = row
+			known[line][row.guid] = true
 		end
 	end
 	for guid, m in rosterApi.All() do
@@ -185,7 +183,7 @@ function Index.Rebuild(store, rosterApi, altsApi)
 			end
 		end
 	end
-	local newByProf = browseRows(store, rows, rosterApi)
+	local newByProf = browseRows(rows, rosterApi)
 	roster, alts, records, recordProf = rosterApi, altsApi, store, rows
 	entries, byItem, byRecipe, byProf, sorted = newEntries, newByItem, newByRecipe, newByProf, false
 	stats = {}
@@ -195,11 +193,22 @@ function Index.Rebuild(store, rosterApi, altsApi)
 		s.total = s.total + 1
 		s.known = s.known + (#e.owners > 0 and 1 or 0)
 	end
+	if namesWanted then
+		Index.LoadNames()
+	end
 end
--- After a roster change: redo the roster-only browse rows; recipes and names are left alone.
+-- After a roster change: redo the roster-only browse rows; recipes and names are left alone. The first complete roster
+-- also drops the records of members who left while we were offline, whose recipes must stop counting as known.
 function Index.RefreshRoster(rosterApi)
+	for _, list in pairs(recordProf) do
+		for _, row in ipairs(list) do
+			if not records[row.guid] then
+				return Index.Rebuild(records, rosterApi, alts)
+			end
+		end
+	end
 	roster = rosterApi
-	byProf = browseRows(records, recordProf, rosterApi)
+	byProf = browseRows(recordProf, rosterApi)
 end
 function Index.ByProfession()
 	return byProf
@@ -210,6 +219,7 @@ function Index.Stats()
 end
 -- Asks for the items whose names aren't loaded yet, so search finds them by name; a few each frame.
 function Index.LoadNames()
+	namesWanted = true
 	local ids = {}
 	for id, list in pairs(byItem) do
 		if not list[1].iname and not requested[id] then

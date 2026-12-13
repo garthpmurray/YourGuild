@@ -40,11 +40,11 @@ function Scan.Professions()
 	return p
 end
 
--- True while a linked, guild or NPC-crafting view is open: recipes that aren't ours. None of these three are in the
--- generated API docs.
+-- True while a linked, guild, guildmate's or NPC-crafting view is open: recipes that aren't ours. The views Blizzard
+-- itself tells apart (Professions.InLocalCraftingMode); most are missing from the generated API docs.
 function Scan.Foreign()
 	local T = C_TradeSkillUI
-	for _, name in ipairs({ "IsTradeSkillLinked", "IsTradeSkillGuild", "IsNPCCrafting" }) do
+	for _, name in ipairs({ "IsTradeSkillLinked", "IsTradeSkillGuild", "IsTradeSkillGuildMember", "IsNPCCrafting" }) do
 		if T[name] and T[name]() then
 			return true
 		end
@@ -99,7 +99,7 @@ function Scan.Recipes(prev)
 				end
 				local schematic = T.GetRecipeSchematic(id, false)
 				local item = schematic and schematic.outputItemID
-				recipes[id] = itemToSend(id, item)
+				recipes[id] = itemToSend(id, usable(item) and item or recipes[id]) -- a failed read keeps what we had
 				n = n + 1
 			end
 		end

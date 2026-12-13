@@ -123,14 +123,26 @@ return {
 		t.eq(r:Add("A", chunks[1], 0), nil)
 		t.eq(r:Add("A", chunks[2], 1), nil)
 		-- after expiry the stale parts are gone: the remaining chunks alone cannot complete it
-		t.eq(r:Add("A", chunks[3], 31), nil)
+		t.eq(r:Add("A", chunks[3], 32), nil)
 		for i = 4, #chunks do
-			t.eq(r:Add("A", chunks[i], 32), nil)
+			t.eq(r:Add("A", chunks[i], 33), nil)
 		end
 		-- a fresh full run still works
 		local out
 		for _, c in ipairs(chunks) do
 			out = r:Add("A", c, 40) or out
+		end
+		t.eq(out, enc)
+	end,
+
+	test_slow_message_completes = function(t)
+		local C = codec(t)
+		local enc = C.Encode({ blob = bigPayload(14000) })
+		local chunks = C.Chunk(enc, "s")
+		t.ok(#chunks > 31 and #chunks <= C.MAX_PARTS, #chunks .. " chunks")
+		local r, out = C.NewReassembler(), nil
+		for i, c in ipairs(chunks) do
+			out = r:Add("A", c, i) or out -- one a second: the whole takes longer than the timeout
 		end
 		t.eq(out, enc)
 	end,
