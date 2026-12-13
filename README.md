@@ -1,0 +1,95 @@
+# YourGuild
+
+Guild addons for World of Warcraft: Forever. In the game they take your guild's name, such as `<Night Watch> Professions`.
+
+- **Professions** shows every recipe in the game and who in your guild can make it. Whisper a crafter, or ask the whole guild.
+- **Roster** lists your guild by player, with alts under their main. It also shows who joined and left, and helps you welcome new members.
+
+They look like EllesmereUI if you use it, and like Blizzard's own windows if you don't.
+
+![The Professions window, searching for elixirs](docs/images/professions.png)
+
+## Install
+
+You need the zip file, named `YourGuild-` and a version number.
+
+1. **Quit the game completely.** Typing `/reload` is not enough for a new addon.
+2. Open the zip and copy its three `YourGuild` folders into the game's AddOns folder:
+   - **Windows:** `C:\Program Files (x86)\World of Warcraft\_forever_\Interface\AddOns`
+   - **Mac:** `/Applications/World of Warcraft/_forever_/Interface/AddOns`
+
+   If there is no `AddOns` folder, make one.
+3. Start the game. On the character screen, click **AddOns** and check that the three are turned on.
+4. Log in and type `/yg`.
+
+It should look like this. If you see a folder called `YourGuild-0.5.0` there, the three folders are one level too deep: move them up.
+
+```
+_forever_
+└── Interface
+    └── AddOns
+        ├── YourGuild
+        ├── YourGuild_Professions
+        └── YourGuild_Roster
+```
+
+`YourGuild` is always needed. Leave out `YourGuild_Professions` or `YourGuild_Roster` if you don't want that one.
+
+### Update
+
+Quit the game, delete the three old folders, and copy in the new ones. Your settings are kept.
+
+If you still have a folder called `Hearthstead`, delete it. That was this addon's first name.
+
+## Use
+
+| To do this | Do this |
+|---|---|
+| Open or close the window | `/yg`, the addon menu by the minimap, or the tab on the guild window |
+| Find who can make something | `/yg` and its name, such as `/yg silk bag` |
+| See who can make an item | Hold the mouse over it, or Alt-click it |
+| Ask the guild for a craft | **Ask guild** on a recipe. It fills in the chat box, and you press Enter |
+| Sort the roster | Click a column's heading, and again to reverse it |
+| Invite, whisper or promote someone | Right-click them in the roster |
+| Choose your main | Click your character in the roster, then **Make main** |
+| Change settings | The gear in the window's corner |
+
+![The Roster, with a player selected](docs/images/roster.png)
+
+### Why is someone missing?
+
+- **Recipes** are known only for guildmates who have the addon. The more of you who install it, the more it knows. Guildmates pass recipe lists on, so a crafter doesn't have to be online.
+- **Alts** are linked for players who have the addon, and from guild notes such as `alt of Aldric` or `Aldric's alt`.
+
+### Welcome messages
+
+Write your own in the settings, one per line. `{name}` becomes the new member's name. The addon offers one when someone joins and sends it only when you click.
+
+![The settings page in EllesmereUI](docs/images/settings.png)
+
+### Without EllesmereUI
+
+![The Professions window in Blizzard's style](docs/images/plain.png)
+
+## What it shares
+
+The addon sends your professions, the recipes you know, and which characters in the guild are yours. It sends them through the game's own guild channel, so only your guild gets them. Nothing leaves the game.
+
+## Something broke
+
+Report the error text, what you were doing, and the version number from the AddOns list.
+
+## Work on it
+
+```sh
+luajit tests/run.lua        # the unit tests, from the repo's root
+scripts/build-zip.sh out.zip
+```
+
+To make a release:
+
+1. On a branch, describe the change under a `## 0.0.0` heading at the top of [CHANGELOG.md](CHANGELOG.md). Leave the version numbers alone.
+2. Open a pull request and label it `bump:patch`, `bump:minor` or `bump:major`.
+3. Merge it. GitHub Actions sets the version in the addons and the changelog, tags it, and publishes the zip.
+
+The code is under the [MIT licence](LICENSE). The libraries in `YourGuild/Libs` have [their own](YourGuild/Libs/README.md).
