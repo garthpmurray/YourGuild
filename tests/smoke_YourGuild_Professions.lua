@@ -2440,6 +2440,73 @@ local function hooks()
 	first.button.__scripts.OnClick(first.button)
 	env.ChatFrameUtil = realTell
 	check(told == "Peer Two", "which whispers them")
+	local box, lines = strip.box, strip.list:Lines()
+	local function press(key)
+		box.__scripts.OnArrowPressed(box, key)
+	end
+	local function marked()
+		local at
+		for _, row in ipairs(strip.list.rows) do
+			if row:IsShown() and row.bar:IsShown() then
+				check(at == nil, "one result is marked")
+				at = row.line.entry.recipeID
+			end
+		end
+		return at
+	end
+	check(marked() == lines[1].entry.recipeID, "the first result is marked")
+	press("UP")
+	press("LEFT")
+	check(marked() == lines[1].entry.recipeID, "up stops at the top, and left and right are the box's own")
+	press("DOWN")
+	press("DOWN")
+	strip.search()
+	check(marked() == lines[3].entry.recipeID, "the arrows move the mark, and new data leaves it there")
+	for _ = 1, #lines do
+		press("DOWN")
+	end
+	check(marked() == lines[#lines].entry.recipeID, "down stops at the end, scrolled into view")
+	box.__scripts.OnEnterPressed(box)
+	check(calls[#calls][2].recipeID == lines[#lines].entry.recipeID, "Enter opens the marked one")
+	typed = "R01"
+	box.__scripts.OnTextChanged(box, true)
+	box.__scripts.OnEnterPressed(box)
+	check(calls[#calls][2].query == "R01", "right after typing, Enter searches first")
+	local count = #calls
+	typed = "nothing has this name"
+	box.__scripts.OnTextChanged(box, true)
+	box.__scripts.OnEnterPressed(box)
+	check(#calls == count, "and with no results it opens nothing")
+
+	-- a recipe of our own
+	local did = {}
+	local realIsMe = ns.Prof.Lines.IsMe
+	helpers.fake(ns.Prof.Lines, "IsMe", function()
+		return true
+	end)
+	helpers.fake(env.C_TradeSkillUI, "CloseTradeSkill", function()
+		did[#did + 1] = "close"
+	end)
+	helpers.fake(env.C_TradeSkillUI, "OpenRecipe", function(id)
+		did[#did + 1] = id
+	end)
+	typed = "R0"
+	box.__scripts.OnTextChanged(box, true)
+	box.__scripts.OnEnterPressed(box)
+	check(did[1] == "close" and did[2] == lines[1].entry.recipeID and #calls == count, "our own opens in Blizzard's")
+	helpers.fake(env, "InCombatLockdown", function()
+		return true
+	end)
+	typed = "R0"
+	box.__scripts.OnTextChanged(box, true)
+	box.__scripts.OnEnterPressed(box)
+	check(#did == 2 and #calls == count + 1, "but not in a fight")
+	helpers.fake(env, "InCombatLockdown", inCombat)
+	helpers.fake(ns.Prof.Lines, "IsMe", realIsMe)
+
+	typed = "R0"
+	box.__scripts.OnTextChanged(box, true)
+	flushTimers("strip typing again")
 	clickRow(strip.list.rows[3])
 	local opened = calls[#calls][2]
 	check(opened.query == "R0" and opened.recipeID == 3, "a click opens the window on that recipe")

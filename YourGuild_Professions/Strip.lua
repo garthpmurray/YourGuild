@@ -26,16 +26,29 @@ local function pick(line)
 	return crafters[1], false, #crafters
 end
 
+-- Our own recipe opens in Blizzard's window, ready to craft; anyone else's in ours.
+local function openRecipe(line, query)
+	local recipeID = line.entry.recipeID
+	for _, c in ipairs(Lines.CraftersOf(line)) do
+		if Lines.IsMe(c) and not InCombatLockdown() then
+			-- A profession still open behind the overview would take the recipe without leaving the overview.
+			C_TradeSkillUI.CloseTradeSkill()
+			C_TradeSkillUI.OpenRecipe(recipeID)
+			return
+		end
+	end
+	UI.Open(NAME, { query = query, recipeID = recipeID })
+end
+
 local function createRow(row, open)
 	W.baseRow(row, function(line)
 		if line.kind == "recipe" then
-			open(line.entry.recipeID)
+			open(line)
 		end
 	end)
 	Tips.tipOnHover(row, function(self)
 		return self.line.kind == "recipe" and self.line.entry or nil
 	end)
-	W.drawSelected(row, false)
 	row.name:SetPoint("LEFT", row, "LEFT", 32, 0)
 	row.name:SetPoint("RIGHT", row, "LEFT", WHO_X - 24, 0)
 	row.dot = row:CreateTexture(nil, "ARTWORK")
@@ -111,24 +124,36 @@ local function build(page)
 	panel:SetAllPoints()
 	results:Hide()
 
-	local typing = 0
+	local typing, searched = 0, 0 -- searched is behind while a search waits on the typing delay
+	local chosen -- the recipeID of the marked result, which Enter opens
 	local function clear()
-		typing = typing + 1 -- drops a search still waiting on the typing delay
+		typing = typing + 1 -- drops a search that is waiting
 		box:SetText("")
 		box:ClearFocus()
 		results:Hide()
+	end
+	local function open(line)
+		local query = box:GetText()
+		clear()
+		openRecipe(line, query)
+	end
+	local function findChosen(lines)
+		for i, line in ipairs(lines) do
+			if line.entry and line.entry.recipeID == chosen then
+				return i, line
+			end
+		end
 	end
 	local list = UI.List(panel, {
 		rowHeight = ROW_H,
 		rows = MAX_ROWS,
 		create = function(row)
-			createRow(row, function(recipeID)
-				local query = box:GetText()
-				clear()
-				UI.Open(NAME, { query = query, recipeID = recipeID })
-			end)
+			createRow(row, open)
 		end,
-		draw = drawRow,
+		draw = function(row, line)
+			drawRow(row, line)
+			W.drawSelected(row, line.entry ~= nil and line.entry.recipeID == chosen)
+		end,
 	})
 	list.frame:SetPoint("TOPLEFT", panel, "TOPLEFT", 4, -4)
 	list.frame:SetWidth(WIDTH - 4 - UI.ScrollBarRoom())
@@ -139,9 +164,18 @@ local function build(page)
 		if results:IsShown() then
 			local lines = Lines.Recipes(query)
 			local rows = math.min(#lines, MAX_ROWS)
+			if resetScroll or not findChosen(lines) then
+				chosen = lines[1].entry and lines[1].entry.recipeID
+			end
 			results:SetHeight(rows * ROW_H + 8)
 			list:SetLines(lines, resetScroll)
 			list:SetRows(rows)
+		end
+	end
+	local function catchUp()
+		if searched ~= typing then
+			searched = typing
+			search(true)
 		end
 	end
 	box:SetScript("OnTextChanged", function(self, userInput)
@@ -153,9 +187,32 @@ local function build(page)
 		local mine = typing
 		C_Timer.After(TYPING_DELAY, function()
 			if mine == typing then
-				search(true)
+				catchUp()
 			end
 		end)
+	end)
+	box:SetAltArrowKeyMode(false)
+	box:SetScript("OnArrowPressed", function(_, key)
+		local step = key == "DOWN" and 1 or key == "UP" and -1
+		if not step then
+			return
+		end
+		catchUp()
+		local lines = list:Lines()
+		local at = results:IsShown() and findChosen(lines)
+		if at and lines[at + step] then
+			chosen = lines[at + step].entry.recipeID
+			list:ShowLine(at + step)
+		end
+	end)
+	box:SetScript("OnEnterPressed", function()
+		catchUp()
+		local _, line = findChosen(list:Lines())
+		if line and results:IsShown() then
+			open(line)
+		else
+			box:ClearFocus()
+		end
 	end)
 	box:SetScript("OnEscapePressed", clear)
 	box:HookScript("OnEditFocusGained", Index.LoadNames)
