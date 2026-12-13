@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.0.0
+## 0.6.0
 
 - In a recipe, click a reagent that can be crafted to see its own recipe. A Back button returns you to where you were.
 - Our tab on the guild window now opens the Guild Roster instead of the page you used last.
