@@ -27,6 +27,10 @@ ns.L = setmetatable({
 	AGE_DAYS_FMT = "%dd",
 	ONLINE = "online",
 	OFFLINE = "offline",
+	PROFESSION_FMT = "Profession %d", -- one the game gives no name for
+	GUILD_CRAFTER = "Guild crafter",
+	GUILD_CRAFTER_FMT = "Guild crafter: %s", -- %s: professions
+	CHOSEN_FMT = "Your officers made you a guild crafter: %s",
 	NEWER_VERSION = "A guildmate runs a newer " .. TITLE .. ". Update the addon to keep syncing with them.",
 }, {
 	__index = function(_, key)

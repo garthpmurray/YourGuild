@@ -79,6 +79,12 @@ Index.OnNamesLoaded(function()
 	end
 end)
 
+ns.Crafters.OnChange(function()
+	if Core:IsEnabled(NAME) then
+		Page.Refresh()
+	end
+end)
+
 Core:RegisterModule(NAME, {
 	defaults = { tooltip = true },
 	schema = 1,

@@ -36,6 +36,11 @@ local function boot(t)
 			return guid == "ME" or guid == "MY-ALT"
 		end,
 	}
+	ns.Crafters = {
+		Names = function(guid)
+			return env.crafter == guid and "Tailoring" or ""
+		end,
+	}
 	local stubs = {
 		strtrim = function(s)
 			return (s:gsub("^%s+", ""):gsub("%s+$", ""))
@@ -240,13 +245,14 @@ return {
 		env.members.B.lastOnline, env.members.B.note, env.members.B.profs = 7200, "Ann's alt", { 197, 5 }
 		M.Log.Update()
 		env.now = env.now + 2 * 86400
+		env.crafter = "B"
 		local out = {}
 		for i, fact in ipairs(M.Lines.Facts("B")) do
 			out[i] = fact[1] .. "=" .. fact[2]
 		end
 		t.eq(
 			table.concat(out, "; "),
-			"Rank=Member; Last online=2h ago; Professions=Tailoring; Joined=2d ago; Note=Ann's alt",
+			"Rank=Member; Last online=2h ago; Professions=Tailoring; Guild crafter=Tailoring; Joined=2d ago; Note=Ann's alt",
 			"what is known, and nothing that isn't"
 		)
 	end,

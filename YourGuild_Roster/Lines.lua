@@ -217,6 +217,7 @@ function Lines.Facts(guid)
 		end
 	end
 	add(L.PROFESSIONS, table.concat(profs, ", "))
+	add(L.GUILD_CRAFTER, ns.Crafters.Names(guid))
 	for _, entry in ipairs(ns.Members.Log.Entries()) do
 		if entry.guid == guid and entry.kind == "joined" then
 			add(L.JOINED_ON, L.AGO_FMT:format(ns.Age(GetServerTime() - entry.at)))
