@@ -1278,14 +1278,18 @@ ns.Prof.Catalog = {}
 local function professions_page()
 	print("scenario professions_page")
 	local P3, ALT = "Player-1-00000003", "Player-1-00000004"
-	local tells, links = {}, {}
+	local tells, asked = {}, {}
 	env.ChatFrameUtil = {
-		SendTell = function(name)
-			tells[#tells + 1] = name
+		ChooseBoxForSend = function()
+			return {
+				SetTellTarget = function(_, name)
+					tells[#tells + 1] = name
+				end,
+				SetChatType = function() end,
+			}
 		end,
-		InsertLink = function(link)
-			links[#links + 1] = link
-			return true
+		OpenChat = function(text)
+			asked[#asked + 1] = text
 		end,
 	}
 	ns.Core:SetEnabled("pagestub", false)
@@ -1386,7 +1390,7 @@ local function professions_page()
 		b.__scripts.OnClick(b)
 	end
 	check(tells[1] == "Peer Two", "whisper targets the crafter's name")
-	check(links[1] and links[1]:find("Hitem:100", 1, true), "whisper inserts the item link")
+	check(asked[1] and asked[1]:find("Looking for a crafter: |cff1eff00|Hitem:100", 1, true), "and links the item")
 	local menu
 	helpers.fake(env, "UnitPopup_OpenMenu", function(_, context)
 		menu = context
@@ -1977,16 +1981,14 @@ local function shift_click_link()
 	local row = rowOf(view.panel, "guid", PEER)
 	local button = row and row.button
 	check(button ~= nil, "the panel has a Whisper button")
-	-- Whisper inserts the item link too; in the game SendTell has already moved the focus to the chat box.
-	local realTell = pageChat.SendTell
-	helpers.fake(pageChat, "SendTell", function()
-		inBox = false
+	local realBox = pageChat.ChooseBoxForSend
+	helpers.fake(pageChat, "ChooseBoxForSend", function()
+		return { SetTellTarget = function() end, SetChatType = function() end }
 	end)
 	if button then
 		button.__scripts.OnClick(button)
 	end
-	helpers.fake(pageChat, "SendTell", realTell)
-	inBox = true
+	helpers.fake(pageChat, "ChooseBoxForSend", realBox)
 	untouched("a Whisper click leaves the search alone")
 
 	click(link)
@@ -2346,9 +2348,15 @@ local function hooks()
 	local told
 	local realTell = env.ChatFrameUtil
 	env.ChatFrameUtil = {
-		SendTell = function(name)
-			told = name
+		ChooseBoxForSend = function()
+			return {
+				SetTellTarget = function(_, name)
+					told = name
+				end,
+				SetChatType = function() end,
+			}
 		end,
+		OpenChat = function() end,
 	}
 	first.button.__scripts.OnClick(first.button)
 	env.ChatFrameUtil = realTell

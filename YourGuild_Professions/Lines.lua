@@ -56,16 +56,18 @@ function Lines.Link(entry)
 	return type(link) == "string" and not issecretvalue(link) and link or nil
 end
 
+-- Like Ask guild, only fills in the chat box. Opened the way the game's own reply key does it: SendTell writes its text
+-- a frame later, over any message put in before that, and has to guess where a name with a space ends.
 function Lines.Whisper(line)
 	local name = Lines.WhisperTarget(line)
-	if not (name and ChatFrameUtil and ChatFrameUtil.SendTell) then
+	if not (name and ChatFrameUtil and ChatFrameUtil.ChooseBoxForSend) then
 		return
 	end
-	ChatFrameUtil.SendTell(name)
-	local link = Lines.Link(line.entry)
-	if link and ChatFrameUtil.InsertLink then
-		ChatFrameUtil.InsertLink(link)
-	end
+	local box = ChatFrameUtil.ChooseBoxForSend()
+	box:SetTellTarget(name)
+	box:SetChatType("WHISPER")
+	-- Naming the frame keeps the text out of the Communities window's own box.
+	ChatFrameUtil.OpenChat(line.entry and Lines.AskText(line.entry) or "", box.chatFrame)
 end
 
 local function entryIcon(entry)
@@ -251,39 +253,16 @@ function Lines.Reagents(entry)
 end
 
 -- A reagent's name, "have/need", and whether you have enough. Read when drawn: names load late and bags change.
--- What "Ask guild" puts in the chat box: the recipe, then what I have and still need, as far as a message has room.
-local MAX_MESSAGE = 255
-function Lines.AskText(line)
-	local have, need = {}, {}
-	for _, r in ipairs(Lines.Reagents(line.entry)) do
-		local name = Index.ItemName(r.id)
-		if not name then -- the game hasn't sent every name yet: ask without the materials
-			have, need = {}, {}
-			break
-		end
-		local count = C_Item.GetItemCount(r.id, true, false, true)
-		count = math.min(usable(count) and count or 0, r.need)
-		if count > 0 then
-			have[#have + 1] = L.ASK_ITEM_FMT:format(count, name)
-		end
-		if count < r.need then
-			need[#need + 1] = L.ASK_ITEM_FMT:format(r.need - count, name)
-		end
-	end
-	local text = L.ASK_FMT:format(line.text, profName(line.entry.skillLine))
-	for _, part in ipairs({ { L.ASK_NEED_FMT, need }, { L.ASK_HAVE_FMT, have } }) do
-		local more = #part[2] > 0 and " " .. part[1]:format(table.concat(part[2], ", ")) or ""
-		if #text + #more <= MAX_MESSAGE then
-			text = text .. more
-		end
-	end
-	return text
+-- What "Ask guild" and Whisper put in the chat box.
+-- The plain name stands in while the game has no link yet.
+function Lines.AskText(entry)
+	return L.ASK_FMT:format(Lines.Link(entry) or entry.name, profName(entry.skillLine))
 end
 
 -- Only fills in the chat box: the player reads it, edits it and presses Enter.
 function Lines.AskGuild(line)
 	if ChatFrameUtil and ChatFrameUtil.OpenChat then
-		ChatFrameUtil.OpenChat("/g " .. Lines.AskText(line))
+		ChatFrameUtil.OpenChat("/g " .. Lines.AskText(line.entry))
 	end
 end
 
