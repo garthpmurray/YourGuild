@@ -1906,7 +1906,7 @@ local function prof_window_skin()
 	check(selectedColor() == "1.00 0.82 0.00 0.35", "without a skin the selected row is gold")
 	check(#view.professions.rows == 16, "without a skin, All and 12 professions fit")
 	check(#madeWith(seen, "InsetFrameTemplate") == 2, "without a skin the panels use Blizzard's inset")
-	check(#madeWith(seen, "UIPanelButtonTemplate") == 3, "and the buttons Blizzard's button")
+	check(#madeWith(seen, "UIPanelButtonTemplate") == 4, "and the buttons Blizzard's button")
 	ns.UI.Window.Reset()
 	restore()
 end

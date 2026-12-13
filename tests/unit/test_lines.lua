@@ -18,6 +18,9 @@ local function boot(t, env)
 			SendTell = function(name)
 				env.sent[#env.sent + 1] = name
 			end,
+			OpenChat = function(text)
+				env.sent[#env.sent + 1] = text
+			end,
 			InsertLink = function(link)
 				env.sent[#env.sent + 1] = link
 			end,
@@ -29,7 +32,9 @@ local function boot(t, env)
 			return 1000
 		end,
 		C_Item = {
-			GetItemNameByID = function() end,
+			GetItemNameByID = function(id)
+				return env.items and env.items[id]
+			end,
 			GetItemCount = function()
 				return 2
 			end,
@@ -278,6 +283,25 @@ return {
 			"last online 2h ago - updated 2d ago"
 		)
 		t.eq(Lines.Info({ kind = "crafter", status = "offline" }), "last online ? ago")
+	end,
+
+	test_ask_guild = function(t)
+		local env = { sent = {}, spells = {}, profs = { [333] = "Enchanting" }, members = {}, onlineAs = {}, me = "ME" }
+		local Lines = boot(t, env).Prof.Lines
+		local line = { text = "Runed Rod", entry = { skillLine = 333, recipeID = 1, reagents = "10,1,11,5" } }
+		t.eq(Lines.AskText(line), "Looking for a crafter: Runed Rod (Enchanting).", "unknown names: just the recipe")
+		env.items = { [10] = "Copper Rod", [11] = "Strange Dust" }
+		Lines.AskGuild(line)
+		t.eq(
+			env.sent[1],
+			"/g Looking for a crafter: Runed Rod (Enchanting). Still need: 3 Strange Dust. I have: 1 Copper Rod, 2 Strange Dust."
+		)
+		env.items[11] = ("Dust"):rep(60)
+		t.eq(
+			Lines.AskText(line),
+			"Looking for a crafter: Runed Rod (Enchanting).",
+			"what doesn't fit a message is left out"
+		)
 	end,
 
 	test_whisper = function(t)

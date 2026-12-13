@@ -226,7 +226,12 @@ local function makeHeading(parent)
 	heading.icon:SetSize(36, 36)
 	heading.name = makeText(heading, "GameFontNormalLarge", 1, 1, 1)
 	heading.name:SetPoint("TOPLEFT", heading.icon, "TOPRIGHT", 10, -2)
-	heading.name:SetPoint("RIGHT", heading, "RIGHT", -8, 0)
+	heading.ask = W.makeButton(heading, L.ASK_GUILD, 90, 22, "Button")
+	heading.ask:SetPoint("RIGHT", heading, "RIGHT", -8, 0)
+	heading.ask:SetScript("OnClick", function()
+		Lines.AskGuild(heading.line)
+	end)
+	heading.name:SetPoint("RIGHT", heading.ask, "LEFT", -8, 0)
 	heading.source = makeText(heading, "GameFontHighlightSmall", 0.7, 0.7, 0.7)
 	heading.source:SetPoint("BOTTOMLEFT", heading.icon, "BOTTOMRIGHT", 10, 2)
 	tipOnHover(heading, function(self)
@@ -236,7 +241,7 @@ local function makeHeading(parent)
 end
 
 local function drawHeading(heading, line)
-	heading.entry = line.entry
+	heading.line, heading.entry = line, line.entry
 	heading.icon:SetTexture(Lines.Icon(line))
 	heading.name:SetText(line.text)
 	heading.source:SetText(Lines.Source(line.entry))

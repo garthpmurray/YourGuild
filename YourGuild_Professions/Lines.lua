@@ -243,6 +243,42 @@ function Lines.Reagents(entry)
 end
 
 -- A reagent's name, "have/need", and whether you have enough. Read when drawn: names load late and bags change.
+-- What "Ask guild" puts in the chat box: the recipe, then what I have and still need, as far as a message has room.
+local MAX_MESSAGE = 255
+function Lines.AskText(line)
+	local have, need = {}, {}
+	for _, r in ipairs(Lines.Reagents(line.entry)) do
+		local name = Index.ItemName(r.id)
+		if not name then -- the game hasn't sent every name yet: ask without the materials
+			have, need = {}, {}
+			break
+		end
+		local count = C_Item.GetItemCount(r.id, true, false, true)
+		count = math.min(usable(count) and count or 0, r.need)
+		if count > 0 then
+			have[#have + 1] = L.ASK_ITEM_FMT:format(count, name)
+		end
+		if count < r.need then
+			need[#need + 1] = L.ASK_ITEM_FMT:format(r.need - count, name)
+		end
+	end
+	local text = L.ASK_FMT:format(line.text, profName(line.entry.skillLine))
+	for _, part in ipairs({ { L.ASK_NEED_FMT, need }, { L.ASK_HAVE_FMT, have } }) do
+		local more = #part[2] > 0 and " " .. part[1]:format(table.concat(part[2], ", ")) or ""
+		if #text + #more <= MAX_MESSAGE then
+			text = text .. more
+		end
+	end
+	return text
+end
+
+-- Only fills in the chat box: the player reads it, edits it and presses Enter.
+function Lines.AskGuild(line)
+	if ChatFrameUtil and ChatFrameUtil.OpenChat then
+		ChatFrameUtil.OpenChat("/g " .. Lines.AskText(line))
+	end
+end
+
 function Lines.Reagent(r)
 	local have = C_Item.GetItemCount(r.id, true, false, true) -- bags, bank and reagent bank
 	have = usable(have) and have or 0
