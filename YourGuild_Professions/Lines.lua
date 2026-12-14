@@ -289,6 +289,12 @@ function Lines.QualityColor(entry)
 	return r, g, b
 end
 
+-- A crafter's name, and in gold their level in the recipe's profession.
+function Lines.CrafterName(line)
+	local level = ns.Crafters.Level(line.guid, line.entry.skillLine)
+	return Lines.Name(line.guid) .. (level and L.LEVEL_FMT:format(level) or "")
+end
+
 function Lines.IsMe(line)
 	return line.guid ~= nil and line.guid == UnitGUID("player")
 end

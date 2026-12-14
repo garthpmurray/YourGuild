@@ -313,6 +313,20 @@ return {
 		t.eq(table.concat(env.sent, "|"), "Bobalt|WHISPER|", "an alt who is online, and nobody who is offline")
 	end,
 
+	test_crafter_name = function(t)
+		local Lines, ns = indexed(t, base())
+		local asked
+		ns.Crafters = {
+			Level = function(guid, skillLine)
+				asked = skillLine
+				return guid == "A" and 210 or nil
+			end,
+		}
+		t.eq(Lines.CrafterName({ guid = "A", entry = { skillLine = 164 } }), "Anna" .. ns.L.LEVEL_FMT:format(210))
+		t.eq(asked, 164, "the recipe's profession")
+		t.eq(Lines.CrafterName({ guid = "B", entry = { skillLine = 164 } }), Lines.Name("B"), "no level known")
+	end,
+
 	test_secret_values = function(t)
 		local env = base()
 		local Lines, ns = indexed(t, env)

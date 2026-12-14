@@ -202,7 +202,7 @@ local function drawPerson(row, line)
 		text:SetPoint("RIGHT", row, "RIGHT", right, y)
 		text:SetShown(not may)
 	end
-	row.name:SetText(crafter and Lines.Name(line.guid) or line.text)
+	row.name:SetText(crafter and Lines.CrafterName(line) or line.text)
 	W.showTabard(row, crafter and ns.Crafters.Is(line.guid, line.entry.skillLine))
 	row.info:SetText(crafter and Lines.Info(line) or line.detail or "")
 	row.may:SetShown(may)

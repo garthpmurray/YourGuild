@@ -4,6 +4,7 @@
 
 - A player's details in the Roster now show this addon's icon if they've used it.
 - The Roster shows profession levels: a player's own in their details, and what each of their other characters can craft under its name. Levels are known for characters that have used the addon.
+- **Made by** shows each crafter's level in the recipe's profession.
 - `/yg users` tells you how many players in your guild have used the addon.
 
 ## 0.8.1
