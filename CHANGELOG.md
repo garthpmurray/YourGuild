@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.0.0
+## 0.9.0
 
 - A player's details in the Roster now show this addon's icon if they've used it.
 - The Roster shows profession levels: a player's own in their details, and what each of their other characters can craft under its name. Levels are known for characters that have used the addon.
