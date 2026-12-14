@@ -298,4 +298,12 @@ return {
 		env.secret, env.me = nil, "M2"
 		t.eq(#open({ guid = "M1" }), 0, "members get no menu")
 	end,
+
+	test_level = function(t)
+		local C, env = boot(t, "ME", {})
+		env.prof.M1 = { data = { p = { [197] = { r = 225, m = 300 } }, k = {} } }
+		t.eq(C.Level("M1", 197), 225)
+		t.eq(C.Level("M1", 171), nil, "a profession they don't share")
+		t.eq(C.Level("M2", 197), nil, "someone without the addon")
+	end,
 }

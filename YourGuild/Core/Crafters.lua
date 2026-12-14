@@ -136,6 +136,13 @@ local function joined(lines)
 	return table.concat(names, ", ")
 end
 
+-- A member's level in a profession, which only the addon shares: the game's guild list says 1 for everyone.
+function Crafters.Level(guid, skillLine)
+	local rec = (ns.DB.Store("prof") or {})[guid]
+	local rank = rec and rec.data and rec.data.p and rec.data.p[skillLine]
+	return rank and rank.r or nil
+end
+
 function Crafters.Is(guid, skillLine)
 	local c = (current()[skillLine] or {})[guid]
 	return c ~= nil and c.on and ns.Roster.Get(guid) ~= nil

@@ -201,6 +201,49 @@ check(told == row.line.member.name .. "|", "Whisper opens the chat box to them, 
 view.panel.Draw(ME)
 check(view.panel.addon:IsShown(), "the panel marks a player who has the addon")
 check(view.panel.Draw("Player-1-00000007") and not view.panel.addon:IsShown(), "and not one who doesn't")
+
+local FLO = "Player-1-00000007"
+local profNames = { [182] = "Herbalism", [185] = "Cooking", [197] = "Tailoring", [333] = "Enchanting" }
+local realName = env.C_TradeSkillUI.GetTradeSkillDisplayName
+env.C_TradeSkillUI.GetTradeSkillDisplayName = function(line)
+	return profNames[line]
+end
+ns.DB.Store("alts")[FLO] = { ts = 1, h = "x", data = { a = { ME } } }
+read()
+ns.Roster.Get(ME).profs, ns.Roster.Get(FLO).profs = { 182, 197 }, { 182, 333 }
+ns.DB.Store("prof")[ME] = { ts = 1, h = "x", data = { p = { [197] = { r = 225, m = 300 } }, k = {} } }
+ns.DB.Store("prof")[FLO] = { ts = 1, h = "x", data = { p = { [333] = { r = 180, m = 225 } }, k = {} } }
+local function drawn(who)
+	local crafts, height = {}, {}
+	for _, r in ipairs(view.panel.chars) do
+		r.crafts.SetText = function(_, text)
+			r.text = text
+		end
+		r.SetHeight = function(_, h)
+			r.tall = h
+		end
+	end
+	view.panel.Draw(who)
+	for _, r in ipairs(view.panel.chars) do
+		if r:IsShown() then
+			crafts[r.line], height[r.line] = r.text, r.tall
+		end
+	end
+	return crafts, height
+end
+local fact
+for _, f in ipairs(M.Lines.Facts(ME)) do
+	fact = f[1] == ns.L.PROFESSIONS and f[2] or fact
+end
+check(fact == "Herbalism\nTailoring 225", "the details give a profession's level when it is known")
+local crafts, height = drawn(ME)
+check(crafts[FLO] == "Enchanting 180" and crafts[ME] == "", "an alt's row lists what it crafts, without gathering")
+check(height[FLO] > height[ME], "and is taller for it")
+crafts = drawn(FLO)
+check(crafts[ME] == "Tailoring 225" and crafts[FLO] == "", "on the alt's own page, the main's row does")
+env.C_TradeSkillUI.GetTradeSkillDisplayName = realName
+ns.DB.Store("alts")[FLO], ns.DB.Store("prof")[ME], ns.DB.Store("prof")[FLO] = nil, nil, nil
+read()
 view.panel.Draw(guid)
 click(row, "LeftButton")
 check(not view.panel.frame:IsShown(), "a second click closes them")

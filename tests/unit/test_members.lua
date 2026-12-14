@@ -40,6 +40,9 @@ local function boot(t)
 		Names = function(guid)
 			return env.crafter == guid and "Tailoring" or ""
 		end,
+		Level = function(guid, skillLine)
+			return guid == "B" and skillLine == 197 and 225 or nil
+		end,
 	}
 	local stubs = {
 		strtrim = function(s)
@@ -260,7 +263,7 @@ return {
 		end
 		t.eq(
 			table.concat(out, "; "),
-			"Rank=Member; Last online=2h ago; Professions=Tailoring; Guild crafter=Tailoring; Joined=2d ago; Note=Ann's alt",
+			"Rank=Member; Last online=2h ago; Professions=Tailoring 225; Guild crafter=Tailoring; Joined=2d ago; Note=Ann's alt",
 			"what is known, and nothing that isn't"
 		)
 	end,
