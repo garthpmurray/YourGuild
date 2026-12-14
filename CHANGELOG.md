@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.0.0
+
+- A player's details in the Roster now show this addon's icon if they've used it.
+- `/yg users` tells you how many players in your guild have used the addon.
+
 ## 0.8.1
 
 - Fixed clicking a recipe you know in the search on Blizzard's Professions window. The game blocked it, so nothing opened.

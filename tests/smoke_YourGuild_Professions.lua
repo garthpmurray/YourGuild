@@ -1200,7 +1200,10 @@ local function launchers()
 	end
 	slash("help")
 	env.print = realPrint
-	check(said[1] == ns.L.HELP_FMT:format("/yourguild", "/yourguild"), "help prints usage with the slash command")
+	check(
+		said[1] == ns.L.HELP_FMT:format("/yourguild", "/yourguild", "/yourguild"),
+		"help prints usage with the slash command"
+	)
 	slash("bread")
 	check(
 		type(calls[2]) == "table" and calls[2][1] == "professions" and calls[2][2].query == "bread",

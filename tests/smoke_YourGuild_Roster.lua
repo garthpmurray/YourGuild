@@ -198,6 +198,10 @@ env.ChatFrameUtil = {
 view.panel.whisper.__scripts.OnClick(view.panel.whisper)
 env.ChatFrameUtil = realChat
 check(told == row.line.member.name .. "|", "Whisper opens the chat box to them, with nothing in it")
+view.panel.Draw(ME)
+check(view.panel.addon:IsShown(), "the panel marks a player who has the addon")
+check(view.panel.Draw("Player-1-00000007") and not view.panel.addon:IsShown(), "and not one who doesn't")
+view.panel.Draw(guid)
 click(row, "LeftButton")
 check(not view.panel.frame:IsShown(), "a second click closes them")
 local menu
