@@ -8,7 +8,7 @@ cd "$(dirname "$0")/.."
 
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
-git archive HEAD YourGuild YourGuild_Professions YourGuild_Roster | tar -xf - -C "$tmp" # only committed files
+git archive HEAD YourGuild YourGuild_Professions YourGuild_Roster YourGuild_Sources | tar -xf - -C "$tmp" # only committed files
 for addon in "$tmp"/*/; do cp LICENSE "$addon"; done
 grep -v '^!\[' README.md >"$tmp/YourGuild/README.md"
 rm -f "$out"

@@ -16,15 +16,15 @@ The easy way is the CurseForge app: search for [YourGuild](https://www.curseforg
 To install it by hand:
 
 1. **Quit the game completely.** Typing `/reload` is not enough for a new addon.
-2. Download the zip, open it, and copy its three `YourGuild` folders into the game's AddOns folder:
+2. Download the zip, open it, and copy its four `YourGuild` folders into the game's AddOns folder:
    - **Windows:** `C:\Program Files (x86)\World of Warcraft\_forever_\Interface\AddOns`
    - **Mac:** `/Applications/World of Warcraft/_forever_/Interface/AddOns`
 
    If there is no `AddOns` folder, make one.
-3. Start the game. On the character screen, click **AddOns** and check that the three are turned on.
+3. Start the game. On the character screen, click **AddOns** and check that all four are turned on.
 4. Log in and type `/yg`.
 
-It should look like this. If you see a folder called `YourGuild-` and a version number there, the three folders are one level too deep: move them up.
+It should look like this. If you see a folder called `YourGuild-` and a version number there, the four folders are one level too deep: move them up.
 
 ```
 _forever_
@@ -32,14 +32,15 @@ _forever_
     └── AddOns
         ├── YourGuild
         ├── YourGuild_Professions
-        └── YourGuild_Roster
+        ├── YourGuild_Roster
+        └── YourGuild_Sources
 ```
 
-`YourGuild` is always needed. Leave out `YourGuild_Professions` or `YourGuild_Roster` if you don't want that one.
+`YourGuild` is always needed. Leave out `YourGuild_Professions` or `YourGuild_Roster` if you don't want that one. Without `YourGuild_Sources`, recipes don't say where they come from.
 
 ### Update
 
-The CurseForge app does it for you. By hand: quit the game, delete the three old folders, and copy in the new ones. Your settings are kept.
+The CurseForge app does it for you. By hand: quit the game, delete the old `YourGuild` folders, and copy in the new ones. Your settings are kept.
 
 ## Use
 
@@ -51,6 +52,7 @@ The CurseForge app does it for you. By hand: quit the game, delete the three old
 | Search from the game's Professions window | Type in its search box, pick a result with the arrow keys and press Enter. A recipe you know opens ready to craft |
 | See who can make an item or do an enchant | Hold the mouse over it, or Alt-click it |
 | See how a reagent is made | Click it in a recipe. **Back** returns you |
+| See where a recipe comes from | Pick it and look under its name: who trains, sells or drops it. We have most of them. **Wowhead** gives you a link to copy for any recipe |
 | Ask the guild for a craft | **Ask guild** on a recipe. It fills in the chat box, and you press Enter |
 | Sort the roster | Click a column's heading, again to reverse it, and a third time to undo it |
 | Find an officer | Look for a crown in the roster: gold for the guild master, silver for officers. It's bright when they're on, with any character |
@@ -97,9 +99,11 @@ Leave a comment on the addon's [CurseForge page](https://www.curseforge.com/wow/
 luajit tests/run.lua        # the unit tests, from the repo's root
 scripts/build-zip.sh out.zip
 scripts/build-catalog.py 1.60.1.71346   # after a game patch: the recipe list, for that client build
+scripts/build-sources.py 1.60.1.71346   # the same for where recipes come from; also for newer recordings
+python3 tests/test_build_sources.py     # its tests
 ```
 
-The recipe list is generated from the game's own data tables, read from [wago.tools](https://wago.tools).
+The recipe list is generated from the game's own data tables, read from [wago.tools](https://wago.tools). Where recipes come from is data from [Efficient Games](https://efficient.games), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), and from [Warcraft Wiki](https://warcraft.wiki.gg), licensed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), shortened by us. Know a source it lacks? Add it to `scripts/sources-extra.csv`.
 
 To make a release:
 
@@ -107,4 +111,4 @@ To make a release:
 2. Open a pull request and label it `bump:patch`, `bump:minor` or `bump:major`.
 3. Merge it. GitHub Actions sets the version in the addons and the changelog, tags it, publishes the zip and uploads it to CurseForge as a beta. If only the upload fails, run **Upload to CurseForge** from the Actions tab with the version.
 
-The code is under the [MIT licence](LICENSE). The libraries in `YourGuild/Libs` have [their own](YourGuild/Libs/README.md).
+The code is under the [MIT licence](LICENSE). The libraries in `YourGuild/Libs` have [their own](YourGuild/Libs/README.md), and so does [the recipe source data](YourGuild_Sources/DATA-LICENSE.md).

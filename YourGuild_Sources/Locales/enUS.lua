@@ -1,0 +1,19 @@
+local _, ns = ...
+ns.L = {
+	WITH_FMT = "Learned with %s",
+	WITH_PROFESSION = "Learned with the profession",
+	TRAINED_IN_FMT = "Trained in %s",
+	TRAINED = "Taught by a trainer",
+	SOLD_FMT = "Sold by %s",
+	A_VENDOR = "a vendor",
+	DROPS_FMT = "Drops from %s",
+	ENEMIES = "enemies",
+	SEEN_FMT = "Seen dropping from %s",
+	WORLD = "World drop",
+	QUEST_FMT = "Quest: %s",
+	QUEST = "Quest reward",
+	IN_FMT = "%s in %s",
+	AND_FMT = "%s and %s",
+	MORE_FMT = "%s and %d more",
+	SIDE_FMT = "%s (%s)",
+}

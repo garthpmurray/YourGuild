@@ -1982,7 +1982,7 @@ local function prof_window_skin()
 	check(selectedColor() == "1.00 0.82 0.00 0.35", "without a skin the selected row is gold")
 	check(#view.professions.rows == 16, "without a skin, All and 12 professions fit")
 	check(#madeWith(seen, "InsetFrameTemplate") == 2, "without a skin the panels use Blizzard's inset")
-	check(#madeWith(seen, "UIPanelButtonTemplate") == 5, "and the buttons Blizzard's button")
+	check(#madeWith(seen, "UIPanelButtonTemplate") == 6, "and the buttons Blizzard's button")
 	ns.UI.Window.Reset()
 	restore()
 end
@@ -2202,12 +2202,134 @@ local function full_catalog()
 	back.__scripts.OnClick(back)
 	check(view.State().query == "zz", "a click on it while the search is still waiting does nothing")
 	flushTimers("typing")
+
+	-- Where a recipe comes from, with the sources addon and without it.
+	local heading, opened = view.panel.heading, nil
+	local ends = {} -- what each right end is tied to
+	for _, part in ipairs({ "name", "source", "back" }) do
+		helpers.fake(heading[part], "SetPoint", function(_, point, to)
+			if point == "RIGHT" then
+				ends[part] = to
+			end
+		end)
+	end
+	helpers.fake(ns.Prof.CopyBox, "Open", function(url, title)
+		opened = url .. " " .. title
+	end)
+	view.SetFilter({ query = "", recipeID = fromID })
+	check(
+		heading.source.__text == ns.Prof.Lines.Source(heading.entry) and not heading.wowhead:IsShown(),
+		"without the sources addon the title is as it was"
+	)
+	check(ends.name == heading.ask, "and its name ends at Ask guild")
+	local texts = { [fromID] = "Trained in Ironforge" }
+	helpers.fake(env, "YourGuildSources", {
+		Text = function(id)
+			return texts[id]
+		end,
+		Link = function(id)
+			return "https://example.com/" .. id
+		end,
+	})
+	local function drawn(id, text, canGoBack)
+		local leftmost = canGoBack and heading.back or heading.wowhead
+		check(
+			heading.line.entry.recipeID == id
+				and heading.source.__text == ns.Prof.Lines.Source(heading.entry) .. " - " .. text
+				and heading.wowhead:IsShown()
+				and heading.back:IsShown() == canGoBack
+				and ends.name == leftmost
+				and ends.source == nil -- it runs under the buttons, whichever show
+				and ends.back == heading.wowhead,
+			text .. (canGoBack and ", with Back" or "")
+		)
+	end
+	view.SetFilter({ query = "", recipeID = fromID })
+	drawn(fromID, "Trained in Ironforge", false)
+	clickRow(view.reagents.rows[at])
+	drawn(made.recipeID, ns.L.SOURCE_UNKNOWN, true)
+	heading.wowhead.__scripts.OnClick(heading.wowhead)
+	check(
+		opened == "https://example.com/" .. made.recipeID .. " " .. heading.line.text,
+		"the button opens the link to copy"
+	)
+	back.__scripts.OnClick(back)
+	drawn(fromID, "Trained in Ironforge", false)
+	texts = { [made.recipeID] = "Quest: Pain" }
+	view.SetFilter({ query = "", recipeID = fromID })
+	drawn(fromID, ns.L.SOURCE_UNKNOWN, false)
+	clickRow(view.reagents.rows[at])
+	drawn(made.recipeID, "Quest: Pain", true)
+	helpers.fake(env, "YourGuildSources", nil)
+
 	check(#view.professions:Lines() == 16, "every profession is listed, under three headings")
 	check(view.professions:Lines()[1].detail:find("^%d+ of 2209 recipes$") ~= nil, "All counts every recipe")
 	ns.UI.Window.Reset()
 	ns.Prof.Catalog = {}
 	restore()
 end
+
+local function copy_box()
+	print("scenario copy_box")
+	ns.UI.Window.Reset()
+	ns.UI.Open("professions")
+	local mac = false
+	helpers.fake(env, "IsMacClient", function()
+		return mac
+	end)
+	local calls, text = {}, nil
+	local seen = watchWindow()
+	local realCreate = env.CreateFrame
+	env.CreateFrame = function(kind, ...)
+		local f = realCreate(kind, ...)
+		if kind == "EditBox" then
+			f.SetText = function(_, to)
+				text = to
+			end
+			for _, name in ipairs({ "HighlightText", "SetFocus", "ClearFocus" }) do
+				f[name] = function()
+					calls[name] = (calls[name] or 0) + 1
+				end
+			end
+		end
+		return f
+	end
+	ns.Prof.CopyBox.Open("https://example.com/a", "Mithril Bracers")
+	env.CreateFrame = realCreate
+	seen.stop()
+	local frame = ns.Prof.CopyBox.frame
+	local box = frame.box
+	check(frame:IsShown() and text == "https://example.com/a", "the copy box shows the link")
+	check(calls.HighlightText == 1 and calls.SetFocus == 1, "selected, with the keyboard in it")
+	check(frame.title.__text == "Mithril Bracers", "names the recipe")
+	check(frame.hint.__text == ns.L.COPY_HINT_FMT:format("Ctrl+C"), "and says how to copy it")
+	text = "x"
+	box.__scripts.OnTextChanged(box, true)
+	check(text == "https://example.com/a" and calls.HighlightText == 2, "typing over the link puts it back, selected")
+	box.__scripts.OnTextChanged(box, false)
+	check(calls.HighlightText == 2, "and text set by code changes nothing")
+	box.__scripts.OnMouseUp(box)
+	check(calls.HighlightText == 3, "a click in it keeps the link selected")
+	box.__scripts.OnEnterPressed(box)
+	check(calls.HighlightText == 4 and not calls.ClearFocus, "and Enter keeps the keyboard there")
+	box.__scripts.OnEscapePressed(box)
+	check(not frame:IsShown(), "Escape closes it")
+	mac = true
+	ns.Prof.CopyBox.Open("https://example.com/b", "Elixir")
+	check(ns.Prof.CopyBox.frame == frame and frame:IsShown(), "it opens again")
+	check(text == "https://example.com/b", "with the new link")
+	check(frame.title.__text == "Elixir", "and the new name")
+	check(frame.hint.__text == ns.L.COPY_HINT_FMT:format("Cmd+C"), "and a Mac's own keys")
+	frame.close.__scripts.OnClick(frame.close)
+	check(not frame:IsShown(), "the X closes it too")
+	ns.UI.Window.Reset()
+	ns.UI.Open("professions")
+	ns.Prof.CopyBox.Open("https://example.com/c", "Elixir")
+	check(ns.Prof.CopyBox.frame:GetParent() == env.YourGuildFrame, "a rebuilt window gets its own")
+	ns.UI.Window.Reset()
+end
+
+copy_box()
 
 full_catalog()
 
