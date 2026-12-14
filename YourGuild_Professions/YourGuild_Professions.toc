@@ -12,6 +12,7 @@ Init.lua
 Locales\enUS.lua
 Catalog.lua
 Scan.lua
+Cooldowns.lua
 Index.lua
 Lines.lua
 Page.lua

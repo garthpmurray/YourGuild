@@ -72,4 +72,4 @@ local function validCooldowns(data)
 	return true
 end
 
-Domains.cd = { validate = validCooldowns, MAX = MAX_COOLDOWNS }
+Domains.cd = { validate = validCooldowns, MAX = MAX_COOLDOWNS, MAX_WAIT = MAX_WAIT }
