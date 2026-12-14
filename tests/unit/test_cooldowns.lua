@@ -34,7 +34,13 @@ local function boot(t)
 			end,
 		},
 	}, {
-		Prof = {},
+		Prof = {
+			Page = {
+				Refresh = function()
+					env.redrawn = (env.redrawn or 0) + 1
+				end,
+			},
+		},
 		DB = {
 			Store = function(domain)
 				return env.stores[domain]
@@ -78,6 +84,10 @@ return {
 		t.eq(Cooldowns.Ready("ME", 2), 1000000 + 345600 - 1000, "from the spell")
 		t.eq(Cooldowns.Ready("ME", 3), nil, "the pause after a cast is no cooldown")
 		t.eq(Cooldowns.Ready("OTHER", 1), nil)
+		env.spec.sync.apply()
+		t.eq(#env.timers, 1)
+		env.timers[1]()
+		t.eq(env.redrawn, 1, "one redraw for our own and a guildmate's")
 	end,
 
 	test_kept_until_the_next_craft = function(t)

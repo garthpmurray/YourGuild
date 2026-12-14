@@ -295,6 +295,17 @@ function Lines.CrafterName(line)
 	return Lines.Name(line.guid) .. (level and L.LEVEL_FMT:format(level) or "")
 end
 
+-- "ready", or how long until then, and its colour; nil for a recipe not known to have a cooldown.
+function Lines.Cooldown(line)
+	local left = line.ready and line.ready - GetServerTime()
+	if not left then
+		return nil
+	elseif left <= 0 then
+		return L.READY, 0.2, 0.9, 0.2
+	end
+	return L.READY_IN_FMT:format(ns.Age(left)), 1, 0.63, 0.25
+end
+
 function Lines.IsMe(line)
 	return line.guid ~= nil and line.guid == UnitGUID("player")
 end
@@ -325,6 +336,7 @@ function Lines.Panel(line)
 			via = c.via,
 			lastOnline = c.lastOnline,
 			ts = c.ts,
+			ready = c.ready,
 			entry = line.entry,
 		}
 	end

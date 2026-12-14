@@ -40,6 +40,18 @@ local function own(domain)
 	return rec and rec.data
 end
 
+-- One redraw of the open page per burst of records.
+local redrawing
+local function redraw()
+	if not redrawing and ns.Core:IsEnabled("professions") then
+		redrawing = true
+		C_Timer.After(0.5, function()
+			redrawing = false
+			ns.Prof.Page.Refresh()
+		end)
+	end
+end
+
 -- What we stored, with every cooldown running now. A recipe with none keeps its old time: that is how others know it has
 -- a cooldown, and that it is over.
 local function collect()
@@ -62,7 +74,10 @@ local function collect()
 			end
 		end
 	end
-	return changed and { c = c } or nil
+	if changed then
+		redraw()
+		return { c = c }
+	end
 end
 
 local pending
@@ -84,7 +99,7 @@ end
 
 ns.Core:RegisterModule(NAME, {
 	core = true, -- no switch of its own: it goes with Professions
-	sync = { domain = DOMAIN, collect = collect },
+	sync = { domain = DOMAIN, collect = collect, apply = redraw },
 	events = {
 		TRADE_SKILL_SHOW = read,
 		TRADE_SKILL_LIST_UPDATE = read,
