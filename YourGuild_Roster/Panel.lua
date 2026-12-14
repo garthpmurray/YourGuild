@@ -6,7 +6,7 @@ local L, UI = ns.L, ns.UI
 local W = UI.Widgets
 local Lines = ns.Members.Lines
 
-local PAD, LABEL_W, CHAR_H, MAX_CHARS = 12, 78, 22, 8
+local PAD, LABEL_W, CHAR_H, CRAFTS_H, MAX_CHARS = 12, 78, 22, 13, 8
 
 -- The class's colour: towards grey when offline, not darker, as the darkest would vanish. White on a selected row, where
 -- some class colours can't be read.
@@ -48,6 +48,22 @@ function Panel.Build(parent, on)
 	local sub = W.makeText(body, "GameFontHighlightSmall", 0.7, 0.7, 0.7)
 	sub:SetPoint("TOPLEFT", name, "BOTTOMLEFT", 0, -3)
 	sub:SetPoint("RIGHT", body, "RIGHT", -PAD, 0)
+	local addon = CreateFrame("Frame", nil, body) -- the addon's icon, for a player who has it
+	addon:SetSize(16, 16)
+	addon:SetPoint("RIGHT", sub, "RIGHT")
+	local addonIcon = addon:CreateTexture(nil, "ARTWORK")
+	addonIcon:SetAllPoints()
+	addonIcon:SetTexture(UI.ICON)
+	addon:SetScript("OnEnter", function(self)
+		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+		---@diagnostic disable-next-line: missing-parameter
+		GameTooltip:SetText(L.HAS_ADDON)
+		GameTooltip:Show()
+	end)
+	addon:SetScript("OnLeave", function()
+		GameTooltip:Hide()
+	end)
+	panel.addon = addon
 	local close = CreateFrame("Button", nil, body, "UIPanelCloseButton")
 	close:SetSize(20, 20)
 	close:SetPoint("TOPRIGHT", body, "TOPRIGHT", -4, -4)
@@ -82,10 +98,13 @@ function Panel.Build(parent, on)
 		row.icon:Hide()
 		row.class = row:CreateTexture(nil, "ARTWORK")
 		row.class:SetSize(16, 16)
-		row.class:SetPoint("LEFT", row, "LEFT", 4, 0)
-		row.name:SetPoint("LEFT", row, "LEFT", 26, 0)
+		row.class:SetPoint("TOPLEFT", row, "TOPLEFT", 4, -3)
+		row.name:SetPoint("TOPLEFT", row, "TOPLEFT", 26, -4)
 		row.name:SetPoint("RIGHT", row, "RIGHT", -62, 0)
-		row.info:SetPoint("RIGHT", row, "RIGHT", -4, 0)
+		row.info:SetPoint("TOPRIGHT", row, "TOPRIGHT", -4, -5)
+		row.crafts = W.makeText(row, "GameFontHighlightSmall", 0.6, 0.6, 0.6)
+		row.crafts:SetPoint("TOPLEFT", row, "TOPLEFT", 26, -20)
+		row.crafts:SetPoint("RIGHT", row, "RIGHT", PAD - 2, 0) -- into the margin: the two longest names need it
 		row:HookScript("OnMouseDown", function(self, button)
 			if button == "RightButton" then
 				UI.MemberMenu(self.line, self)
@@ -93,6 +112,7 @@ function Panel.Build(parent, on)
 		end)
 		chars[i] = row
 	end
+	panel.chars = chars
 
 	local half = (Panel.WIDTH - 2 * PAD - 8) / 2
 	local whisper = W.makeButton(body, L.WHISPER, half, 24, "Button")
@@ -129,6 +149,7 @@ function Panel.Build(parent, on)
 		name:SetText(m.name)
 		name:SetTextColor(Panel.NameColor(m))
 		sub:SetText(L.LEVEL_CLASS_FMT:format(m.level or "?", m.className or ""))
+		addon:SetShown(ns.Alts.HasAddon(guid))
 		local head = math.max((name:GetStringHeight() or 0) + (sub:GetStringHeight() or 0) + 4, 34)
 		local y, list = -(PAD + head + 14), Lines.Facts(guid)
 		for i = 1, math.max(#list, #facts) do
@@ -162,7 +183,11 @@ function Panel.Build(parent, on)
 				row.name:SetTextColor(Panel.NameColor(c, g == guid))
 				row.info:SetText((g == best and L.MAIN .. "  " or "") .. (c.level or ""))
 				row.info:SetTextColor(1, 1, 1)
-				y = y - CHAR_H
+				local crafts = g ~= guid and Lines.Crafts(g) or "" -- this character's own are above
+				row.crafts:SetText(crafts)
+				local height = CHAR_H + (crafts ~= "" and CRAFTS_H or 0)
+				row:SetHeight(height)
+				y = y - height
 			end
 		end
 		hint:SetPoint("TOPLEFT", body, "TOPLEFT", PAD, y - (#group > 1 and 6 or 0))

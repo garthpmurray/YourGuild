@@ -11,7 +11,7 @@ local function searchable()
 	end
 end
 
--- Slash commands: no argument toggles, "help" prints usage, anything else searches the directory.
+-- Slash commands: no argument toggles, "help" prints usage, "users" counts who has the addon, anything else searches the directory.
 SLASH_YOURGUILD1 = "/yourguild"
 SLASH_YOURGUILD2 = "/yg"
 SlashCmdList["YOURGUILD"] = function(msg)
@@ -19,7 +19,9 @@ SlashCmdList["YOURGUILD"] = function(msg)
 	if text == "" then
 		UI.Toggle()
 	elseif text:lower() == "help" then
-		print(L.HELP_FMT:format(SLASH_YOURGUILD1, SLASH_YOURGUILD1))
+		print(L.HELP_FMT:format(SLASH_YOURGUILD1, SLASH_YOURGUILD1, SLASH_YOURGUILD1))
+	elseif text:lower() == "users" then
+		print(L.USERS_FMT:format(ns.Alts.CountAddon()))
 	else
 		UI.Open(searchable(), { query = text })
 	end

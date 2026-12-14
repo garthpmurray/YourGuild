@@ -237,8 +237,9 @@ function Index.LoadNames()
 	nextBatch()
 end
 -- Online, then online as another character, then offline by most recent sighting (roster lastOnline is seconds ago).
-local function crafterList(owners)
-	local out = {}
+-- Given a recipe, whoever is on and still has to wait for it goes below those who don't.
+local function crafterList(owners, recipeID)
+	local out, now = {}, recipeID and GetServerTime()
 	for _, guid in ipairs(owners) do
 		local rec = records[guid]
 		if type(rec) == "table" then -- skips an owner purged since the rebuild
@@ -252,12 +253,16 @@ local function crafterList(owners)
 					c.status, c.via = "alt", via
 				end
 			end
+			c.ready = recipeID and ns.Prof.Cooldowns.Ready(guid, recipeID) or nil
+			c.waiting = c.status ~= "offline" and c.ready ~= nil and c.ready > now
 			out[#out + 1] = c
 		end
 	end
 	table.sort(out, function(a, b)
 		if a.status ~= b.status then
 			return STATUS_RANK[a.status] < STATUS_RANK[b.status]
+		elseif a.waiting ~= b.waiting then
+			return b.waiting
 		end
 		local x, y = a.lastOnline or math.huge, b.lastOnline or math.huge
 		if x ~= y then
@@ -378,5 +383,5 @@ function Index.List(query, skillLine)
 	return hits
 end
 function Index.Crafters(e)
-	return crafterList(e.owners)
+	return crafterList(e.owners, e.recipeID)
 end

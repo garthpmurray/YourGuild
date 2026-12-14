@@ -19,6 +19,9 @@ local function boot(t, env)
 		issecretvalue = function()
 			return false
 		end,
+		GetServerTime = function()
+			return 1000
+		end,
 		C_Item = {
 			GetItemNameByID = function(id)
 				return env.items[id]
@@ -38,6 +41,11 @@ local function boot(t, env)
 			end,
 		},
 	})
+	ns.Prof.Cooldowns = {
+		Ready = function(guid, recipeID)
+			return env.ready and recipeID == 1 and env.ready[guid] or nil
+		end,
+	}
 	env.frame, env.ns = frame, ns
 	env.flush = function()
 		local q = env.timers
@@ -199,6 +207,25 @@ return {
 		t.eq(c[2].via, "altMain")
 		t.eq(c[3].lastOnline, 50)
 		t.eq(c[1].ts, 1)
+	end,
+	test_crafters_who_wait_go_below = function(t)
+		local env = base()
+		env.members = {
+			a = { name = "A", online = true },
+			b = { name = "B", online = true },
+			c = { name = "C", online = true },
+			d = { name = "D", online = false, lastOnline = 5 },
+			e = { name = "E", online = false, lastOnline = 9 },
+		}
+		env.ready = { a = 5000, c = 900, d = 5000 }
+		local Index, roster, alts = boot(t, env)
+		local k = { [164] = { [1] = 100 } }
+		Index.Rebuild({ a = rec(k), b = rec(k), c = rec(k), d = rec(k), e = rec(k) }, roster, alts)
+		local order = {}
+		for i, x in ipairs(Index.Crafters(Index.List("mithril")[1])) do
+			order[i] = x.guid
+		end
+		t.eq(table.concat(order, " "), "b c a d e", "of those online; offline ones stay by when they were last on")
 	end,
 	test_may_craft_excludes_crafters_and_alts = function(t)
 		local env = base()

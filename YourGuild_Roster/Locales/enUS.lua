@@ -29,6 +29,7 @@ ns.L = setmetatable({
 	ZONE = "Zone",
 	LAST_SEEN = "Last online",
 	PROFESSIONS = "Professions",
+	PROFESSION_LEVEL_FMT = "%s %d", -- %s: a profession, %d: their level in it
 	JOINED_ON = "Joined",
 	NOTE = "Note",
 	OFFICER_NOTE = "Officer note",

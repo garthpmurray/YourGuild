@@ -202,6 +202,26 @@ function Lines.Seen(m)
 	return m.lastOnline and L.AGO_FMT:format(ns.Age(m.lastOnline)) or ""
 end
 
+local CRAFTING = { [164] = true, [165] = true, [171] = true, [197] = true, [202] = true, [333] = true }
+
+-- A member's two main professions, each with its level when they share it: "Tailoring 225".
+local function professions(guid, crafting)
+	local out = {}
+	for _, line in ipairs(ns.Roster.Get(guid).profs or {}) do
+		local name = C_TradeSkillUI.GetTradeSkillDisplayName(line)
+		if name and not issecretvalue(name) and name ~= "" and (CRAFTING[line] or not crafting) then
+			local level = ns.Crafters.Level(guid, line)
+			out[#out + 1] = level and L.PROFESSION_LEVEL_FMT:format(name, level) or name
+		end
+	end
+	return out
+end
+
+-- What a character can craft, for its row under another's details; "" when that is nothing we know of.
+function Lines.Crafts(guid)
+	return table.concat(professions(guid, true), ", ")
+end
+
 -- The player panel's facts, as { label, text }: only what is known.
 function Lines.Facts(guid)
 	local m, out = ns.Roster.Get(guid), {}
@@ -212,14 +232,7 @@ function Lines.Facts(guid)
 	end
 	add(L.RANK, m.rank)
 	add(m.online and L.ZONE or L.LAST_SEEN, Lines.Seen(m))
-	local profs = {}
-	for _, line in ipairs(m.profs or {}) do
-		local name = C_TradeSkillUI.GetTradeSkillDisplayName(line)
-		if name and not issecretvalue(name) and name ~= "" then
-			profs[#profs + 1] = name
-		end
-	end
-	add(L.PROFESSIONS, table.concat(profs, ", "))
+	add(L.PROFESSIONS, table.concat(professions(guid), "\n")) -- one a line, so a level stays with its name
 	add(L.GUILD_CRAFTER, ns.Crafters.Names(guid))
 	for _, entry in ipairs(ns.Members.Log.Entries()) do
 		if entry.guid == guid and entry.kind == "joined" then

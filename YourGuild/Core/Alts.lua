@@ -280,6 +280,31 @@ function Alts.Noted(guid)
 	return (index or build()).noted[guid] == true
 end
 
+-- True when this player has used the addon with any of their characters: each shares an alts record, even an empty one.
+function Alts.HasAddon(guid)
+	local lists = (index or build()).lists
+	for _, g in ipairs(Alts.PlayerOf(guid)) do
+		if lists[g] or Alts.IsMine(g) then
+			return true
+		end
+	end
+	return false
+end
+
+-- How many players in the guild have used the addon, each counted once however many characters they have.
+function Alts.CountAddon()
+	local n, counted = 0, {}
+	for guid in ns.Roster.All() do
+		if not counted[guid] and Alts.HasAddon(guid) then
+			n = n + 1
+			for _, g in ipairs(Alts.PlayerOf(guid)) do
+				counted[g] = true
+			end
+		end
+	end
+	return n
+end
+
 -- True for a character of this account in the current guild.
 function Alts.IsMine(guid)
 	local c = chars()[guid]

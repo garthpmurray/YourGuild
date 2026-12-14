@@ -68,6 +68,7 @@ local function boot(t, env)
 			end,
 		},
 	})
+	ns.Prof.Cooldowns = { Ready = function() end }
 	local roster = {
 		Get = function(g)
 			return env.members[g]
@@ -311,6 +312,28 @@ return {
 		Lines.Whisper({ guid = "B", status = "alt", via = "Cx" })
 		Lines.Whisper({ guid = "C", status = "offline", entry = entry })
 		t.eq(table.concat(env.sent, "|"), "Bobalt|WHISPER|", "an alt who is online, and nobody who is offline")
+	end,
+
+	test_crafter_name = function(t)
+		local Lines, ns = indexed(t, base())
+		local asked
+		ns.Crafters = {
+			Level = function(guid, skillLine)
+				asked = skillLine
+				return guid == "A" and 210 or nil
+			end,
+		}
+		t.eq(Lines.CrafterName({ guid = "A", entry = { skillLine = 164 } }), "Anna" .. ns.L.LEVEL_FMT:format(210))
+		t.eq(asked, 164, "the recipe's profession")
+		t.eq(Lines.CrafterName({ guid = "B", entry = { skillLine = 164 } }), Lines.Name("B"), "no level known")
+	end,
+
+	test_cooldown = function(t)
+		local Lines, ns = indexed(t, base())
+		t.eq(Lines.Cooldown({}), nil, "none known")
+		t.eq(Lines.Cooldown({ ready = 1000 }), ns.L.READY)
+		t.eq(Lines.Cooldown({ ready = 1000 + 18 * 3600 }), ns.L.READY_IN_FMT:format("18h"))
+		t.eq(Lines.Cooldown({ ready = 1060 }), ns.L.READY_IN_FMT:format(ns.L.AGE_UNDER_HOUR))
 	end,
 
 	test_secret_values = function(t)

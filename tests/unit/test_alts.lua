@@ -340,6 +340,25 @@ return {
 		t.eq(ns.Alts.OnlineAs("P-v"), "P-s")
 	end,
 
+	test_who_has_the_addon = function(t)
+		local members = {}
+		for _, g in ipairs({ "P-me", "P-a", "P-b", "P-c", "P-d" }) do
+			members[g] = {}
+		end
+		local ns = boot(t, { members = members })
+		record(ns, "P-a", { "P-b" })
+		record(ns, "P-c", {})
+		t.ok(ns.Alts.HasAddon("P-a"))
+		t.ok(ns.Alts.HasAddon("P-b"), "an alt that never logged in with it")
+		t.ok(ns.Alts.HasAddon("P-c"), "an empty list still says they have it")
+		t.ok(not ns.Alts.HasAddon("P-d"))
+		ns.DB.Root().account.chars["P-me"] = { name = "Me", guild = ns.DB.GuildKey() }
+		t.ok(ns.Alts.HasAddon("P-me"), "this player, before their own record is stored")
+		t.eq(ns.Alts.CountAddon(), 3, "each player once")
+		members["P-c"] = nil
+		t.eq(ns.Alts.CountAddon(), 2, "only members")
+	end,
+
 	test_guild_update_only_for_player = function(t)
 		local env = {}
 		local ns = boot(t, env)

@@ -56,6 +56,9 @@ The CurseForge app does it for you. By hand: quit the game, delete the three old
 | Find an officer | Look for a crown in the roster: gold for the guild master, silver for officers. It's bright when they're on, with any character |
 | Invite, whisper or promote someone | Right-click them in the roster, or under a recipe they can make |
 | Make someone a guild crafter (officers) | Right-click them in the roster, then **Guild crafter** and the profession. The guild's tabard shows by their name |
+| See if a crafter's cooldown is over | Pick the recipe and look under **Made by**: it says **ready**, or how long until then. It shows once the addon has seen their recipe on cooldown |
+| See profession levels | Click a player in the roster for theirs, with what their other characters can craft below. Levels are known for characters that have used the addon |
+| See who has the addon | Click a player in the roster: this addon's icon shows in their details if they've used it. `/yg users` gives the number of players |
 | Choose your main | Click your character in the roster, then **Make main** |
 | Change settings | The gear in the window's corner |
 

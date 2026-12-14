@@ -1200,7 +1200,10 @@ local function launchers()
 	end
 	slash("help")
 	env.print = realPrint
-	check(said[1] == ns.L.HELP_FMT:format("/yourguild", "/yourguild"), "help prints usage with the slash command")
+	check(
+		said[1] == ns.L.HELP_FMT:format("/yourguild", "/yourguild", "/yourguild"),
+		"help prints usage with the slash command"
+	)
 	slash("bread")
 	check(
 		type(calls[2]) == "table" and calls[2][1] == "professions" and calls[2][2].query == "bread",
@@ -1456,6 +1459,12 @@ local function professions_page()
 		view.panel.rows[1].line.guid == order[1] and view.panel.rows[2].line.guid == order[2],
 		"the tabard moves nobody up the list"
 	)
+	ns.DB.Store("cd")[P3] = { ts = 1, h = "x", data = { c = { [person.line.entry.recipeID] = 5 } } }
+	ns.Prof.Page.Refresh()
+	person = rowOf(view.panel, "guid", P3)
+	check(person.cooldown.__text == ns.L.READY, "a crafter whose cooldown is over is ready")
+	check(rowOf(view.panel, "guid", PEER).cooldown.__text == "", "and nothing shows for one we know nothing of")
+	ns.DB.Store("cd")[P3] = nil
 	local tip
 	helpers.fake(env.GameTooltip, "SetText", function(_, text)
 		tip = text

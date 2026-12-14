@@ -98,6 +98,12 @@ local function window()
 	guildName = nil
 	fire("PLAYER_GUILD_UPDATE", "player")
 	check(title == ns.L.ADDON_TITLE .. " " .. ns.L.SETTINGS, "leaving the guild changes the title")
+	local said
+	helpers.fake(env, "print", function(text)
+		said = text
+	end)
+	env.SlashCmdList.YOURGUILD("Users")
+	check(said == ns.L.USERS_FMT:format(1), "/yg users counts who has the addon")
 	env.SlashCmdList.YOURGUILD("silk")
 	check(env.YourGuildFrame:IsShown(), "a search with nothing to search opens the window")
 	env.CreateFrame = realCreate
