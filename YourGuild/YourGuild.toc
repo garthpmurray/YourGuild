@@ -31,6 +31,7 @@ Core\SyncWiring.lua
 Core\Core.lua
 Core\Alts.lua
 Core\Crafters.lua
+Core\Version.lua
 UI\Hosts.lua
 UI\Widgets.lua
 UI\List.lua

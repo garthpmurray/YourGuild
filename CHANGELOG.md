@@ -6,6 +6,7 @@
 - The Roster shows profession levels: a player's own in their details, and what each of their other characters can craft under its name. Levels are known for characters that have used the addon.
 - **Made by** shows each crafter's level in the recipe's profession.
 - New, and not yet tried on a real cooldown: **Made by** shows whether a crafter's recipe with a cooldown, such as Mooncloth, is ready or how long until it is. Crafters who are online and ready come first. It appears once the addon has seen that crafter's recipe on cooldown. If yours doesn't show, please report it.
+- The addon now tells you in your chat window when a guildmate has a newer version. This works from this version on, so you'll first see it when the next one is out.
 - `/yg users` tells you how many players in your guild have used the addon.
 
 ## 0.8.1

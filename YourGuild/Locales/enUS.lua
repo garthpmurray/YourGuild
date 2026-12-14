@@ -17,6 +17,7 @@ ns.L = setmetatable({
 	ALL_OFF = "Everything is turned off. Type /yg to open these settings and turn something on again.",
 	HELP_FMT = "%s toggles the window. %s <text> searches the guild directory. %s users counts who has the addon.", -- %s: the slash command
 	USERS_FMT = "Players in your guild who have used " .. TITLE .. ": %d",
+	UPDATE_FMT = TITLE .. " %s is out. You have %s. Update it in the CurseForge app.", -- %s: version numbers
 	HAS_ADDON = "Has used " .. TITLE,
 	LAUNCHER_HINT = "Click to open or close.",
 	MINIMAP = "Minimap",
