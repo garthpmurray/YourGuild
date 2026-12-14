@@ -1,0 +1,914 @@
+recipe,kind,name,map,side,note
+2158,world,,,,Warcraft Wiki: Pattern: Fine Leather Boots
+2163,world,,,,Warcraft Wiki: Pattern: White Leather Jerkin
+2164,world,,,,Warcraft Wiki: Pattern: Fine Leather Gloves
+2335,world,,,,Warcraft Wiki: Recipe: Swiftness Potion
+2389,world,,,,Warcraft Wiki: Pattern: Red Linen Robe
+2403,world,,,,Warcraft Wiki: Pattern: Gray Woolen Robe
+2667,world,,,,Warcraft Wiki: Plans: Runed Copper Breastplate
+2673,world,,,,Warcraft Wiki: Plans: Silvered Bronze Breastplate
+3172,world,,,,Warcraft Wiki: Recipe: Minor Magic Resistance Potion
+3188,world,,,,Warcraft Wiki: Recipe: Elixir of Ogre's Strength
+3230,world,,,,"Warcraft Wiki: Recipe: Elixir of Minor Agility, known for Classic only"
+3295,world,,,,Warcraft Wiki: Plans: Deadly Bronze Poniard
+3297,world,,,,Warcraft Wiki: Plans: Mighty Iron Hammer
+3325,drop,Vile Fin Muckdweller,1420,,recorded before the launch
+3330,world,,,,Warcraft Wiki: Plans: Silvered Bronze Shoulders
+3334,world,,,,Warcraft Wiki: Plans: Green Iron Boots
+3336,world,,,,Warcraft Wiki: Plans: Green Iron Gauntlets
+3451,vendor,,,,"Warcraft Wiki, Forever recipe list"
+3454,vendor,Bro'kin,1416,,Warcraft Wiki: Recipe: Frost Oil
+3493,world,,,,Warcraft Wiki: Plans: Jade Serpentblade
+3495,world,,,,Warcraft Wiki: Plans: Golden Iron Destroyer
+3497,world,,,,Warcraft Wiki: Plans: Frost Tiger Blade
+3500,world,,,,Warcraft Wiki: Plans: Shadow Crescent Axe
+3504,world,,,,Warcraft Wiki: Plans: Green Iron Shoulders
+3505,world,,,,Warcraft Wiki: Plans: Golden Scale Shoulders
+3507,world,,,,Warcraft Wiki: Plans: Golden Scale Leggings
+3511,world,,,,Warcraft Wiki: Plans: Golden Scale Cuirass
+3513,world,,,,Warcraft Wiki: Plans: Polished Steel Boots
+3515,world,,,,Warcraft Wiki: Plans: Golden Scale Boots
+3758,drop,,,,"Warcraft Wiki, Forever recipe list"
+3762,world,,,,Warcraft Wiki: Pattern: Hillman's Leather Vest
+3765,world,,,,Warcraft Wiki: Pattern: Dark Leather Gloves
+3767,world,,,,Warcraft Wiki: Pattern: Hillman's Belt
+3769,world,,,,Warcraft Wiki: Pattern: Dark Leather Shoulders
+3773,world,,,,Warcraft Wiki: Pattern: Guardian Armor
+3775,world,,,,Warcraft Wiki: Pattern: Guardian Belt
+3777,world,,,,Warcraft Wiki: Pattern: Guardian Leather Bracers
+3778,drop,,,,"Warcraft Wiki, Forever recipe list"
+3779,world,,,,Warcraft Wiki: Pattern: Barbaric Belt
+3844,world,,,,Warcraft Wiki: Pattern: Heavy Woolen Cloak
+3847,world,,,,Warcraft Wiki: Pattern: Red Woolen Boots
+3849,world,,,,Warcraft Wiki: Pattern: Reinforced Woolen Shoulders
+3851,world,,,,Warcraft Wiki: Pattern: Phoenix Pants
+3856,world,,,,Warcraft Wiki: Pattern: Spider Silk Slippers
+3857,vendor,Xizk Goodstitch,1434,,Warcraft Wiki: Pattern: Enchanter's Cowl
+3858,world,,,,Warcraft Wiki: Pattern: Shadow Hood
+3860,world,,,,Warcraft Wiki: Pattern: Boots of the Enchanter
+3862,vendor,,,,"Warcraft Wiki, Forever recipe list"
+3863,world,,,,Warcraft Wiki: Pattern: Spider Belt
+3864,world,,,,Warcraft Wiki: Pattern: Star Belt
+3868,world,,,,Warcraft Wiki: Pattern: Phoenix Gloves
+3869,vendor,Danielle Zipstitch,1431,Alliance,Warcraft Wiki: Pattern: Bright Yellow Shirt
+3872,world,,,,Warcraft Wiki: Pattern: Rich Purple Silk Shirt
+3933,world,,,,Warcraft Wiki: Schematic: Small Seaforium Charge
+3940,world,,,,Warcraft Wiki: Schematic: Shadow Goggles
+3944,drop,Mekgineer Thermaplugg,,,Warcraft Wiki: Schematic: Flame Deflector
+3952,drop,,,,"Warcraft Wiki, Forever recipe list"
+3954,world,,,,Warcraft Wiki: Schematic: Moonsight Rifle
+3957,vendor,Rizz Loosebolt,1416,,Warcraft Wiki: Schematic: Ice Deflector
+3959,drop,Mekgineer Thermaplugg,,,Warcraft Wiki: Schematic: Discombobulator Ray
+3960,world,,,,Warcraft Wiki: Schematic: Portable Bronze Mortar
+3966,drop,Mekgineer Thermaplugg in Gnomeregan,,,Warcraft Wiki: Schematic: Craftsman's Monocle
+3968,world,,,,Warcraft Wiki: Schematic: Goblin Land Mine
+3969,vendor,,,,Warcraft Wiki: Schematic: Mechanical Dragonling
+3971,drop,Mekgineer Thermaplugg in Gnomeregan,,,Warcraft Wiki: Schematic: Gnomish Cloaking Device
+3972,world,,,,Warcraft Wiki: Schematic: Large Seaforium Charge
+4096,drop,,,,"Warcraft Wiki, Forever recipe list"
+4097,drop,,,,"Warcraft Wiki, Forever recipe list"
+6414,vendor,Wunna Darkmane,1412,Horde,recorded before the launch
+6518,world,,,,Warcraft Wiki: Plans: Iridescent Hammer
+6693,world,,,,Warcraft Wiki: Pattern: Green Silk Pack
+7133,world,,,,Warcraft Wiki: Pattern: Fine Leather Pants
+7153,drop,,,,"Warcraft Wiki, Forever recipe list"
+7221,world,,,,Warcraft Wiki: Plans: Iron Shield Spike
+7222,world,,,,Warcraft Wiki: Plans: Iron Counterweight
+7224,world,,,,Warcraft Wiki: Plans: Steel Weapon Chain
+7629,world,,,,Warcraft Wiki: Pattern: Red Linen Vest
+7776,drop,,,,"Warcraft Wiki, Forever recipe list"
+7782,world,,,,Warcraft Wiki: Formula: Enchant Bracer - Minor Strength
+7786,world,,,,Warcraft Wiki: Formula: Enchant Weapon - Minor Beastslayer
+7892,world,,,,Warcraft Wiki: Pattern: Stylish Blue Shirt
+7893,world,,,,Warcraft Wiki: Pattern: Stylish Green Shirt
+7935,world,,,,Warcraft Wiki: Manual: Strong Anti-Venom
+8339,world,,,,Warcraft Wiki: Schematic: EZ-Thro Dynamite
+8780,world,,,,Warcraft Wiki: Pattern: Hands of Darkness
+8782,world,,,,Warcraft Wiki: Pattern: Truefaith Gloves
+8784,world,,,,Warcraft Wiki: Pattern: Green Silk Armor
+8789,vendor,Xizk Goodstitch,1434,,Warcraft Wiki: Pattern: Crimson Silk Cloak
+8789,vendor,Super-Seller 680,1443,,Warcraft Wiki: Pattern: Crimson Silk Cloak
+8793,world,,,,Warcraft Wiki: Pattern: Crimson Silk Shoulders
+8795,world,,,,Warcraft Wiki: Pattern: Azure Shoulders
+8895,drop,,,,"Warcraft Wiki, Forever recipe list"
+9064,world,,,,Warcraft Wiki: Pattern: Rugged Leather Pants
+9072,drop,,,,"Warcraft Wiki, Forever recipe list"
+9146,drop,,,,"Warcraft Wiki, Forever recipe list"
+9148,world,,,,Warcraft Wiki: Pattern: Pilferer's Gloves
+9149,world,,,,Warcraft Wiki: Pattern: Heavy Earthen Gloves
+9195,world,,,,Warcraft Wiki: Pattern: Dusky Leather Leggings
+9197,world,,,,Warcraft Wiki: Pattern: Green Whelp Armor
+9207,world,,,,Warcraft Wiki: Pattern: Dusky Boots
+9208,world,,,,Warcraft Wiki: Pattern: Swift Boots
+9273,drop,Mekgineer Thermaplugg,,,Warcraft Wiki: Schematic: Goblin Jumper Cables
+9933,world,,,,Warcraft Wiki: Plans: Heavy Mithril Pants
+9939,world,,,,Warcraft Wiki: Plans: Mithril Shield Spike
+9954,trainer,,,,"Warcraft Wiki, Forever recipe list"
+9964,world,,,,Warcraft Wiki: Plans: Mithril Spurs
+9966,drop,,,,"Warcraft Wiki, Forever recipe list"
+9970,world,,,,Warcraft Wiki: Plans: Heavy Mithril Helm
+9974,trainer,,,,"Warcraft Wiki, Forever recipe list"
+9979,quest,The World At Your Feet (Classic),,,"Warcraft Wiki: Ornate Mithril Boots, known for Classic only"
+9995,world,,,,Warcraft Wiki: Plans: Blue Glittering Axe
+9997,world,,,,Warcraft Wiki: Plans: Wicked Mithril Blade
+10005,world,,,,Warcraft Wiki: Plans: Dazzling Mithril Rapier
+10009,drop,world bosses,,,Warcraft Wiki: Plans: Runed Mithril Hammer
+10490,world,,,,Warcraft Wiki: Pattern: Comfortable Leather Hat
+10520,world,,,,Warcraft Wiki: Pattern: Big Voodoo Robe
+10531,world,,,,Warcraft Wiki: Pattern: Big Voodoo Mask
+10533,world,,,,Warcraft Wiki: Pattern: Tough Scorpid Bracers
+10560,world,,,,Warcraft Wiki: Pattern: Big Voodoo Pants
+10562,world,,,,Warcraft Wiki: Pattern: Big Voodoo Cloak
+10570,world,,,,Warcraft Wiki: Pattern: Tough Scorpid Helm
+10619,trainer,,,,"Warcraft Wiki, Forever recipe list"
+10632,trainer,Sarah Tanner (Classic),1427,,"Warcraft Wiki: Helm of Fire, known for Classic only"
+10650,trainer,,,,"Warcraft Wiki, Forever recipe list"
+10841,trainer,,,,"Warcraft Wiki, Forever recipe list"
+11453,world,,,,Warcraft Wiki: Recipe: Magic Resistance Potion
+11464,world,,,,Warcraft Wiki: Recipe: Invisibility Potion
+11466,drop,Skeletal Flayer,,,Warcraft Wiki: Recipe: Gift of Arthas
+11468,world,,,,"Warcraft Wiki: Elixir of Dream Vision, known for Classic only"
+11472,world,,,,"Warcraft Wiki: Recipe: Elixir of Giants, known for Classic only"
+11477,vendor,Nina Lightbrew (Classic),1419,Alliance,"Warcraft Wiki: Recipe: Potion of Demon Slaying, known for Classic only"
+11477,vendor,Rartar (Classic),1435,Horde,"Warcraft Wiki: Recipe: Potion of Demon Slaying, known for Classic only"
+12047,world,,,,Warcraft Wiki: Pattern: Colorful Kilt
+12052,trainer,,,,"Warcraft Wiki, Forever recipe list"
+12055,trainer,,,,"Warcraft Wiki, Forever recipe list"
+12059,world,,,,Warcraft Wiki: Pattern: White Bandit Mask
+12060,world,,,,Warcraft Wiki: Pattern: Red Mageweave Pants
+12071,trainer,,,,"Warcraft Wiki, Forever recipe list"
+12076,trainer,,,,"Warcraft Wiki, Forever recipe list"
+12078,drop,,,,"Warcraft Wiki, Forever recipe list"
+12081,vendor,Cowardly Crosby,1434,,Warcraft Wiki: Pattern: Admiral's Hat
+12082,trainer,,,,"Warcraft Wiki, Forever recipe list"
+12084,world,,,,Warcraft Wiki: Pattern: Red Mageweave Headband
+12259,world,,,,Warcraft Wiki: Plans: Silvered Bronze Leggings
+12587,world,,,,Warcraft Wiki: Schematic: Bright-Eye Goggles
+12607,world,,,,Warcraft Wiki: Schematic: Catseye Ultra Goggles
+12614,drop,,,,"Warcraft Wiki, Forever recipe list"
+12615,world,,,,Warcraft Wiki: Schematic: Spellpower Goggles Xtreme
+12616,world,,,,Warcraft Wiki: Schematic: Parachute Cloak
+12617,vendor,Jubie Gadgetspring,1447,,Warcraft Wiki: Schematic: Deepdive Helmet
+12620,world,,,,Warcraft Wiki: Schematic: Sniper Scope
+12624,vendor,,,,Warcraft Wiki: Schematic: Mithril Mechanical Dragonling
+12715,trainer,,,,"Warcraft Wiki, Forever recipe list"
+12717,vendor,"Maximillian ""The Greaser""",1441,,Warcraft Wiki: Schematic: Goblin Mining Helmet
+12718,trainer,,,,"Warcraft Wiki, Forever recipe list"
+12754,trainer,,,,"Warcraft Wiki, Forever recipe list"
+12755,trainer,,,,"Warcraft Wiki, Forever recipe list"
+12758,trainer,,,,"Warcraft Wiki, Forever recipe list"
+12759,trainer,,,,"Warcraft Wiki, Forever recipe list"
+12760,trainer,,,,"Warcraft Wiki, Forever recipe list"
+12895,trainer,,,,"Warcraft Wiki, Forever recipe list"
+12897,trainer,,,,"Warcraft Wiki, Forever recipe list"
+12899,trainer,,,,"Warcraft Wiki, Forever recipe list"
+12902,trainer,,,,"Warcraft Wiki, Forever recipe list"
+12903,trainer,,,,"Warcraft Wiki, Forever recipe list"
+12905,trainer,,,,"Warcraft Wiki, Forever recipe list"
+12906,trainer,,,,"Warcraft Wiki, Forever recipe list"
+12907,trainer,,,,"Warcraft Wiki, Forever recipe list"
+12908,trainer,,,,"Warcraft Wiki, Forever recipe list"
+13380,world,,,,Warcraft Wiki: Formula: Enchant 2H Weapon - Lesser Spirit
+13464,world,,,,Warcraft Wiki: Formula: Enchant Shield - Lesser Protection
+13522,world,,,,Warcraft Wiki: Formula: Enchant Cloak - Lesser Shadow Resistance
+13612,drop,Dark Iron Dwarf,1437,,Warcraft Wiki: Formula: Enchant Gloves - Mining
+13617,drop,,,,"Warcraft Wiki, Forever recipe list"
+13653,world,,,,Warcraft Wiki: Formula: Enchant Weapon - Lesser Beastslayer
+13655,world,,,,Warcraft Wiki: Formula: Enchant Weapon - Lesser Elemental Slayer
+13687,world,,,,Warcraft Wiki: Formula: Enchant Boots - Lesser Spirit
+13689,world,,,,Warcraft Wiki: Formula: Enchant Shield - Lesser Block
+13698,drop,Witherbark Berserker,1417,,Warcraft Wiki: Formula: Enchant Gloves - Skinning
+13817,world,,,,Warcraft Wiki: Formula: Enchant Shield - Stamina
+13868,drop,Swampwalker Elder,1435,,Warcraft Wiki: Formula: Enchant Gloves - Advanced Herbalism
+13898,drop,Pyromancer Loregrain in Blackrock Depths,,,Warcraft Wiki: Formula: Enchant Weapon - Fiery Weapon
+13905,trainer,,,,"Warcraft Wiki, Forever recipe list"
+13915,world,,,,Warcraft Wiki: Formula: Enchant Weapon - Demonslaying
+13917,trainer,,,,"Warcraft Wiki, Forever recipe list"
+13931,vendor,Mythrin'dir,1438,Alliance,Warcraft Wiki: Formula: Enchant Bracer - Deflection
+13931,vendor,Banalash,1435,Horde,Warcraft Wiki: Formula: Enchant Bracer - Deflection
+13933,world,,,,Warcraft Wiki: Formula: Enchant Shield - Frost Resistance
+13935,trainer,,,,"Warcraft Wiki, Forever recipe list"
+13937,trainer,,,,"Warcraft Wiki, Forever recipe list"
+13939,trainer,,,,"Warcraft Wiki, Forever recipe list"
+13941,trainer,,,,"Warcraft Wiki, Forever recipe list"
+13943,trainer,,,,"Warcraft Wiki, Forever recipe list"
+13945,world,,,,Warcraft Wiki: Formula: Enchant Bracer - Greater Stamina
+13947,world,,,,Warcraft Wiki: Formula: Enchant Gloves - Riding Skill
+13948,trainer,,,,"Warcraft Wiki, Forever recipe list"
+14891,quest,The Spectral Chalice (Classic),,,"Warcraft Wiki: Dark Iron Bar, known for Classic only"
+15292,drop,Grizzle,,,Warcraft Wiki: Plans: Dark Iron Pulverizer
+15293,drop,Blacksmithing Plans in Blackrock Depths,,,Warcraft Wiki: Plans: Dark Iron Mail
+15294,drop,Hammered Patron,,,Warcraft Wiki: Plans: Dark Iron Sunderer
+15295,drop,Blacksmithing Plans in Blackrock Depths,,,Warcraft Wiki: Plans: Dark Iron Shoulders
+15296,drop,Ribbly Screwspigot in Blackrock Depths,,,Warcraft Wiki: Plans: Dark Iron Plate
+15596,drop,Lord Roccor in Blackrock Depths,,,Warcraft Wiki: Formula: Smoking Heart of the Mountain
+15628,drop,Mekgineer Thermaplugg in Gnomeregan (Classic),,,"Warcraft Wiki: Schematic: Pet Bombling, known for Classic only"
+15633,drop,Peacekeeper Security Suit (Classic),,,"Warcraft Wiki: Schematic: Lil' Smoky, known for Classic only"
+15853,vendor,Super-Seller 680,1443,,Warcraft Wiki: Recipe: Lean Wolf Steak
+15865,vendor,Helenia Olden,1445,Alliance,Warcraft Wiki: Recipe: Mystery Stew
+15865,vendor,Janet Hommers,1443,Alliance,Warcraft Wiki: Recipe: Mystery Stew
+15906,vendor,Ogg'marr,1445,Horde,Warcraft Wiki: Recipe: Dragonbreath Chili
+15906,vendor,Helenia Olden,1445,Alliance,Warcraft Wiki: Recipe: Dragonbreath Chili
+15906,vendor,Super-Seller 680,1443,,Warcraft Wiki: Recipe: Dragonbreath Chili
+15933,vendor,Malygen,1448,Alliance,Warcraft Wiki: Recipe: Monster Omelet
+15933,vendor,Himmik,1452,,Warcraft Wiki: Recipe: Monster Omelet
+15933,vendor,Bale,1448,Horde,Warcraft Wiki: Recipe: Monster Omelet
+15973,world,,,,Warcraft Wiki: Plans: Searing Golden Blade
+16642,world,,,,Warcraft Wiki: Plans: Thorium Armor
+16643,world,,,,Warcraft Wiki: Plans: Thorium Belt
+16644,world,,,,Warcraft Wiki: Plans: Thorium Bracers
+16645,world,,,,Warcraft Wiki: Plans: Radiant Belt
+16648,world,,,,Warcraft Wiki: Plans: Radiant Breastplate
+16650,drop,,,,"Warcraft Wiki, Forever recipe list"
+16651,world,,,,Warcraft Wiki: Plans: Thorium Shield Spike
+16652,world,,,,Warcraft Wiki: Plans: Thorium Boots
+16653,world,,,,Warcraft Wiki: Plans: Thorium Helm
+16654,world,,,,Warcraft Wiki: Plans: Radiant Gloves
+16656,drop,world bosses,,,Warcraft Wiki: Plans: Radiant Boots
+16659,drop,Highlord Omokk in Lower Blackrock Spire,,,Warcraft Wiki: Plans: Radiant Circlet
+16660,vendor,,,,"Warcraft Wiki, Forever recipe list"
+16662,world,,,,Warcraft Wiki: Plans: Thorium Leggings
+16664,drop,Strashaz Serpent Guard,,,Warcraft Wiki: Plans: Runic Plate Shoulders
+16665,drop,Scarlet Cavalier,1422,,Warcraft Wiki: Plans: Runic Plate Boots
+16724,drop,Nefarian in Blackwing Lair,,,Warcraft Wiki: Plans: Whitesoul Helm
+16726,drop,Strashaz Warrior,,,Warcraft Wiki: Plans: Runic Plate Helm
+16728,drop,,,,"Warcraft Wiki, Forever recipe list"
+16729,world,,,,Warcraft Wiki: Plans: Lionheart Helm
+16731,drop,Strashaz Myrmidon,1445,,Warcraft Wiki: Plans: Runic Breastplate
+16732,drop,Scarlet Smith,,,Warcraft Wiki: Plans: Runic Plate Leggings
+16741,world,,,,Warcraft Wiki: Plans: Stronghold Gauntlets
+16746,drop,,,,"Warcraft Wiki, Forever recipe list"
+16983,drop,Blacksmithing Plans in Stratholme,,,Warcraft Wiki: Plans: Serenity
+16984,drop,Volchan,,,Warcraft Wiki: Plans: Volcanic Hammer
+16985,drop,Blacksmithing Plans in Stratholme,,,Warcraft Wiki: Plans: Corruption
+16988,drop,Maleki the Pallid in Stratholme,,,Warcraft Wiki: Plans: Hammer of the Titans
+16990,drop,Overlord Wyrmthalak in Lower Blackrock Spire,,,Warcraft Wiki: Plans: Arcanite Champion
+16991,drop,Quartermaster Zigris in Lower Blackrock Spire,,,Warcraft Wiki: Plans: Annihilator
+16992,drop,Foreman Marcrid,1423,,Warcraft Wiki: Plans: Frostguard
+16993,drop,Goraluk Anvilcrack in Upper Blackrock Spire,,,Warcraft Wiki: Plans: Masterwork Stormhammer
+16994,drop,Bannok Grimaxe in Lower Blackrock Spire,,,Warcraft Wiki: Plans: Arcanite Reaper
+16995,drop,Willey Hopebreaker in Stratholme,,,Warcraft Wiki: Plans: Heartseeker
+17180,trainer,,,,"Warcraft Wiki, Forever recipe list"
+17181,trainer,,,,"Warcraft Wiki, Forever recipe list"
+17552,drop,Blackrock Slayer,1428,,Warcraft Wiki: Recipe: Mighty Rage Potion
+17555,vendor,,,,"Warcraft Wiki, Forever recipe list"
+17557,drop,Small Brown-Wrapped Package,,,Warcraft Wiki: Recipe: Elixir of Brute Force
+17560,vendor,Plugger Spazzring in Blackrock Depths,,,Warcraft Wiki: Recipe: Transmute Fire to Earth
+17561,vendor,Meilosh,1448,,Warcraft Wiki: Recipe: Transmute Earth to Water
+17563,drop,,,,"Warcraft Wiki, Forever recipe list"
+17564,drop,,,,"Warcraft Wiki, Forever recipe list"
+17565,drop,,,,"Warcraft Wiki, Forever recipe list"
+17566,world,,,,Warcraft Wiki: Recipe: Transmute Earth to Life
+17571,drop,Legashi Rogue,1447,,Warcraft Wiki: Recipe: Elixir of the Mongoose
+17572,world,,,,Warcraft Wiki: Recipe: Purification Potion
+17573,world,,,,Warcraft Wiki: Recipe: Greater Arcane Elixir
+17574,drop,Firebrand Pyromancer,,,Warcraft Wiki: Recipe: Greater Fire Protection Potion
+17575,drop,Frostmaul Preserver,,,Warcraft Wiki: Recipe: Greater Frost Protection Potion
+17576,drop,Rotting Behemoth,1422,,Warcraft Wiki: Recipe: Greater Nature Protection Potion
+17577,drop,Cobalt Mageweaver,,,Warcraft Wiki: Recipe: Greater Arcane Protection Potion
+17578,drop,Shadowmage,,,Warcraft Wiki: Recipe: Greater Shadow Protection Potion
+17634,world,,,,Warcraft Wiki: Recipe: Flask of Petrification
+17635,drop,General Drakkisath in Upper Blackrock Spire,,,Warcraft Wiki: Recipe: Flask of the Titans
+17636,drop,Balnazzar in Stratholme,,,Warcraft Wiki: Recipe: Flask of Distilled Wisdom
+17637,drop,Ras Frostwhisper,,,Warcraft Wiki: Recipe: Flask of Supreme Power
+18403,world,,,,Warcraft Wiki: Pattern: Frostweave Tunic
+18404,drop,world bosses,,,Warcraft Wiki: Pattern: Frostweave Robe
+18407,drop,,,,"Warcraft Wiki, Forever recipe list"
+18408,drop,,,,"Warcraft Wiki, Forever recipe list"
+18410,drop,Lingering Highborne,1447,,Warcraft Wiki: Pattern: Ghostweave Belt
+18411,world,,,,Warcraft Wiki: Pattern: Frostweave Gloves
+18412,drop,,,,"Warcraft Wiki, Forever recipe list"
+18413,drop,Lingering Highborne,1447,,Warcraft Wiki: Pattern: Ghostweave Gloves
+18414,world,,,,Warcraft Wiki: Pattern: Brightcloth Robe
+18415,world,,,,Warcraft Wiki: Pattern: Brightcloth Gloves
+18416,drop,Unseen Servant,1423,,Warcraft Wiki: Pattern: Ghostweave Vest
+18418,drop,Thaurissan Firewalker,1428,,Warcraft Wiki: Pattern: Cindercloth Cloak
+18419,vendor,Lorelae Wintersong,1450,,Warcraft Wiki: Pattern: Felcloth Pants
+18420,world,,,,Warcraft Wiki: Pattern: Brightcloth Cloak
+18421,drop,Dark Summoner,1423,,Warcraft Wiki: Pattern: Wizardweave Leggings
+18422,drop,Overmaster Pyron,,,Warcraft Wiki: Pattern: Cloak of Fire
+18424,world,,,,Warcraft Wiki: Pattern: Frostweave Pants
+18434,drop,Thaurissan Firewalker,1428,,Warcraft Wiki: Pattern: Cindercloth Pants
+18436,drop,,,,"Warcraft Wiki, Forever recipe list"
+18437,world,,,,Warcraft Wiki: Pattern: Felcloth Boots
+18438,world,,,,Warcraft Wiki: Pattern: Runecloth Pants
+18440,world,,,,Warcraft Wiki: Pattern: Mooncloth Leggings
+18441,drop,Spectral Citizen in Stratholme,,,Warcraft Wiki: Pattern: Ghostweave Pants
+18442,world,,,,Warcraft Wiki: Pattern: Felcloth Hood
+18444,world,,,,Warcraft Wiki: Pattern: Runecloth Headband
+18445,world,,,,Warcraft Wiki: Pattern: Mooncloth Bag
+18446,drop,Dark Caster,1423,,Warcraft Wiki: Pattern: Wizardweave Robe
+18447,world,,,,Warcraft Wiki: Pattern: Mooncloth Vest
+18448,world,,,,Warcraft Wiki: Pattern: Mooncloth Shoulders
+18450,drop,Dark Caster,1423,,Warcraft Wiki: Pattern: Wizardweave Turban
+18451,world,,,,Warcraft Wiki: Pattern: Felcloth Robe
+18452,world,,,,Warcraft Wiki: Pattern: Mooncloth Circlet
+18454,drop,world bosses,,,Warcraft Wiki: Pattern: Gloves of Spell Mastery
+18455,drop,world bosses,,,Warcraft Wiki: Pattern: Bottomless Bag
+18456,drop,Balnazzar in Stratholme,,,Warcraft Wiki: Pattern: Truefaith Vestments
+18457,drop,Firebrand Pyromancer in Lower Blackrock Spire,,,Warcraft Wiki: Pattern: Robe of the Archmage
+18458,drop,Darkmaster Gandling,,,Warcraft Wiki: Pattern: Robe of the Void
+18629,trainer,,,,"Warcraft Wiki, Forever recipe list"
+18630,trainer,,,,"Warcraft Wiki, Forever recipe list"
+19048,vendor,Zannok Hidepiercer,1451,,Warcraft Wiki: Pattern: Heavy Scorpid Bracers
+19049,vendor,Leonard Porter,1422,Alliance,Warcraft Wiki: Pattern: Wicked Leather Gauntlets
+19049,vendor,Werg Thickblade,1420,Horde,Warcraft Wiki: Pattern: Wicked Leather Gauntlets
+19051,drop,Shadowsworn Thug,1419,,Warcraft Wiki: Pattern: Heavy Scorpid Vest
+19052,drop,Legashi Rogue,1447,,Warcraft Wiki: Pattern: Wicked Leather Bracers
+19053,vendor,Blimo Gadgetspring,1447,,Warcraft Wiki: Pattern: Chimeric Gloves
+19054,drop,General Drakkisath in Upper Blackrock Spire,,,Warcraft Wiki: Pattern: Red Dragonscale Breastplate
+19055,drop,,,,"Warcraft Wiki, Forever recipe list"
+19059,drop,Firegut Brute,1428,,Warcraft Wiki: Pattern: Volcanic Leggings
+19060,drop,dragonkin in the Temple of Atal'Hakkar,,,Warcraft Wiki: Pattern: Green Dragonscale Leggings
+19061,vendor,Jangdor Swiftstrider,1444,Horde,Warcraft Wiki: Pattern: Living Shoulders
+19061,vendor,Pratt McGrubben,1444,Alliance,Warcraft Wiki: Pattern: Living Shoulders
+19062,vendor,Gigget Zipcoil,1425,,Warcraft Wiki: Pattern: Ironfeather Shoulders
+19063,world,,,,Warcraft Wiki: Pattern: Chimeric Boots
+19064,drop,Blackrock Soldier,1428,,Warcraft Wiki: Pattern: Heavy Scorpid Gauntlets
+19065,drop,Jaedenar Cultist,,,Warcraft Wiki: Pattern: Runic Leather Bracers
+19067,vendor,Leonard Porter,1422,Alliance,Warcraft Wiki: Pattern: Stormshroud Pants
+19067,vendor,Werg Thickblade,1420,Horde,Warcraft Wiki: Pattern: Stormshroud Pants
+19068,drop,,,,"Warcraft Wiki, Forever recipe list"
+19070,drop,world bosses,,,Warcraft Wiki: Pattern: Heavy Scorpid Belt
+19071,drop,Jadefire Trickster,1448,,Warcraft Wiki: Pattern: Wicked Leather Headband
+19072,world,,,,Warcraft Wiki: Pattern: Runic Leather Belt
+19073,drop,world bosses,,,Warcraft Wiki: Pattern: Chimeric Leggings
+19075,drop,Blackrock Slayer,1428,,Warcraft Wiki: Pattern: Heavy Scorpid Leggings
+19076,drop,Firebrand Grunt in Lower Blackrock Spire,,,Warcraft Wiki: Pattern: Volcanic Breastplate
+19077,vendor,Blimo Gadgetspring,1447,,Warcraft Wiki: Pattern: Blue Dragonscale Breastplate
+19078,drop,Deadwood Shaman,1448,,Warcraft Wiki: Pattern: Living Leggings
+19079,drop,Arkkoran Oracle,1447,,Warcraft Wiki: Pattern: Stormshroud Armor
+19080,vendor,Meilosh,1448,,Warcraft Wiki: Pattern: Warbear Woolies
+19081,world,,,,Warcraft Wiki: Pattern: Chimeric Vest
+19083,world,,,,Warcraft Wiki: Pattern: Wicked Leather Pants
+19084,vendor,Nergal,1449,,Warcraft Wiki: Pattern: Devilsaur Gauntlets
+19085,vendor,Plugger Spazzring in Blackrock Depths,,,Warcraft Wiki: Pattern: Black Dragonscale Breastplate
+19088,vendor,Zannok Hidepiercer,1451,,Warcraft Wiki: Pattern: Heavy Scorpid Helm
+19089,drop,Cliff Breaker,1447,,Warcraft Wiki: Pattern: Blue Dragonscale Shoulders
+19090,drop,Son of Arkkoroc,1447,,Warcraft Wiki: Pattern: Stormshroud Shoulders
+19091,world,,,,Warcraft Wiki: Pattern: Runic Leather Pants
+19092,drop,Ghoul Ravener in Stratholme,,,Warcraft Wiki: Pattern: Wicked Leather Belt
+19093,quest,The Journey Has Just Begun (Classic),,,"Warcraft Wiki: Onyxia Scale Cloak, known for Classic only"
+19094,drop,Anvilrage Marshal in Blackrock Depths,,,Warcraft Wiki: Pattern: Black Dragonscale Shoulders
+19095,drop,Flesh-Cobbled Brute,1422,,Warcraft Wiki: Pattern: Living Breastplate
+19097,drop,Primal Ooze,,,Warcraft Wiki: Pattern: Devilsaur Leggings
+19098,drop,Spectral Researcher in Scholomance,,,Warcraft Wiki: Pattern: Wicked Leather Armor
+19100,drop,Blackhand Assassin in Upper Blackrock Spire,,,Warcraft Wiki: Pattern: Heavy Scorpid Shoulders
+19101,drop,Firebrand Legionnaire in Lower Blackrock Spire,,,Warcraft Wiki: Pattern: Volcanic Shoulders
+19102,drop,Scholomance Dark Summoner in Scholomance,,,Warcraft Wiki: Pattern: Runic Leather Armor
+19103,drop,Crimson Battle Mage in Stratholme,,,Warcraft Wiki: Pattern: Runic Leather Shoulders
+19104,drop,Winterfall Ursa,1452,,Warcraft Wiki: Pattern: Frostsaber Tunic
+19107,drop,Anvilrage Captain in Blackrock Depths,,,Warcraft Wiki: Pattern: Black Dragonscale Leggings
+19435,quest,,,,"Warcraft Wiki, Forever recipe list"
+19792,world,,,,Warcraft Wiki: Schematic: Thorium Rifle
+19793,world,,,,Warcraft Wiki: Schematic: Lifelike Mechanical Toad
+19794,drop,Spitelash Siren,1447,,Warcraft Wiki: Schematic: Spellpower Goggles Xtreme Plus
+19796,drop,Doomforge Craftsman in Blackrock Depths,,,Warcraft Wiki: Schematic: Dark Iron Rifle
+19800,drop,,,,"Warcraft Wiki, Forever recipe list"
+19819,drop,Crimson Inquisitor in Stratholme,,,Warcraft Wiki: Schematic: Voice Amplification Modulator
+19825,drop,Doomforge Arcanasmith in Blackrock Depths,,,Warcraft Wiki: Schematic: Master Engineer's Goggles
+19830,drop,Cobalt Mageweaver,1452,,Warcraft Wiki: Schematic: Arcanite Dragonling
+19831,drop,world bosses,,,Warcraft Wiki: Schematic: Arcane Bomb
+19833,drop,Mossflayer Shadowhunter,,,Warcraft Wiki: Schematic: Flawless Arcanite Rifle
+20008,drop,Vilebranch Shadowcaster,1425,,Warcraft Wiki: Formula: Enchant Bracer - Greater Intellect
+20009,world,,,,Warcraft Wiki: Formula: Enchant Bracer - Superior Spirit
+20010,drop,Deadwind Warlock,1430,,Warcraft Wiki: Formula: Enchant Bracer - Superior Strength
+20011,world,,,,Warcraft Wiki: Formula: Enchant Bracer - Superior Stamina
+20012,drop,,,,"Warcraft Wiki, Forever recipe list"
+20013,drop,Spirestone Mystic in Blackrock Spire,,,Warcraft Wiki: Formula: Enchant Gloves - Greater Strength
+20015,vendor,Lorelae Wintersong,1450,,Warcraft Wiki: Formula: Enchant Cloak - Superior Defense
+20016,drop,Scarlet Warder,1423,,Warcraft Wiki: Formula: Enchant Shield - Superior Spirit
+20020,world,,,,Warcraft Wiki: Formula: Enchant Boots - Greater Stamina
+20023,drop,,,,"Warcraft Wiki, Forever recipe list"
+20024,world,,,,Warcraft Wiki: Formula: Enchant Boots - Spirit
+20025,world,,,,Warcraft Wiki: Formula: Enchant Chest - Greater Stats
+20026,vendor,,,,"Warcraft Wiki, Forever recipe list"
+20028,drop,,,,"Warcraft Wiki, Forever recipe list"
+20029,drop,Anguished Highborne,1452,,Warcraft Wiki: Formula: Enchant Weapon - Icy Chill
+20030,drop,Blackhand Elite,,,Warcraft Wiki: Formula: Enchant 2H Weapon - Superior Impact
+20031,drop,Spirestone Warlord in Lower Blackrock Spire,,,Warcraft Wiki: Formula: Enchant Weapon - Superior Striking
+20032,drop,Spectral Researcher in Scholomance,,,Warcraft Wiki: Formula: Enchant Weapon - Lifestealing
+20033,drop,,,,"Warcraft Wiki, Forever recipe list"
+20034,drop,Scarlet Archmage,1423,,Warcraft Wiki: Formula: Enchant Weapon - Crusader
+20035,drop,Scholomance Adept in Scholomance,,,Warcraft Wiki: Formula: Enchant 2H Weapon - Major Spirit
+20036,drop,Crimson Sorcerer in Stratholme,,,Warcraft Wiki: Formula: Enchant 2H Weapon - Major Intellect
+20051,vendor,Lorelae Wintersong,1450,,Warcraft Wiki: Formula: Runed Arcanite Rod
+20848,vendor,Lokhtos Darkbargainer in Blackrock Depths,,,Warcraft Wiki: Pattern: Flarecore Mantle
+20849,vendor,Lokhtos Darkbargainer in Blackrock Depths,,,Warcraft Wiki: Pattern: Flarecore Gloves
+20853,vendor,Lokhtos Darkbargainer in Blackrock Depths,,,Warcraft Wiki: Pattern: Corehound Boots
+20854,vendor,Lokhtos Darkbargainer in Blackrock Depths,,,Warcraft Wiki: Pattern: Molten Helm
+20855,vendor,Lokhtos Darkbargainer in Blackrock Depths,,,Warcraft Wiki: Pattern: Black Dragonscale Boots
+20872,vendor,Lokhtos Darkbargainer in Blackrock Depths,,,Warcraft Wiki: Plans: Fiery Chain Girdle
+20873,vendor,Lokhtos Darkbargainer in Blackrock Depths,,,Warcraft Wiki: Plans: Fiery Chain Shoulders
+20874,vendor,Lokhtos Darkbargainer in Blackrock Depths,,,Warcraft Wiki: Plans: Dark Iron Bracers
+20876,vendor,Lokhtos Darkbargainer in Blackrock Depths,,,Warcraft Wiki: Plans: Dark Iron Leggings
+20890,vendor,Lokhtos Darkbargainer in Blackrock Depths,,,Warcraft Wiki: Plans: Dark Iron Reaver
+20897,vendor,Lokhtos Darkbargainer in Blackrock Depths,,,Warcraft Wiki: Plans: Dark Iron Destroyer
+21143,vendor,the Feast of Winter Veil vendors,,,Warcraft Wiki: Recipe: Gingerbread Cookie
+21144,vendor,the Feast of Winter Veil vendors (Classic),,,"Warcraft Wiki: Recipe: Egg Nog, known for Classic only"
+21913,drop,Smokywood Pastures Special Gift,,,Warcraft Wiki: Plans: Edge of Winter
+21923,drop,Smokywood Pastures Special Gift,,,Warcraft Wiki: Recipe: Elixir of Frost Power
+21931,drop,Smokywood Pastures Special Gift,,,Warcraft Wiki: Formula: Enchant Weapon - Winter's Might
+21940,drop,Smokywood Pastures Special Gift,,,Warcraft Wiki: Schematic: Snowmaster 9000
+21943,drop,Smokywood Pastures Special Gift,,,Warcraft Wiki: Pattern: Gloves of the Greatfather
+21945,drop,Smokywood Pastures Special Gift,,,Warcraft Wiki: Pattern: Green Holiday Shirt
+22711,vendor,Rikqiz,1434,,Warcraft Wiki: Pattern: Shadowskin Gloves
+22727,drop,the bosses in Molten Core,,,Warcraft Wiki: Pattern: Core Armor Kit
+22732,drop,the bosses in Molten Core,,,Warcraft Wiki: Recipe: Major Rejuvenation Potion
+22749,drop,the bosses in Molten Core,,,Warcraft Wiki: Formula: Enchant Weapon - Spell Power
+22750,drop,the bosses in Molten Core (Classic),,,"Warcraft Wiki: Formula: Enchant Weapon - Healing Power, known for Classic only"
+22757,drop,the bosses in Molten Core,,,Warcraft Wiki: Plans: Elemental Sharpening Stone
+22759,drop,the bosses in Molten Core,,,Warcraft Wiki: Pattern: Flarecore Wraps
+22793,drop,the bosses in Molten Core,,,Warcraft Wiki: Schematic: Biznicks 247x128 Accurascope
+22795,drop,the bosses in Molten Core,,,Warcraft Wiki: Schematic: Core Marksman Rifle
+22797,drop,the bosses in Molten Core,,,Warcraft Wiki: Schematic: Force Reactive Disk
+22866,drop,Knot Thimblejack's Cache in Dire Maul,,,Warcraft Wiki: Pattern: Belt of the Archmage
+22867,drop,Knot Thimblejack's Cache in Dire Maul,,,Warcraft Wiki: Pattern: Felcloth Gloves
+22868,drop,Knot Thimblejack's Cache in Dire Maul,,,Warcraft Wiki: Pattern: Inferno Gloves
+22869,drop,Knot Thimblejack's Cache in Dire Maul,,,Warcraft Wiki: Pattern: Mooncloth Gloves
+22870,drop,Knot Thimblejack's Cache in Dire Maul,,,Warcraft Wiki: Pattern: Cloak of Warding
+22902,vendor,Shen'dralar Provisioner in Dire Maul,,,Warcraft Wiki: Pattern: Mooncloth Robe
+22921,drop,Knot Thimblejack's Cache in Dire Maul,,,Warcraft Wiki: Pattern: Girdle of Insight
+22922,drop,Knot Thimblejack's Cache in Dire Maul,,,Warcraft Wiki: Pattern: Mongoose Boots
+22923,drop,Knot Thimblejack's Cache in Dire Maul,,,Warcraft Wiki: Pattern: Swift Flight Bracers
+22926,drop,Knot Thimblejack's Cache in Dire Maul,,,Warcraft Wiki: Pattern: Chromatic Cloak
+22927,drop,Knot Thimblejack's Cache in Dire Maul,,,Warcraft Wiki: Pattern: Hide of the Wild
+22928,drop,Knot Thimblejack's Cache in Dire Maul,,,Warcraft Wiki: Pattern: Shifting Cloak
+23077,vendor,Xizzer Fizzbolt,1452,,Warcraft Wiki: Schematic: Gyrofreeze Ice Reflector
+23079,drop,the Gordok Tribute in Dire Maul,,,Warcraft Wiki: Schematic: Major Recombobulator
+23080,vendor,,,,"Warcraft Wiki, Forever recipe list"
+23081,drop,Solakar Flamewreath in Upper Blackrock Spire,,,Warcraft Wiki: Schematic: Hyper-Radiant Flame Reflector
+23082,drop,Crimson Inquisitor in Stratholme,,,Warcraft Wiki: Schematic: Ultra-Flash Shadow Reflector
+23096,drop,Weapon Technician in Blackrock Depths (Classic),,,"Warcraft Wiki: Schematic: Gnomish Alarm-O-Bot, known for Classic only"
+23399,vendor,Joseph Moore,1458,Horde,Warcraft Wiki: Pattern: Barbaric Bracers
+23399,vendor,Saenorion,1457,Alliance,Warcraft Wiki: Pattern: Barbaric Bracers
+23486,trainer,Zap Farflinger (Classic),1452,,"Warcraft Wiki: Dimensional Ripper - Everlook, known for Classic only"
+23489,trainer,Jhordy Lapforge (Classic),1446,,"Warcraft Wiki: Ultrasafe Transporter: Gadgetzan, known for Classic only"
+23507,vendor,Zorbin Fandazzle,1444,,Warcraft Wiki: Schematic: Snake Burst Firework
+23628,vendor,,,,"Warcraft Wiki, Forever recipe list"
+23629,vendor,,,,"Warcraft Wiki, Forever recipe list"
+23636,vendor,Lokhtos Darkbargainer in Blackrock Depths,,,Warcraft Wiki: Plans: Dark Iron Helm
+23637,vendor,Lokhtos Darkbargainer in Blackrock Depths,,,Warcraft Wiki: Plans: Dark Iron Gauntlets
+23638,vendor,Lokhtos Darkbargainer in Blackrock Depths,,,Warcraft Wiki: Plans: Black Amnesty
+23639,vendor,Lokhtos Darkbargainer in Blackrock Depths,,,Warcraft Wiki: Plans: Blackfury
+23650,vendor,Lokhtos Darkbargainer in Blackrock Depths,,,Warcraft Wiki: Plans: Ebon Hand
+23652,vendor,Lokhtos Darkbargainer in Blackrock Depths,,,Warcraft Wiki: Plans: Blackguard
+23653,vendor,Lokhtos Darkbargainer in Blackrock Depths,,,Warcraft Wiki: Plans: Nightfall
+23662,vendor,Meilosh,1448,,Warcraft Wiki: Pattern: Wisdom of the Timbermaw
+23663,vendor,Meilosh,1448,,Warcraft Wiki: Pattern: Mantle of the Timbermaw
+23666,vendor,Lokhtos Darkbargainer in Blackrock Depths,,,Warcraft Wiki: Pattern: Flarecore Robe
+23667,vendor,Lokhtos Darkbargainer in Blackrock Depths,,,Warcraft Wiki: Pattern: Flarecore Leggings
+23703,vendor,Meilosh,1448,,Warcraft Wiki: Pattern: Might of the Timbermaw
+23704,vendor,Meilosh,1448,,Warcraft Wiki: Pattern: Timbermaw Brawlers
+23707,vendor,Lokhtos Darkbargainer in Blackrock Depths,,,Warcraft Wiki: Pattern: Lava Belt
+23708,vendor,Lokhtos Darkbargainer in Blackrock Depths,,,Warcraft Wiki: Pattern: Chromatic Gauntlets
+23709,vendor,Lokhtos Darkbargainer in Blackrock Depths,,,Warcraft Wiki: Pattern: Corehound Belt
+23710,vendor,Lokhtos Darkbargainer in Blackrock Depths,,,Warcraft Wiki: Pattern: Molten Belt
+23799,vendor,Lokhtos Darkbargainer in Blackrock Depths,,,Warcraft Wiki: Formula: Enchant Weapon - Strength
+23800,vendor,Meilosh,1448,,Warcraft Wiki: Formula: Enchant Weapon - Agility
+23803,vendor,Lokhtos Darkbargainer in Blackrock Depths (Classic),,,"Warcraft Wiki: Formula: Enchant Weapon - Mighty Spirit, known for Classic only"
+23804,vendor,Lokhtos Darkbargainer in Blackrock Depths,,,Warcraft Wiki: Formula: Enchant Weapon - Mighty Intellect
+24091,vendor,Rin'wosho the Trader,1434,,Warcraft Wiki: Pattern: Bloodvine Vest
+24092,vendor,Rin'wosho the Trader,1434,,Warcraft Wiki: Pattern: Bloodvine Leggings
+24093,vendor,Rin'wosho the Trader,1434,,Warcraft Wiki: Pattern: Bloodvine Boots
+24121,vendor,Rin'wosho the Trader,1434,,Warcraft Wiki: Pattern: Primal Batskin Jerkin
+24122,vendor,Rin'wosho the Trader,1434,,Warcraft Wiki: Pattern: Primal Batskin Gloves
+24123,vendor,Rin'wosho the Trader,1434,,Warcraft Wiki: Pattern: Primal Batskin Bracers
+24124,vendor,Rin'wosho the Trader,1434,,Warcraft Wiki: Pattern: Blood Tiger Breastplate
+24125,vendor,Rin'wosho the Trader,1434,,Warcraft Wiki: Pattern: Blood Tiger Shoulders
+24136,vendor,Rin'wosho the Trader,1434,,Warcraft Wiki: Plans: Bloodsoul Breastplate
+24137,vendor,Rin'wosho the Trader,1434,,Warcraft Wiki: Plans: Bloodsoul Shoulders
+24138,vendor,Rin'wosho the Trader,1434,,Warcraft Wiki: Plans: Bloodsoul Gauntlets
+24139,vendor,Rin'wosho the Trader,1434,,Warcraft Wiki: Plans: Darksoul Breastplate
+24140,vendor,Rin'wosho the Trader,1434,,Warcraft Wiki: Plans: Darksoul Leggings
+24141,vendor,Rin'wosho the Trader,1434,,Warcraft Wiki: Plans: Darksoul Shoulders
+24356,vendor,Rin'wosho the Trader,1434,,Warcraft Wiki: Schematic: Bloodvine Goggles
+24357,vendor,Rin'wosho the Trader,1434,,Warcraft Wiki: Schematic: Bloodvine Lens
+24365,vendor,Rin'wosho the Trader,1434,,Warcraft Wiki: Recipe: Mageblood Elixir
+24366,vendor,,,,"Warcraft Wiki, Forever recipe list"
+24367,vendor,Evie Whirlbrew,1452,,Warcraft Wiki: Recipe: Living Action Potion
+24367,vendor,Rin'wosho the Trader,1434,,Warcraft Wiki: Recipe: Living Action Potion
+24368,vendor,,,,"Warcraft Wiki, Forever recipe list"
+24399,vendor,Lokhtos Darkbargainer in Blackrock Depths,,,Warcraft Wiki: Plans: Dark Iron Boots
+24654,trainer,,,,"Warcraft Wiki, Forever recipe list"
+24655,trainer,,,,"Warcraft Wiki, Forever recipe list"
+24801,quest,Sharing the Knowledge (Classic),,,"Warcraft Wiki: Smoked Desert Dumplings, known for Classic only"
+24901,drop,Decoded True Believer Clippings,,,Warcraft Wiki: Pattern: Runed Stygian Leggings
+24902,drop,Decoded True Believer Clippings,,,Warcraft Wiki: Pattern: Runed Stygian Belt
+24903,drop,Decoded True Believer Clippings,,,Warcraft Wiki: Pattern: Runed Stygian Boots
+24912,drop,Decoded True Believer Clippings,,,Warcraft Wiki: Plans: Darkrune Gauntlets
+24913,drop,Decoded True Believer Clippings,,,Warcraft Wiki: Plans: Darkrune Helm
+24914,drop,Decoded True Believer Clippings,,,Warcraft Wiki: Plans: Darkrune Breastplate
+25072,drop,the Twin Emperors in the Temple of Ahn'Qiraj,,,Warcraft Wiki: Formula: Enchant Gloves - Threat
+25073,drop,the bosses in Ahn'Qiraj,,,Warcraft Wiki: Formula: Enchant Gloves - Shadow Power
+25074,drop,the bosses in Ahn'Qiraj,,,Warcraft Wiki: Formula: Enchant Gloves - Frost Power
+25078,drop,the bosses in Ahn'Qiraj,,,Warcraft Wiki: Formula: Enchant Gloves - Fire Power
+25079,drop,the bosses in Ahn'Qiraj (Classic),,,"Warcraft Wiki: Formula: Enchant Gloves - Healing Power, known for Classic only"
+25080,drop,the bosses in Ahn'Qiraj,,,Warcraft Wiki: Formula: Enchant Gloves - Superior Agility
+25081,vendor,Kania,1451,,Warcraft Wiki: Formula: Enchant Cloak - Greater Fire Resistance
+25081,vendor,Lokhtos Darkbargainer in Blackrock Depths,,,Warcraft Wiki: Formula: Enchant Cloak - Greater Fire Resistance
+25082,vendor,Kania,1451,,Warcraft Wiki: Formula: Enchant Cloak - Greater Nature Resistance
+25082,vendor,Lokhtos Darkbargainer in Blackrock Depths,,,Warcraft Wiki: Formula: Enchant Cloak - Greater Nature Resistance
+25083,drop,the bosses in Ahn'Qiraj (Classic),,,"Warcraft Wiki: Formula: Enchant Cloak - Stealth, known for Classic only"
+25084,drop,the Twin Emperors in the Temple of Ahn'Qiraj,,,Warcraft Wiki: Formula: Enchant Cloak - Subtlety
+25086,drop,the bosses in Ahn'Qiraj,,,Warcraft Wiki: Formula: Enchant Cloak - Dodge
+25127,vendor,Kania,1451,,Warcraft Wiki: Formula: Lesser Mana Oil
+25128,vendor,Kania,1451,,Warcraft Wiki: Formula: Wizard Oil
+25129,vendor,Rin'wosho the Trader,1434,,Warcraft Wiki: Formula: Brilliant Wizard Oil
+25130,vendor,Rin'wosho the Trader,1434,,Warcraft Wiki: Formula: Brilliant Mana Oil
+25146,vendor,,,,"Warcraft Wiki, Forever recipe list"
+25659,quest,Dirge's Kickin' Chimaerok Chops,,,Warcraft Wiki: Recipe: Dirge's Kickin' Chimaerok Chops
+26011,quest,A Yeti of Your Own (Classic),,,"Warcraft Wiki: Tranquil Mechanical Yeti, known for Classic only"
+26086,drop,a book near Jandice Barov in Scholomance (Classic),,,"Warcraft Wiki: Felcloth Bag, known for Classic only"
+26087,drop,the bosses in Molten Core,,,Warcraft Wiki: Pattern: Core Felcloth Bag
+26277,drop,Dark Iron Slaver,1427,,Warcraft Wiki: Recipe: Elixir of Holy Power
+26279,drop,Princess Tempestria,1452,,Warcraft Wiki: Pattern: Stormshroud Gloves
+26403,quest,Festive Recipes,,,Warcraft Wiki: Pattern: Festival Dress
+26407,quest,Festive Recipes,,,Warcraft Wiki: Pattern: Festival Suit
+26416,vendor,the Lunar Festival vendor (Classic),1450,,"Warcraft Wiki: Schematic: Small Blue Rocket, known for Classic only"
+26417,vendor,the Lunar Festival vendor (Classic),1450,,"Warcraft Wiki: Schematic: Small Green Rocket, known for Classic only"
+26418,vendor,the Lunar Festival vendor (Classic),1450,,"Warcraft Wiki: Schematic: Small Red Rocket, known for Classic only"
+26420,vendor,the Lunar Festival vendor (Classic),1450,,"Warcraft Wiki: Schematic: Large Blue Rocket, known for Classic only"
+26421,vendor,the Lunar Festival vendor (Classic),1450,,"Warcraft Wiki: Schematic: Large Green Rocket, known for Classic only"
+26422,vendor,the Lunar Festival vendor (Classic),1450,,"Warcraft Wiki: Schematic: Large Red Rocket, known for Classic only"
+26423,vendor,the Lunar Festival vendor (Classic),1450,,"Warcraft Wiki: Schematic: Blue Rocket Cluster, known for Classic only"
+26424,vendor,the Lunar Festival vendor (Classic),1450,,"Warcraft Wiki: Schematic: Green Rocket Cluster, known for Classic only"
+26425,vendor,the Lunar Festival vendor (Classic),1450,,"Warcraft Wiki: Schematic: Red Rocket Cluster, known for Classic only"
+26426,vendor,the Lunar Festival vendor (Classic),1450,,"Warcraft Wiki: Schematic: Large Blue Rocket Cluster, known for Classic only"
+26427,vendor,the Lunar Festival vendor (Classic),1450,,"Warcraft Wiki: Schematic: Large Green Rocket Cluster, known for Classic only"
+26428,vendor,the Lunar Festival vendor (Classic),1450,,"Warcraft Wiki: Schematic: Large Red Rocket Cluster, known for Classic only"
+26442,quest,Firework Launcher,,,Warcraft Wiki: Schematic: Firework Launcher
+26443,vendor,the Lunar Festival vendor (Classic),1450,,"Warcraft Wiki: Schematic: Cluster Launcher, known for Classic only"
+27586,vendor,Lieutenant General Andorov in the Ruins of Ahn'Qiraj,,,Warcraft Wiki: Plans: Jagged Obsidian Shield
+27587,drop,The Prophet Skeram in the Temple of Ahn'Qiraj,,,Warcraft Wiki: Plans: Thick Obsidian Breastplate
+27588,vendor,the Cenarion Circle (Classic),1451,,"Warcraft Wiki: Light Obsidian Belt, known for Classic only"
+27589,drop,Moam in the Ruins of Ahn'Qiraj,,,Warcraft Wiki: Plans: Black Grasp of the Destroyer
+27590,vendor,Lieutenant General Andorov in the Ruins of Ahn'Qiraj,,,Warcraft Wiki: Plans: Obsidian Mail Tunic
+27659,vendor,Kania,1451,,Warcraft Wiki: Pattern: Enchanted Runecloth Bag
+27660,drop,Magister Kalendris,,,Warcraft Wiki: Pattern: Big Bag of Enchantment
+27724,vendor,Mishta,1451,,Warcraft Wiki: Pattern: Cenarion Herb Bag
+27725,vendor,Mishta,1451,,Warcraft Wiki: Pattern: Satchel of Cenarius
+27829,world,,,,Warcraft Wiki: Plans: Titanic Leggings
+27830,world,,,,Warcraft Wiki: Plans: Persuader
+27832,world,,,,Warcraft Wiki: Plans: Sageblade
+27837,vendor,Meilosh,1448,,Warcraft Wiki: Formula: Enchant 2H Weapon - Agility
+28205,vendor,Master Craftsman Omarion in Naxxramas (Classic),,,"Warcraft Wiki: Glacial Gloves, known for Classic only"
+28207,vendor,Master Craftsman Omarion in Naxxramas (Classic),,,"Warcraft Wiki: Glacial Vest, known for Classic only"
+28208,vendor,Master Craftsman Omarion in Naxxramas (Classic),,,"Warcraft Wiki: Glacial Cloak, known for Classic only"
+28209,vendor,Master Craftsman Omarion in Naxxramas (Classic),,,"Warcraft Wiki: Glacial Wrists, known for Classic only"
+28210,vendor,Mishta,1451,,Warcraft Wiki: Pattern: Gaea's Embrace
+28219,vendor,Master Craftsman Omarion in Naxxramas (Classic),,,"Warcraft Wiki: Polar Tunic, known for Classic only"
+28220,vendor,Master Craftsman Omarion in Naxxramas (Classic),,,"Warcraft Wiki: Polar Gloves, known for Classic only"
+28221,vendor,Master Craftsman Omarion in Naxxramas (Classic),,,"Warcraft Wiki: Polar Bracers, known for Classic only"
+28222,vendor,Master Craftsman Omarion in Naxxramas (Classic),,,"Warcraft Wiki: Icy Scale Breastplate, known for Classic only"
+28223,vendor,Master Craftsman Omarion in Naxxramas (Classic),,,"Warcraft Wiki: Icy Scale Gauntlets, known for Classic only"
+28224,vendor,Master Craftsman Omarion in Naxxramas (Classic),,,"Warcraft Wiki: Icy Scale Bracers, known for Classic only"
+28242,vendor,Master Craftsman Omarion in Naxxramas (Classic),,,"Warcraft Wiki: Plans: Icebane Breastplate, known for Classic only"
+28243,vendor,Master Craftsman Omarion in Naxxramas (Classic),,,"Warcraft Wiki: Plans: Icebane Gauntlets, known for Classic only"
+28244,vendor,Master Craftsman Omarion in Naxxramas (Classic),,,"Warcraft Wiki: Plans: Icebane Bracers, known for Classic only"
+28472,vendor,the Cenarion Circle (Classic),1451,,"Warcraft Wiki: Bramblewood Helm, known for Classic only"
+28480,vendor,Mishta,1451,,Warcraft Wiki: Pattern: Sylvan Vest
+28481,vendor,Mishta,1451,,Warcraft Wiki: Pattern: Sylvan Crown
+28482,vendor,Mishta,1451,,Warcraft Wiki: Pattern: Sylvan Shoulders
+424641,drop,Sneed in the Deadmines,,,Warcraft Wiki: Schematic: Shredder Autosalvage Unit
+428424,vendor,Elaine Compton,1453,Alliance,Warcraft Wiki: Pattern: Phoenix Bindings
+428424,vendor,Marcy Baker,1457,Alliance,Warcraft Wiki: Pattern: Phoenix Bindings
+428424,vendor,Tamelyn Aldridge,1455,Alliance,Warcraft Wiki: Pattern: Phoenix Bindings
+435841,drop,,,,"Warcraft Wiki, Forever recipe list"
+435848,drop,,,,"Warcraft Wiki, Forever recipe list"
+470349,vendor,Chief Expeditionary Requisitioner Enkles,1451,Alliance,Warcraft Wiki: Manual: Dense Runecloth Bandage
+470349,vendor,Apothecary Quinard,1451,Horde,Warcraft Wiki: Manual: Dense Runecloth Bandage
+1231583,trainer,,,,"Warcraft Wiki, Forever recipe list"
+1244645,trainer,,,,"Warcraft Wiki, Forever recipe list"
+1244646,trainer,,,,"Warcraft Wiki, Forever recipe list"
+1244647,trainer,,,,"Warcraft Wiki, Forever recipe list"
+1244648,trainer,,,,"Warcraft Wiki, Forever recipe list"
+1248458,drop,,,,"Warcraft Wiki, Forever recipe list"
+1248459,drop,,,,"Warcraft Wiki, Forever recipe list"
+1248599,drop,Thuzadin Acolyte in Stratholme,,,Warcraft Wiki: Formula: Enchant Bracer - Superior Agility
+1248668,drop,Spectral Tutor in Scholomance,,,Warcraft Wiki: Formula: Enchant 2H Weapon - Strength
+1249107,drop,Mor Grayhoof in Lower Blackrock Spire,,,Warcraft Wiki: Formula: Frozen Heart of the Mountain
+1249112,drop,Pyroguard Emberseer in Upper Blackrock Spire,,,Warcraft Wiki: Formula: Molten Heart of the Mountain
+1249957,drop,,,,"Warcraft Wiki, Forever recipe list"
+1249958,drop,,,,"Warcraft Wiki, Forever recipe list"
+1250158,drop,Spitelash Enchantress,1447,,Warcraft Wiki: Recipe: Clam Linguine
+1250776,drop,,,,"Warcraft Wiki: Recipe: Potion of Predatory Senses, known for Classic only"
+1250777,vendor,Nina Surefire,,Alliance,Warcraft Wiki: Recipe: Elixir of Cunning
+1250777,vendor,Apothecary Durelle,1413,Horde,Warcraft Wiki: Recipe: Elixir of Cunning
+1250778,vendor,Nina Surefire,,Alliance,Warcraft Wiki: Recipe: Elixir of the Phalanx
+1250778,vendor,Apothecary Durelle,1413,Horde,Warcraft Wiki: Recipe: Elixir of the Phalanx
+1250779,drop,,,,"Warcraft Wiki, Forever recipe list"
+1250780,vendor,Nina Surefire,,Alliance,Warcraft Wiki: Recipe: Lesser Cleric's Elixir
+1250780,vendor,Apothecary Durelle,1413,Horde,Warcraft Wiki: Recipe: Lesser Cleric's Elixir
+1250781,drop,,,,"Warcraft Wiki, Forever recipe list"
+1250782,vendor,Nina Surefire,,Alliance,Warcraft Wiki: Recipe: Greater Cleric's Elixir
+1250782,vendor,Apothecary Durelle,1413,Horde,Warcraft Wiki: Recipe: Greater Cleric's Elixir
+1250783,drop,,,,"Warcraft Wiki, Forever recipe list"
+1250784,vendor,Nina Surefire,,Alliance,Warcraft Wiki: Recipe: Elixir of Greater Fortitude
+1250784,vendor,Apothecary Durelle,1413,Horde,Warcraft Wiki: Recipe: Elixir of Greater Fortitude
+1250785,vendor,Nina Surefire,,Alliance,Warcraft Wiki: Recipe: Elixir of Wicked Regeneration
+1250785,vendor,Apothecary Durelle,1413,Horde,Warcraft Wiki: Recipe: Elixir of Wicked Regeneration
+1250786,vendor,Nina Surefire,,Alliance,Warcraft Wiki: Recipe: Elixir of the Owl
+1250786,vendor,Apothecary Durelle,1413,Horde,Warcraft Wiki: Recipe: Elixir of the Owl
+1250787,vendor,Nina Surefire,,Alliance,Warcraft Wiki: Recipe: Elixir of Sages
+1250787,vendor,Apothecary Durelle,1413,Horde,Warcraft Wiki: Recipe: Elixir of Sages
+1250788,drop,,,,"Warcraft Wiki, Forever recipe list"
+1250789,vendor,Nina Surefire,,Alliance,Warcraft Wiki: Recipe: Lesser Mageblood Elixir
+1250789,vendor,Apothecary Durelle,1413,Horde,Warcraft Wiki: Recipe: Lesser Mageblood Elixir
+1250790,vendor,Nina Surefire,,Alliance,Warcraft Wiki: Recipe: Greater Mageblood Elixir
+1250790,vendor,Apothecary Durelle,1413,Horde,Warcraft Wiki: Recipe: Greater Mageblood Elixir
+1250791,vendor,Nina Surefire,,Alliance,Warcraft Wiki: Recipe: Lesser Arcane Elixir
+1250791,vendor,Apothecary Durelle,1413,Horde,Warcraft Wiki: Recipe: Lesser Arcane Elixir
+1250792,vendor,Nina Surefire,,Alliance,Warcraft Wiki: Recipe: Elixir of Nature Power
+1250792,vendor,Apothecary Durelle,1413,Horde,Warcraft Wiki: Recipe: Elixir of Nature Power
+1250794,vendor,Nina Surefire,,Alliance,Warcraft Wiki: Recipe: Elixir of Lesser Spirit
+1250794,vendor,Apothecary Durelle,1413,Horde,Warcraft Wiki: Recipe: Elixir of Lesser Spirit
+1250795,drop,Bloodfury Harpy,1442,,recorded before the launch
+1250796,vendor,Nina Surefire,,Alliance,Warcraft Wiki: Recipe: Elixir of Greater Spirit
+1250796,vendor,Apothecary Durelle,1413,Horde,Warcraft Wiki: Recipe: Elixir of Greater Spirit
+1250797,vendor,Nina Surefire,,Alliance,Warcraft Wiki: Recipe: Elixir of the Whale
+1250797,vendor,Apothecary Durelle,1413,Horde,Warcraft Wiki: Recipe: Elixir of the Whale
+1250798,drop,,,,"Warcraft Wiki, Forever recipe list"
+1250799,vendor,Nina Surefire,,Alliance,Warcraft Wiki: Recipe: Elixir of Ferocity
+1250799,vendor,Apothecary Durelle,1413,Horde,Warcraft Wiki: Recipe: Elixir of Ferocity
+1250800,vendor,Nina Surefire,,Alliance,Warcraft Wiki: Recipe: Elixir of the Grizzly
+1250800,vendor,Apothecary Durelle,1413,Horde,Warcraft Wiki: Recipe: Elixir of the Grizzly
+1250801,vendor,Nina Surefire,,Alliance,Warcraft Wiki: Recipe: Elixir of Lesser Intellect
+1250801,vendor,Apothecary Durelle,1413,Horde,Warcraft Wiki: Recipe: Elixir of Lesser Intellect
+1250802,drop,,,,"Warcraft Wiki, Forever recipe list"
+1251729,drop,,,,"Warcraft Wiki, Forever recipe list"
+1251730,drop,,,,"Warcraft Wiki, Forever recipe list"
+1251731,vendor,Nina Surefire,,Alliance,Warcraft Wiki: Recipe: Spellblasting Potion
+1251731,vendor,Apothecary Durelle,1413,Horde,Warcraft Wiki: Recipe: Spellblasting Potion
+1251733,drop,,,,"Warcraft Wiki: Recipe: Superior Spellblasting Potion, known for Classic only"
+1251734,vendor,Nina Surefire,,Alliance,Warcraft Wiki: Recipe: Major Spellblasting Potion
+1251734,vendor,Apothecary Durelle,1413,Horde,Warcraft Wiki: Recipe: Major Spellblasting Potion
+1251736,drop,,,,"Warcraft Wiki, Forever recipe list"
+1251737,vendor,Nina Surefire,,Alliance,Warcraft Wiki: Recipe: Frenzy Potion
+1251737,vendor,Apothecary Durelle,1413,Horde,Warcraft Wiki: Recipe: Frenzy Potion
+1251739,drop,,,,"Warcraft Wiki: Recipe: Superior Frenzy Potion, known for Classic only"
+1251740,vendor,Nina Surefire,,Alliance,Warcraft Wiki: Recipe: Major Frenzy Potion
+1251740,vendor,Apothecary Durelle,1413,Horde,Warcraft Wiki: Recipe: Major Frenzy Potion
+1251741,drop,,,,"Warcraft Wiki, Forever recipe list"
+1251742,drop,,,,"Warcraft Wiki, Forever recipe list"
+1251743,vendor,Nina Surefire,,Alliance,Warcraft Wiki: Recipe: Mender's Potion
+1251743,vendor,Apothecary Durelle,1413,Horde,Warcraft Wiki: Recipe: Mender's Potion
+1251744,trainer,,,,"Warcraft Wiki, Forever recipe list"
+1251745,drop,,,,"Warcraft Wiki: Recipe: Superior Mender's Potion, known for Classic only"
+1251747,vendor,Nina Surefire,,Alliance,Warcraft Wiki: Recipe: Major Mender's Potion
+1251747,vendor,Apothecary Durelle,1413,Horde,Warcraft Wiki: Recipe: Major Mender's Potion
+1251748,vendor,Nina Surefire,,Alliance,Warcraft Wiki: Recipe: Potion of Venomous Blood
+1251748,vendor,Apothecary Durelle,1413,Horde,Warcraft Wiki: Recipe: Potion of Venomous Blood
+1251749,vendor,Nina Surefire,,Alliance,Warcraft Wiki: Recipe: Caustic Smog Potion
+1251749,vendor,Apothecary Durelle,1413,Horde,Warcraft Wiki: Recipe: Caustic Smog Potion
+1251751,vendor,Nina Surefire,,Alliance,Warcraft Wiki: Recipe: Dragonfire Potion
+1251751,vendor,Apothecary Durelle,1413,Horde,Warcraft Wiki: Recipe: Dragonfire Potion
+1251752,vendor,Nina Surefire,,Alliance,Warcraft Wiki: Recipe: Potion of Elemental Purging
+1251752,vendor,Apothecary Durelle,1413,Horde,Warcraft Wiki: Recipe: Potion of Elemental Purging
+1252232,drop,,,,"Warcraft Wiki, Forever recipe list"
+1252234,drop,,,,"Warcraft Wiki, Forever recipe list"
+1252236,drop,,,,"Warcraft Wiki, Forever recipe list"
+1252238,drop,,,,"Warcraft Wiki, Forever recipe list"
+1252282,drop,,,,"Warcraft Wiki, Forever recipe list"
+1252286,drop,,,,"Warcraft Wiki, Forever recipe list"
+1252288,drop,,,,"Warcraft Wiki, Forever recipe list"
+1252291,drop,,,,"Warcraft Wiki, Forever recipe list"
+1252348,drop,Bloodaxe Veteran in Lower Blackrock Spire,,,Warcraft Wiki: Plans: Stalwart Helm
+1252351,drop,,,,"Warcraft Wiki, Forever recipe list"
+1252352,drop,,,,"Warcraft Wiki, Forever recipe list"
+1252353,drop,,,,"Warcraft Wiki, Forever recipe list"
+1252356,drop,,,,"Warcraft Wiki, Forever recipe list"
+1252358,drop,,,,"Warcraft Wiki, Forever recipe list"
+1252360,drop,,,,"Warcraft Wiki, Forever recipe list"
+1252566,drop,,,,"Warcraft Wiki, Forever recipe list"
+1254967,drop,Spectral Researcher in Scholomance,,,Warcraft Wiki: Pattern: Pristine Scorpid Leggings
+1254968,drop,Blackhand Assassin in Upper Blackrock Spire,,,Warcraft Wiki: Pattern: Black Dragonscale Helm
+1254970,drop,Crimson Battle Mage in Stratholme,,,Warcraft Wiki: Pattern: Red Dragonscale Leggings
+1255008,drop,,,,"Warcraft Wiki, Forever recipe list"
+1255012,drop,Firebrand Invoker in Lower Blackrock Spire,,,Warcraft Wiki: Pattern: Ironfeather Leggings
+1255103,drop,,,,"Warcraft Wiki, Forever recipe list"
+1257370,vendor,Jim'bek,1413,Horde,recorded before the launch
+1257371,vendor,Jim'bek,1413,Horde,recorded before the launch
+1257372,vendor,Jim'bek,1413,Horde,recorded before the launch
+1257373,vendor,Jim'bek,1413,Horde,recorded before the launch
+1257374,vendor,Jim'bek,1413,Horde,recorded before the launch
+1257375,vendor,Jim'bek,1413,Horde,recorded before the launch
+1257376,drop,,,,"Warcraft Wiki, Forever recipe list"
+1257377,drop,,,,"Warcraft Wiki, Forever recipe list"
+1257378,drop,dungeon bosses,,,Warcraft Wiki: Pattern: Filigreed Flame Gown
+1257382,vendor,Jim'bek,1413,Horde,recorded before the launch
+1257383,vendor,Jim'bek,1413,Horde,recorded before the launch
+1257384,vendor,Jim'bek,1413,Horde,recorded before the launch
+1257385,vendor,Jim'bek,1413,Horde,recorded before the launch
+1257386,vendor,Jim'bek,1413,Horde,recorded before the launch
+1257387,vendor,Jim'bek,1413,Horde,recorded before the launch
+1257388,vendor,Jim'bek,1413,Horde,recorded before the launch
+1257389,vendor,Jim'bek,1413,Horde,recorded before the launch
+1257390,vendor,Jim'bek,1413,Horde,recorded before the launch
+1257391,vendor,Jim'bek,1413,Horde,recorded before the launch
+1257392,vendor,Jim'bek,1413,Horde,recorded before the launch
+1257393,vendor,Jim'bek,1413,Horde,recorded before the launch
+1257396,drop,,,,"Warcraft Wiki, Forever recipe list"
+1257397,drop,,,,"Warcraft Wiki, Forever recipe list"
+1257398,drop,,,,"Warcraft Wiki, Forever recipe list"
+1257399,drop,,,,"Warcraft Wiki, Forever recipe list"
+1257400,vendor,Jim'bek,1413,Horde,recorded before the launch
+1257401,vendor,Jim'bek,1413,Horde,recorded before the launch
+1257402,vendor,Jim'bek,1413,Horde,recorded before the launch
+1257403,vendor,Jim'bek,1413,Horde,recorded before the launch
+1257404,vendor,Jim'bek,1413,Horde,recorded before the launch
+1257405,vendor,Jim'bek,1413,Horde,recorded before the launch
+1257406,vendor,Jim'bek,1413,Horde,recorded before the launch
+1257407,vendor,Jim'bek,1413,Horde,recorded before the launch
+1257408,vendor,Jim'bek,1413,Horde,recorded before the launch
+1257409,vendor,Jim'bek,1413,Horde,recorded before the launch
+1257410,vendor,Jim'bek,1413,Horde,recorded before the launch
+1257411,vendor,Jim'bek,1413,Horde,recorded before the launch
+1257415,drop,,,,"Warcraft Wiki, Forever recipe list"
+1257417,drop,,,,"Warcraft Wiki, Forever recipe list"
+1257418,drop,,,,"Warcraft Wiki, Forever recipe list"
+1257419,vendor,Jim'bek,1413,Horde,recorded before the launch
+1257420,vendor,Jim'bek,1413,Horde,recorded before the launch
+1257421,vendor,Jim'bek,1413,Horde,recorded before the launch
+1257422,vendor,Jim'bek,1413,Horde,recorded before the launch
+1257423,vendor,Jim'bek,1413,Horde,recorded before the launch
+1257424,vendor,Jim'bek,1413,Horde,recorded before the launch
+1257435,drop,,,,"Warcraft Wiki, Forever recipe list"
+1257437,vendor,Jim'bek,1413,Horde,recorded before the launch
+1257438,vendor,Jim'bek,1413,Horde,recorded before the launch
+1257439,vendor,Jim'bek,1413,Horde,recorded before the launch
+1257440,vendor,Jim'bek,1413,Horde,recorded before the launch
+1257441,vendor,Jim'bek,1413,Horde,recorded before the launch
+1257442,drop,,,,"Warcraft Wiki, Forever recipe list"
+1257443,vendor,Jim'bek,1413,Horde,recorded before the launch
+1257450,vendor,Jim'bek,1413,Horde,recorded before the launch
+1257451,vendor,Jim'bek,1413,Horde,recorded before the launch
+1257452,vendor,Jim'bek,1413,Horde,recorded before the launch
+1257453,vendor,Jim'bek,1413,Horde,recorded before the launch
+1257454,vendor,Jim'bek,1413,Horde,recorded before the launch
+1257455,vendor,Jim'bek,1413,Horde,recorded before the launch
+1257456,vendor,Jim'bek,1413,Horde,recorded before the launch
+1257457,vendor,Jim'bek,1413,Horde,recorded before the launch
+1257458,vendor,Jim'bek,1413,Horde,recorded before the launch
+1257459,vendor,Jim'bek,1413,Horde,recorded before the launch
+1257460,vendor,Jim'bek,1413,Horde,recorded before the launch
+1257461,vendor,Jim'bek,1413,Horde,recorded before the launch
+1257465,vendor,Jim'bek,1413,Horde,recorded before the launch
+1257466,vendor,Jim'bek,1413,Horde,recorded before the launch
+1257467,vendor,Jim'bek,1413,Horde,recorded before the launch
+1257468,vendor,Jim'bek,1413,Horde,recorded before the launch
+1257469,vendor,Jim'bek,1413,Horde,recorded before the launch
+1257470,vendor,Jim'bek,1413,Horde,recorded before the launch
+1257471,vendor,Jim'bek,1413,Horde,recorded before the launch
+1257478,drop,,,,"Warcraft Wiki, Forever recipe list"
+1257479,vendor,Jim'bek,1413,Horde,recorded before the launch
+1257480,vendor,Jim'bek,1413,Horde,recorded before the launch
+1257481,vendor,Jim'bek,1413,Horde,recorded before the launch
+1257482,vendor,Jim'bek,1413,Horde,recorded before the launch
+1257483,vendor,Jim'bek,1413,Horde,recorded before the launch
+1257484,vendor,Jim'bek,1413,Horde,recorded before the launch
+1259343,drop,,,,"Warcraft Wiki, Forever recipe list"
+1259344,drop,,,,"Warcraft Wiki: Manual: Superior Poultice, known for Classic only"
+1259348,drop,,,,"Warcraft Wiki: Manual: Leather Tourniquet, known for Classic only"
+1259349,drop,,,,"Warcraft Wiki: Manual: Surgical Tourniquet, known for Classic only"
+1262975,drop,Relic Guardian,,,Warcraft Wiki: Blueprint: Rock Garden
+1262978,drop,Cookie in the Deadmines,,,Warcraft Wiki: Blueprint: Cookie's Feast
+1262980,drop,Shadetooth,,,Warcraft Wiki: Blueprint: Greenhouse
+1262982,drop,,,,Warcraft Wiki: Blueprint: Trapper's Workbench
+1262985,drop,Lady Anacondra in Wailing Caverns,,,Warcraft Wiki: Blueprint: Field Guide
+1262990,drop,Gelihast in Blackfathom Deeps,,,Warcraft Wiki: Blueprint: Fishing Rack
+1262996,drop,Commander Springvale in Shadowfang Keep,,,Warcraft Wiki: Blueprint: Toxin Study
+1262998,drop,Jammal'an the Prophet in the Temple of Atal'Hakkar,,,Warcraft Wiki: Blueprint: Fishing Hut
+1263005,drop,Rath'mael,,,Warcraft Wiki: Blueprint: Fermenter
+1263034,drop,Sneed in the Deadmines,,,Warcraft Wiki: Blueprint: Repair Bot
+1263041,drop,Gilnid in the Deadmines,,,Warcraft Wiki: Blueprint: Anvil
+1263070,drop,Tendris Warpwood,,,Warcraft Wiki: Blueprint: Seed Hybridizer
+1263071,drop,,,,Warcraft Wiki: Blueprint: Molten Foundry
+1263073,drop,,,,Warcraft Wiki: Blueprint: Master Forge
+1263078,drop,Ras Frostwhisper in Scholomance,,,Warcraft Wiki: Blueprint: Alchemy Laboratory
+1263079,drop,Vectus in Scholomance,,,Warcraft Wiki: Blueprint: Sewing Machine
+1263082,drop,Nanaya,,,Warcraft Wiki: Blueprint: Arcane Forge
+1263083,drop,Ezra Grimm in Stratholme,,,Warcraft Wiki: Blueprint: Anarchist's Workbench
+1266893,vendor,,,,"Warcraft Wiki, Forever recipe list"
+1266905,vendor,,,,"Warcraft Wiki, Forever recipe list"
+1266906,vendor,,,,"Warcraft Wiki, Forever recipe list"
+1266907,vendor,,,,"Warcraft Wiki, Forever recipe list"
+1266908,vendor,,,,"Warcraft Wiki, Forever recipe list"
+1266909,vendor,,,,"Warcraft Wiki, Forever recipe list"
+1266910,drop,,,,"Warcraft Wiki, Forever recipe list"
+1266912,vendor,,,,"Warcraft Wiki, Forever recipe list"
+1266914,vendor,,,,"Warcraft Wiki, Forever recipe list"
+1266919,vendor,,,,"Warcraft Wiki, Forever recipe list"
+1266920,vendor,,,,"Warcraft Wiki, Forever recipe list"
+1266923,vendor,,,,"Warcraft Wiki, Forever recipe list"
+1266924,vendor,,,,"Warcraft Wiki, Forever recipe list"
+1266925,vendor,,,,"Warcraft Wiki, Forever recipe list"
+1266935,vendor,,,,"Warcraft Wiki, Forever recipe list"
+1266937,vendor,,,,"Warcraft Wiki, Forever recipe list"
+1266938,vendor,,,,"Warcraft Wiki, Forever recipe list"
+1266940,vendor,,,,"Warcraft Wiki, Forever recipe list"
+1291341,drop,Slavecrusher Grox,,,Warcraft Wiki: Blueprint: Expert Campfire
+1292920,vendor,,,,"Warcraft Wiki, Forever recipe list"
+1292921,vendor,,,,"Warcraft Wiki, Forever recipe list"
+1292923,vendor,,,,"Warcraft Wiki, Forever recipe list"
+1292924,vendor,,,,"Warcraft Wiki, Forever recipe list"
+1292925,vendor,,,,"Warcraft Wiki, Forever recipe list"
+1292926,vendor,,,,"Warcraft Wiki, Forever recipe list"
+1292927,vendor,,,,"Warcraft Wiki, Forever recipe list"
+1292928,vendor,,,,"Warcraft Wiki, Forever recipe list"
+1292929,vendor,,,,"Warcraft Wiki, Forever recipe list"
+1292930,vendor,,,,"Warcraft Wiki, Forever recipe list"
+1292931,vendor,,,,"Warcraft Wiki, Forever recipe list"
+1292932,vendor,,,,"Warcraft Wiki, Forever recipe list"
+1292933,vendor,,,,"Warcraft Wiki, Forever recipe list"
+1292934,vendor,,,,"Warcraft Wiki, Forever recipe list"
+1292935,vendor,,,,"Warcraft Wiki, Forever recipe list"
+1292936,vendor,,,,"Warcraft Wiki, Forever recipe list"
+1292937,vendor,,,,"Warcraft Wiki, Forever recipe list"
+1292938,vendor,,,,"Warcraft Wiki, Forever recipe list"
+1292939,vendor,,,,"Warcraft Wiki, Forever recipe list"
+1292940,vendor,,,,"Warcraft Wiki, Forever recipe list"
+1292941,vendor,,,,"Warcraft Wiki, Forever recipe list"
+1292942,vendor,,,,"Warcraft Wiki, Forever recipe list"
+1292943,vendor,,,,"Warcraft Wiki, Forever recipe list"
+1292944,vendor,,,,"Warcraft Wiki, Forever recipe list"
+1292945,vendor,,,,"Warcraft Wiki, Forever recipe list"
+1292946,vendor,,,,"Warcraft Wiki, Forever recipe list"
+1292947,vendor,,,,"Warcraft Wiki, Forever recipe list"
+1292948,vendor,,,,"Warcraft Wiki, Forever recipe list"
+1292949,vendor,,,,"Warcraft Wiki, Forever recipe list"
+1292950,vendor,,,,"Warcraft Wiki, Forever recipe list"
+1292951,vendor,,,,"Warcraft Wiki, Forever recipe list"
+1292952,vendor,,,,"Warcraft Wiki, Forever recipe list"
+1292953,vendor,,,,"Warcraft Wiki, Forever recipe list"
+1292954,vendor,,,,"Warcraft Wiki, Forever recipe list"
+1292955,vendor,,,,"Warcraft Wiki, Forever recipe list"
+1292956,vendor,,,,"Warcraft Wiki, Forever recipe list"
+1292957,vendor,,,,"Warcraft Wiki, Forever recipe list"
+1292958,vendor,,,,"Warcraft Wiki, Forever recipe list"
+1292959,vendor,,,,"Warcraft Wiki, Forever recipe list"
+1292960,vendor,,,,"Warcraft Wiki, Forever recipe list"
+1292961,vendor,,,,"Warcraft Wiki, Forever recipe list"
+1292962,vendor,,,,"Warcraft Wiki, Forever recipe list"
+1292963,vendor,,,,"Warcraft Wiki, Forever recipe list"
+1292964,vendor,,,,"Warcraft Wiki, Forever recipe list"
+1292965,vendor,,,,"Warcraft Wiki, Forever recipe list"
+1292966,vendor,,,,"Warcraft Wiki, Forever recipe list"
+1292967,vendor,,,,"Warcraft Wiki, Forever recipe list"
+1292968,vendor,,,,"Warcraft Wiki, Forever recipe list"
+1292969,vendor,,,,"Warcraft Wiki, Forever recipe list"
+1292970,vendor,,,,"Warcraft Wiki, Forever recipe list"
+1292971,vendor,,,,"Warcraft Wiki, Forever recipe list"
+1292972,vendor,,,,"Warcraft Wiki, Forever recipe list"
+1292973,vendor,,,,"Warcraft Wiki, Forever recipe list"
+1292974,vendor,,,,"Warcraft Wiki, Forever recipe list"
+1292975,vendor,,,,"Warcraft Wiki, Forever recipe list"
+1292976,vendor,,,,"Warcraft Wiki, Forever recipe list"
+1292977,vendor,,,,"Warcraft Wiki, Forever recipe list"
+1292978,vendor,,,,"Warcraft Wiki, Forever recipe list"
+1292979,vendor,,,,"Warcraft Wiki, Forever recipe list"
+1292980,vendor,,,,"Warcraft Wiki, Forever recipe list"
+1292981,vendor,,,,"Warcraft Wiki, Forever recipe list"
+1292982,vendor,,,,"Warcraft Wiki, Forever recipe list"
+1292983,vendor,,,,"Warcraft Wiki, Forever recipe list"
+1292984,vendor,,,,"Warcraft Wiki, Forever recipe list"
+1292985,vendor,,,,"Warcraft Wiki, Forever recipe list"
+1292986,vendor,,,,"Warcraft Wiki, Forever recipe list"
+1292987,vendor,,,,"Warcraft Wiki, Forever recipe list"
+1292988,vendor,,,,"Warcraft Wiki, Forever recipe list"
+1293559,drop,,,,"Warcraft Wiki: Recipe: Flask of Natural Accuracy, known for Classic only"
+1293560,drop,,,,"Warcraft Wiki: Recipe: Flask of Natural Aggression, known for Classic only"
+1293561,drop,,,,"Warcraft Wiki: Recipe: Flask of Natural Precision, known for Classic only"
+1293562,drop,,,,"Warcraft Wiki: Recipe: Flask of Natural Swiftness, known for Classic only"
+1293849,trainer,,,,Warcraft Wiki: Swiftfeather Arrow
+1293850,trainer,,,,Warcraft Wiki: Swiftstrike Shot
+1297120,vendor,,,,"Warcraft Wiki, Forever recipe list"
+1297121,vendor,,,,"Warcraft Wiki, Forever recipe list"
+1297122,vendor,,,,"Warcraft Wiki, Forever recipe list"
+1297123,vendor,,,,"Warcraft Wiki, Forever recipe list"
+1297124,vendor,,,,"Warcraft Wiki, Forever recipe list"
+1297125,vendor,,,,"Warcraft Wiki, Forever recipe list"
+1299914,vendor,,,,"Warcraft Wiki, Forever recipe list"
+1299915,vendor,,,,"Warcraft Wiki, Forever recipe list"
+1299916,vendor,,,,"Warcraft Wiki, Forever recipe list"
+1299917,vendor,,,,"Warcraft Wiki, Forever recipe list"
+1301534,vendor,,,,"Warcraft Wiki, Forever recipe list"
+1301535,vendor,,,,"Warcraft Wiki, Forever recipe list"
+1301536,vendor,,,,"Warcraft Wiki, Forever recipe list"
+1301537,vendor,,,,"Warcraft Wiki, Forever recipe list"
+1301538,vendor,,,,"Warcraft Wiki, Forever recipe list"
+1301539,vendor,,,,"Warcraft Wiki, Forever recipe list"
+1301540,vendor,,,,"Warcraft Wiki, Forever recipe list"
+1301541,vendor,,,,"Warcraft Wiki, Forever recipe list"
+1308178,vendor,,,,"Warcraft Wiki, Forever recipe list"
+1308179,vendor,,,,"Warcraft Wiki, Forever recipe list"
+1308180,vendor,,,,"Warcraft Wiki, Forever recipe list"
+1308183,vendor,,,,"Warcraft Wiki, Forever recipe list"
+1308184,vendor,,,,"Warcraft Wiki, Forever recipe list"
+1308185,vendor,,,,"Warcraft Wiki, Forever recipe list"
+1308186,vendor,,,,"Warcraft Wiki, Forever recipe list"
+1317279,drop,,,,"Warcraft Wiki, Forever recipe list"
+1317958,vendor,,,,"Warcraft Wiki, Forever recipe list"
+1317959,vendor,,,,"Warcraft Wiki, Forever recipe list"
+1317960,vendor,,,,"Warcraft Wiki, Forever recipe list"
+1317961,vendor,,,,"Warcraft Wiki, Forever recipe list"

@@ -1,0 +1,13 @@
+## Interface: 16001
+## AllowLoadGameType: camelot
+## Title: <Your Guild> Recipe Sources
+## Notes: Where each recipe comes from. Shown in Professions.
+## Version: 0.9.0
+## Group: YourGuild
+## X-Curse-Project-ID: 1871671
+## IconTexture: Interface\AddOns\YourGuild\Icon.tga
+## X-Globals: YourGuildSources
+
+Locales\enUS.lua
+Data.lua
+Sources.lua

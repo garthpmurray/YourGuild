@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Moves to the next version: the three TOCs, and the changelog's "## 0.0.0" heading. Prints the new version.
+# Moves to the next version: the addons' TOCs, and the changelog's "## 0.0.0" heading. Prints the new version.
 # usage: scripts/bump-version.sh <patch|minor|major>
 set -euo pipefail
 cd "$(dirname "$0")/.."

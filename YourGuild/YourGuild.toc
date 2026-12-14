@@ -8,7 +8,7 @@
 ## SavedVariables: YourGuildDB
 ## OptionalDeps: EllesmereUI
 ## AddonCompartmentFunc: YourGuild_OnAddonCompartmentClick
-## IconTexture: Interface\Icons\INV_Misc_Book_09
+## IconTexture: Interface\AddOns\YourGuild\Icon.tga
 ## X-Globals: YourGuild
 
 Libs\LibStub\LibStub.lua

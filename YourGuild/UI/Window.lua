@@ -218,6 +218,40 @@ local function showPage(key)
 	return view
 end
 
+-- The gear as the twin of Blizzard's red X: the X's own art with its red turned to bronze, and the game's gear over the
+-- X. Positions are in the art's 64 by 64 grid.
+local function matchClose(gear)
+	local size, atlas = 24, "RedButton-Exit"
+	gear:SetSize(size, size)
+	gear:SetNormalAtlas(atlas)
+	local level = 0
+	-- Draws the art's part x1, y1 to x2, y2 at x, y, in bronze.
+	local function bronze(x1, y1, x2, y2, x, y, width, height)
+		for _, blend in ipairs({ "BLEND", "ADD" }) do -- drawn twice, as a tint only darkens
+			level = level + 1
+			local part = gear:CreateTexture(nil, "OVERLAY", nil, level)
+			part:SetTexCoord(x1 / 64, x2 / 64, y1 / 64, y2 / 64) -- within the atlas piece, not its whole sheet
+			part:SetAtlas(atlas)
+			part:SetPoint("TOPLEFT", gear, "TOPLEFT", x * size / 64, -y * size / 64)
+			part:SetSize(width * size / 64, height * size / 64)
+			part:SetDesaturated(true)
+			part:SetVertexColor(1, 0.74, 0.46)
+			part:SetBlendMode(blend)
+		end
+	end
+	bronze(8, 7, 58, 54, 8, 7, 50, 47) -- all inside the frame
+	bronze(13, 15, 17, 47, 15, 14, 35, 34) -- a clean strip from beside the X, stretched over it
+	for i, blend in ipairs({ "BLEND", "ADD" }) do
+		local icon = gear:CreateTexture(nil, "OVERLAY", nil, level + i)
+		icon:SetAtlas("GM-icon-settings")
+		icon:SetSize(26, 26) -- the art has a wide empty margin
+		icon:SetPoint("CENTER", 0, 0.5)
+		icon:SetVertexColor(1, 0.8, 0.12, i == 1 and 1 or 0.45)
+		icon:SetBlendMode(blend)
+	end
+	gear:SetHighlightAtlas("RedButton-Highlight", "ADD") -- as on the X
+end
+
 local function build()
 	local skinned = UI.Skinned()
 	local ok = false
@@ -307,10 +341,15 @@ local function build()
 		frame:SetPortraitToAsset(UI.ICON)
 	end
 	local gear = CreateFrame("Button", nil, frame)
-	gear:SetSize(18, 18)
-	gear:SetNormalAtlas("GM-icon-settings")
-	gear:SetHighlightAtlas("GM-icon-settings")
-	gear:SetPoint("RIGHT", close, "LEFT", -4, 0)
+	local redX = bronze or not skinned -- else the skin's plain X
+	if redX then
+		matchClose(gear)
+	else
+		gear:SetSize(18, 18)
+		gear:SetNormalAtlas("GM-icon-settings")
+		gear:SetHighlightAtlas("GM-icon-settings")
+	end
+	gear:SetPoint("RIGHT", close, "LEFT", redX and -7 or -4, 0)
 	gear:SetFrameLevel(510) -- the border art sits at 500
 	if bronze then
 		close:SetFrameLevel(510)

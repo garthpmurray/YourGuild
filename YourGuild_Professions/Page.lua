@@ -261,14 +261,19 @@ local function makeHeading(parent)
 	heading.name = makeText(heading, "GameFontNormalLarge", 1, 1, 1)
 	heading.name:SetPoint("TOPLEFT", heading.icon, "TOPRIGHT", 10, -2)
 	heading.ask = W.makeButton(heading, L.ASK_GUILD, 90, 22, "Button")
-	heading.ask:SetPoint("RIGHT", heading, "RIGHT", -8, 0)
+	heading.ask:SetPoint("TOPRIGHT", heading, "TOPRIGHT", -8, -3) -- level with the name, so the line below has the full width
 	heading.ask:SetScript("OnClick", function()
 		Lines.AskGuild(heading.line)
 	end)
+	heading.wowhead = W.makeButton(heading, L.WOWHEAD, 80, 22, "Button")
+	heading.wowhead:SetPoint("RIGHT", heading.ask, "LEFT", -6, 0)
+	heading.wowhead:SetScript("OnClick", function()
+		ns.Prof.CopyBox.Open(YourGuildSources.Link(heading.entry.recipeID), heading.line.text)
+	end)
 	heading.back = W.makeButton(heading, L.BACK, 60, 22, "Button")
-	heading.back:SetPoint("RIGHT", heading.ask, "LEFT", -6, 0)
 	heading.source = makeText(heading, "GameFontHighlightSmall", 0.7, 0.7, 0.7)
 	heading.source:SetPoint("BOTTOMLEFT", heading.icon, "BOTTOMRIGHT", 10, 2)
+	heading.source:SetPoint("RIGHT", heading, "RIGHT", -8, 0)
 	tipOnHover(heading, function(self)
 		return self.entry
 	end)
@@ -277,11 +282,20 @@ end
 
 local function drawHeading(heading, line, canGoBack)
 	heading.line, heading.entry = line, line.entry
+	local source = Lines.Source(line.entry)
+	local lookUp = YourGuildSources ~= nil -- an addon of its own, which may be off
+	if lookUp then
+		source = L.SOURCE_LINE_FMT:format(source, YourGuildSources.Text(line.entry.recipeID) or L.SOURCE_UNKNOWN)
+	end
+	heading.wowhead:SetShown(lookUp)
 	heading.back:SetShown(canGoBack)
-	heading.name:SetPoint("RIGHT", canGoBack and heading.back or heading.ask, "LEFT", -8, 0)
+	local leftmost = lookUp and heading.wowhead or heading.ask
+	heading.back:SetPoint("RIGHT", leftmost, "LEFT", -6, 0)
+	leftmost = canGoBack and heading.back or leftmost
+	heading.name:SetPoint("RIGHT", leftmost, "LEFT", -8, 0)
 	heading.icon:SetTexture(Lines.Icon(line))
 	heading.name:SetText(line.text)
-	heading.source:SetText(Lines.Source(line.entry))
+	heading.source:SetText(source)
 	local r, g, b = Lines.QualityColor(line.entry)
 	if not r then
 		r, g, b = 1, 1, 1

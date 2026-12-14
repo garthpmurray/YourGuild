@@ -16,6 +16,7 @@ jobs:
       - uses: actions/checkout@v4
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq luajit
       - run: luajit tests/run.lua
+      - run: python3 tests/test_build_sources.py
       - run: scripts/version.sh
 
   release-ready:

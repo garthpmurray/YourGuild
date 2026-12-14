@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.0.0
+
+- The recipe details say where a recipe comes from, for most recipes. A button gives you any recipe's Wowhead link to copy.
+- The addons have their own icon, on the minimap, in the addon list and on the guild window's tab.
+- The settings button is larger and matches the close button beside it.
+
 ## 0.9.0
 
 - A player's details in the Roster now show this addon's icon if they've used it.
