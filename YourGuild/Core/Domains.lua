@@ -54,3 +54,22 @@ local function validProf(data)
 end
 
 Domains.prof = { validate = validProf, num = num, MAX_PROFS = MAX_PROFS, MAX_RECIPES = MAX_RECIPES }
+
+-- Cooldowns: { c = { [recipeID] = the server time it is ready } }, for recipes seen on cooldown.
+local MAX_COOLDOWNS, MAX_WAIT = 100, 30 * 86400
+
+local function validCooldowns(data)
+	if type(data.c) ~= "table" or not only(data, "c") then
+		return false
+	end
+	local n, latest = 0, GetServerTime() + MAX_WAIT
+	for recipeID, ready in pairs(data.c) do
+		n = n + 1
+		if n > MAX_COOLDOWNS or not num(recipeID) or not num(ready) or ready > latest then
+			return false
+		end
+	end
+	return true
+end
+
+Domains.cd = { validate = validCooldowns, MAX = MAX_COOLDOWNS }
