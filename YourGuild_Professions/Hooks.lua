@@ -8,7 +8,6 @@ local Index, Lines, Scan = ns.Prof.Index, ns.Prof.Lines, ns.Prof.Scan
 
 local NAME, MAX_NAMES = "professions", 5
 local GREEN, GREY = { 0.2, 0.9, 0.2 }, { 0.5, 0.5, 0.5 }
-local TAB_ICON = "Interface\\Icons\\INV_Misc_Book_09"
 
 local function usable(v)
 	return v ~= nil and not issecretvalue(v)
@@ -128,7 +127,7 @@ function Hooks.AttachTab(frame)
 	if type(tab.Icon) == "table" then
 		local overviewTab = frame.ProfessionsOverviewTab
 		local theirs = overviewTab and overviewTab.Icon
-		tab.Icon:SetTexture(TAB_ICON)
+		tab.Icon:SetTexture(UI.ICON)
 		tab.Icon:SetTexCoord(0.03125, 0.96875, 0.03125, 0.96875)
 		tab.Icon:SetSize(theirs and theirs:GetWidth() or 30, theirs and theirs:GetHeight() or 30)
 	end

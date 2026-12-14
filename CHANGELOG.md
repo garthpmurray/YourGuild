@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.0.0
+
+- The addons have their own icon, on the minimap, in the addon list and on the guild window's tab.
+
 ## 0.9.0
 
 - A player's details in the Roster now show this addon's icon if they've used it.

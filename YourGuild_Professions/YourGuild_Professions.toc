@@ -6,7 +6,7 @@
 ## Group: YourGuild
 ## X-Curse-Project-ID: 1871671
 ## Dependencies: YourGuild
-## IconTexture: Interface\Icons\INV_Misc_Book_09
+## IconTexture: Interface\AddOns\YourGuild\Icon.tga
 
 Init.lua
 Locales\enUS.lua
