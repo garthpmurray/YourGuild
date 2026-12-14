@@ -2,7 +2,7 @@
 ## AllowLoadGameType: camelot
 ## Title: <Your Guild>
 ## Notes: The core of <Your Guild>: guild syncing, the window and settings. Turn on the features you like beside it.
-## Version: 0.9.0
+## Version: 0.10.0
 ## Group: YourGuild
 ## X-Curse-Project-ID: 1871671
 ## SavedVariables: YourGuildDB
