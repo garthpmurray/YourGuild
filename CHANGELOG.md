@@ -3,6 +3,7 @@
 ## 0.0.0
 
 - The addons have their own icon, on the minimap, in the addon list and on the guild window's tab.
+- The settings button is larger and matches the close button beside it.
 
 ## 0.9.0
 
