@@ -6,6 +6,10 @@
 - It catches what happened while you were offline, and tells leaving from being removed.
 - Officers also see invites, promotions, demotions and guild crafter changes, and who made them. Who changed a guild crafter shows once that officer has this version.
 
+## 0.11.0
+
+- Recipes no longer send you to the other faction's trainer when your own side has one.
+
 ## 0.10.0
 
 - Recipes say where they come from, with a Wowhead link to copy.
