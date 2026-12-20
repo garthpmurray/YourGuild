@@ -371,6 +371,31 @@ ns.Crafters.Set(guid, 197, true)
 check(marked() == guid, "an officer's choice puts the tabard beside the name at once")
 check(ns.DB.Store("crafters")[ME].data.c[197][guid].on, "and is saved to be shared")
 check(passOn(), "officers can pass them on")
+ns.Crafters.SetSchool(guid, 165, 10660)
+local function crafterFact()
+	for _, f in ipairs(M.Lines.Facts(guid)) do
+		if f[1] == "Guild crafter" then
+			return f[2]
+		end
+	end
+end
+check(crafterFact():find(" (Tribal)", 1, true), "a school shows with its profession")
+check(ns.DB.Store("crsch")[ME].data.s[165][guid].id == 10660, "and is saved to be shared")
+ns.Crafters.Set(guid, 165, false)
+check(not crafterFact():find("(Tribal)", 1, true), "and goes with it")
+ns.DB.Store("sch")[guid] = { ts = 1, data = { s = { [165] = 10660 } } }
+view.Refresh()
+local function school()
+	for _, r in ipairs(view.members.rows) do
+		if r:IsShown() and r.line.guid == guid then
+			return r.schools[1]:IsShown() and r.schools[1].id
+		end
+	end
+end
+check(school() == 10660, "the school their addon says they learned shows by their name")
+ns.DB.Store("sch")[guid] = nil
+view.Refresh()
+check(not school(), "and goes when it no longer does")
 view.SetFilter({ show = "log" })
 fire("GUILD_EVENT_LOG_UPDATE")
 check(view.headers.log.buttons[4]:IsShown() and view.pin.selected:IsShown(), "officers see who did what")

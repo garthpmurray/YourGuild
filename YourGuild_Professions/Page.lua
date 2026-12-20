@@ -18,6 +18,7 @@ local ROWH, PROF_ROWH = 26, 32
 local SIDE_W, RIGHT_X, RIGHT_W = 190, 200, 636
 local BAR_H, HEADER_H, PANEL_Y = 40, 20, 354
 local PROF_ROWS, RECIPE_ROWS, PANEL_ROWS = 16, 11, { 3, 4 } -- All, 3 headings, 12 professions; the panel without and with a skin
+local CRAFTER_ROWS, PIN_H = { 19, 20 }, 22 -- the Guild crafters page without and with a skin; its entry at the side's foot
 local ICON_X, NAME_X, WHO_X = W.ICON_X, 32, 430 -- inside a row
 local PERSON_H, REAGENT_H, TITLE_H, LISTS_Y = 34, 28, 46, 66 -- the panel: crafters left, reagents right
 local CRAFTERS_W, REAGENTS_X = 330, 384
@@ -206,13 +207,14 @@ local function drawPerson(row, line)
 	end
 	row.name:SetText(crafter and Lines.CrafterName(line) or line.text)
 	local tabard = crafter and ns.Crafters.Is(line.guid, line.entry.skillLine)
+	local schools = { crafter and ns.Crafters.Learned(line.guid, line.entry.skillLine) or nil }
 	local cooldown, r, g, b = Lines.Cooldown(line)
 	row.cooldown:SetText(cooldown or "")
 	if cooldown then
 		row.cooldown:SetTextColor(r, g, b)
-		row.name:SetPoint("RIGHT", row.cooldown, "LEFT", tabard and -W.TABARD_W - 6 or -6, 0)
+		row.name:SetPoint("RIGHT", row.cooldown, "LEFT", -W.marksWidth(schools, tabard) - 6, 0)
 	end
-	W.showTabard(row, tabard, cooldown and row.name:GetWidth())
+	W.showTabard(row, tabard, cooldown and row.name:GetWidth(), schools)
 	row.info:SetText(crafter and Lines.Info(line) or line.detail or "")
 	row.may:SetShown(may)
 	row.may:SetText(may and line.text or "")
@@ -331,6 +333,7 @@ local hooked -- once per session: a rebuilt page is reached through view
 function Page.build(parent)
 	-- Also skillLine (nil: all professions), recipeID, and wanted: a skillLine asked for before anyone is known to have it.
 	-- closed: the headings whose recipes are hidden. trail: where each click on a reagent was made, for Back.
+	-- crafters: the Guild crafters page is showing, for officers, in place of the recipes.
 	local state = { query = "", closed = {}, trail = {} }
 	local professions, main, panel, reagents, render, show
 	local typing = 0
@@ -351,6 +354,7 @@ function Page.build(parent)
 			baseRow(row, function(line)
 				if line.kind ~= "section" then
 					state.skillLine, state.wanted, state.recipeID, state.trail = line.skillLine, nil, nil, {}
+					state.crafters = nil
 					render(true)
 				end
 			end)
@@ -365,7 +369,7 @@ function Page.build(parent)
 		draw = function(row, line)
 			row.line = line
 			local section = line.kind == "section"
-			local selected = not section and line.skillLine == state.skillLine
+			local selected = not section and not state.crafters and line.skillLine == state.skillLine
 			drawSelected(row, selected)
 			for _, part in ipairs({ row.icon, row.name, row.info, row.hover }) do
 				part:SetShown(not section)
@@ -395,6 +399,23 @@ function Page.build(parent)
 	professions.frame:SetPoint("TOPLEFT", side, "TOPLEFT", 4, -8)
 	professions.frame:SetWidth(SIDE_W - 8) -- every row fits, so no room is kept for a scroll bar
 
+	-- For officers, at the foot of the side: the Guild crafters page.
+	local pin = CreateFrame("Frame", nil, side)
+	pin:SetPoint("BOTTOMLEFT", side, "BOTTOMLEFT", 4, 2)
+	pin:SetPoint("RIGHT", side, "RIGHT", -4, 0)
+	pin:SetHeight(PIN_H)
+	pin.line = {}
+	baseRow(pin, function()
+		state.crafters = true
+		render(true)
+	end)
+	pin.icon:Hide()
+	W.makeTabard(pin)
+	pin.tabard:SetPoint("LEFT", pin, "LEFT", ICON_X + 2, 0)
+	pin.tabard:SetScale(0.9)
+	pin.name:SetPoint("LEFT", pin, "LEFT", NAME_X, 0)
+	pin.name:SetText(L.GUILD_CRAFTERS)
+
 	local header = CreateFrame("Frame", nil, parent)
 	header:SetPoint("TOPLEFT", parent, "TOPLEFT", RIGHT_X, -BAR_H)
 	header:SetSize(RIGHT_W - UI.ScrollBarRoom(), HEADER_H)
@@ -403,6 +424,10 @@ function Page.build(parent)
 		label:SetPoint("LEFT", header, "LEFT", column[2], 0)
 		label:SetText(column[1])
 	end
+
+	local crafters = ns.Prof.CrafterPage.build(parent, CRAFTER_ROWS[UI.Skinned() and 2 or 1])
+	crafters.frame:SetPoint("TOPLEFT", parent, "TOPLEFT", RIGHT_X, -8)
+	crafters.frame:SetPoint("BOTTOMRIGHT")
 
 	local panelFrame = makePanel(parent)
 	panelFrame:SetPoint("TOPLEFT", parent, "TOPLEFT", RIGHT_X, -PANEL_Y)
@@ -516,6 +541,24 @@ function Page.build(parent)
 		end
 		professions:SetLines(list)
 
+		local officer = ns.Crafters.IsOfficer(UnitGUID("player"))
+		state.crafters = officer and state.crafters or nil
+		pin:SetShown(officer)
+		if officer then
+			drawSelected(pin, state.crafters == true)
+			pin.name:SetTextColor(unpack(state.crafters and WHITE or { 0.9, 0.9, 0.9 }))
+			SetSmallGuildTabardTextures("player", pin.tabard.emblem, pin.tabard.banner)
+			pin.tabard:Show()
+		end
+		for _, part in ipairs({ box, header, main.frame, panelFrame }) do
+			part:SetShown(not state.crafters)
+		end
+		crafters.frame:SetShown(state.crafters == true)
+		if state.crafters then
+			crafters.Render(resetScroll)
+			return
+		end
+
 		local found = Lines.Recipes(state.query, state.skillLine)
 		local lines = Lines.Grouped(found, state.skillLine, not Lines.IsSearch(state.query) and state.closed or nil)
 		local before = state.recipeID
@@ -553,9 +596,11 @@ function Page.build(parent)
 		end
 	end)
 
-	view = { professions = professions, main = main, panel = panel, reagents = reagents }
+	view =
+		{ professions = professions, main = main, panel = panel, reagents = reagents, pin = pin, crafters = crafters }
 
 	function show(query, skillLine, recipeID)
+		state.crafters = nil
 		state.query, state.skillLine, state.wanted = query, nil, skillLine -- render selects it once it is known
 		state.recipeID, state.wantedRecipe = recipeID, recipeID -- selected if the list has it
 		typing = typing + 1 -- drops a search still waiting on the typing delay
@@ -597,7 +642,7 @@ function Page.build(parent)
 	end
 
 	function view.State()
-		return { query = state.query, skillLine = state.skillLine, recipeID = state.recipeID }
+		return { query = state.query, skillLine = state.skillLine, recipeID = state.recipeID, crafters = state.crafters }
 	end
 
 	Index.LoadNames()

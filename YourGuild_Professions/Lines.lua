@@ -361,3 +361,80 @@ function Lines.Info(line)
 	end
 	return table.concat(parts, " - ")
 end
+
+-- For officers: every member by profession, to choose guild crafters from. A member is listed under each profession
+-- they have, and under one they were chosen for and no longer have, so that can be undone. Within a profession: highest
+-- level first, then by name; members without the addon, whose level we can't know, last.
+-- closed: the professions whose members are hidden.
+function Lines.GuildCrafters(closed)
+	local byLine, stats = {}, Index.Stats()
+	local function add(line, guid, row)
+		local m = ns.Roster.Get(guid)
+		if not m then
+			return
+		end
+		byLine[line] = byLine[line] or {}
+		if byLine[line][guid] then
+			return
+		end
+		local total = stats[line] and stats[line].total or 0
+		local recipes = row and row.recipes
+		byLine[line][guid] = {
+			kind = "member",
+			guid = guid,
+			skillLine = line,
+			text = Lines.Name(guid),
+			addon = row ~= nil,
+			level = row and row.rank,
+			known = recipes and total > 0 and percent({ known = recipes, total = total }) or nil,
+			chosen = ns.Crafters.Is(guid, line),
+		}
+	end
+	for line, rows in pairs(Index.ByProfession()) do
+		for _, row in ipairs(rows) do
+			add(line, row.guid, row.recipes and row or nil) -- a roster-only row has no recipe count
+		end
+	end
+	for guid in ns.Roster.All() do
+		for _, line in ipairs(ns.Crafters.ProfessionsOf(guid)) do
+			add(line, guid, nil)
+		end
+	end
+	local profs = {}
+	for line in pairs(byLine) do
+		profs[#profs + 1] = line
+	end
+	table.sort(profs, function(a, b)
+		return profName(a) < profName(b)
+	end)
+	local out = {}
+	for _, line in ipairs(profs) do
+		local members, chosen = {}, 0
+		for _, member in pairs(byLine[line]) do
+			members[#members + 1] = member
+			chosen = chosen + (member.chosen and 1 or 0)
+		end
+		table.sort(members, function(a, b)
+			if (a.level or -1) ~= (b.level or -1) then
+				return (a.level or -1) > (b.level or -1)
+			end
+			return a.text < b.text
+		end)
+		local open = not (closed and closed[line])
+		out[#out + 1] = {
+			kind = "group",
+			key = line,
+			skillLine = line,
+			text = profName(line),
+			open = open,
+			info = (#members == 1 and L.ONE_MEMBER or L.MEMBERS_FMT:format(#members))
+				.. (chosen > 0 and L.CHOSEN_COUNT_FMT:format(chosen) or ""),
+		}
+		if open then
+			for _, member in ipairs(members) do
+				out[#out + 1] = member
+			end
+		end
+	end
+	return out
+end

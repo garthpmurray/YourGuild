@@ -133,6 +133,8 @@ Core:RegisterModule(NAME, {
 				end,
 			},
 			{ "Interface\\Icons\\INV_Misc_Spyglass_03", L.HELP_SEARCH, L.HELP_SEARCH_HOW },
+			{ "Interface\\Icons\\INV_Misc_Book_11", L.HELP_SCHOOL, L.HELP_SCHOOL_HOW },
+			{ "Interface\\Icons\\INV_Hammer_20", L.HELP_CRAFTER, L.HELP_CRAFTER_HOW, officers = true },
 		},
 	},
 })

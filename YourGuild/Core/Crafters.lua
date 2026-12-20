@@ -5,18 +5,29 @@ local _, ns = ...
 -- Each officer's record holds every choice they know of, not only their own: a record goes when its owner leaves the
 -- guild, and the choices in it should not. Undoing one is a choice too (on = false), so an older copy can't bring it back.
 -- Who made a choice goes apart, as "crby": { b = { [skillLine] = { [guid] = at } } }, the choices an officer made themselves.
+-- A guild crafter's school, such as Tribal Leatherworking, goes apart too, as "crsch":
+-- { s = { [skillLine] = { [guid] = { id = spell ID, 0 for none, at = server time } } } }, the newest winning.
+-- The school each character learned, which only their own addon can see, goes in their own record, as "sch":
+-- { s = { [skillLine] = spell ID } }.
 -- Versions before it refuse anything extra in "crafters", and ignore a domain they don't know.
 local Crafters = {}
 ns.Crafters = Crafters
 local L = ns.L
 local num = ns.Domains.prof.num
 
-local NAME, BY = "crafters", "crby"
+local NAME, BY, SCHOOL, LEARNED = "crafters", "crby", "crsch", "sch"
 local OFFICER_FLAG = 22 -- "officer" among a rank's permissions: the checkbox's id in Blizzard_GuildControlUI.xml
 local MAX_CHOICES, MAX_GUID = 200, 40 -- per record
 local FUTURE = 600 -- a choice made further ahead of our clock than this is ignored, or it could never be undone
 
-local choices -- the newest choice for each profession and member; nil after anything that can change it
+-- The professions with schools, each school by the spell a character knows once they learn it.
+local SCHOOLS = {
+	[165] = { 10660, 10658, 10656 }, -- Leatherworking: Tribal, Elemental, Dragonscale
+	[164] = { 9788, 9787, 17041, 17040, 17039 }, -- Blacksmithing: Armorsmith, Weaponsmith, the Master smiths
+	[202] = { 20219, 20222 }, -- Engineering: Gnomish, Goblin
+}
+
+local choices, schools -- the newest choice and school for each profession and member; nil after anything that can change them
 local listeners = {}
 
 -- The guild master, or a rank with the officer permission. Who may choose and whose choices count are the same question.
@@ -33,35 +44,32 @@ function Crafters.IsOfficer(guid)
 	return not issecretvalue(flag) and flag == true
 end
 
-local function validChoice(guid, c)
-	if type(guid) ~= "string" or #guid > MAX_GUID or type(c) ~= "table" then
+-- True when c is a table with no keys but these two.
+local function only(c, a, b)
+	if type(c) ~= "table" then
 		return false
 	end
 	for key in pairs(c) do
-		if key ~= "on" and key ~= "at" then
+		if key ~= a and key ~= b then
 			return false
 		end
 	end
-	return type(c.on) == "boolean" and num(c.at)
+	return true
 end
 
-local function validate(data)
-	if type(data) ~= "table" or type(data.c) ~= "table" then
+-- A record that is { [key] = { [skillLine] = { [guid] = value } } } and nothing else, with valid(value) for each.
+local function validRecord(data, key, valid)
+	if type(data) ~= "table" or type(data[key]) ~= "table" or next(data, next(data)) ~= nil then
 		return false
 	end
-	for key in pairs(data) do
-		if key ~= "c" then
-			return false
-		end
-	end
 	local n = 0
-	for line, guids in pairs(data.c) do
+	for line, guids in pairs(data[key]) do
 		if not num(line) or type(guids) ~= "table" or next(guids) == nil then
 			return false
 		end
-		for guid, c in pairs(guids) do
+		for guid, v in pairs(guids) do
 			n = n + 1
-			if n > MAX_CHOICES or not validChoice(guid, c) then
+			if n > MAX_CHOICES or type(guid) ~= "string" or #guid > MAX_GUID or not valid(v) then
 				return false
 			end
 		end
@@ -69,35 +77,88 @@ local function validate(data)
 	return true
 end
 
-local function current()
-	if choices then
-		return choices
+local function validate(data)
+	return validRecord(data, "c", function(c)
+		return only(c, "on", "at") and type(c.on) == "boolean" and num(c.at)
+	end)
+end
+
+local function validSchools(data)
+	return validRecord(data, "s", function(c)
+		return only(c, "id", "at") and num(c.id) and num(c.at)
+	end)
+end
+
+local function validLearned(data)
+	if type(data) ~= "table" or type(data.s) ~= "table" or next(data, next(data)) ~= nil then
+		return false
 	end
-	choices = {}
-	local latest = GetServerTime() + FUTURE
-	for owner, rec in pairs(ns.DB.Store(NAME) or {}) do
-		if Crafters.IsOfficer(owner) and type(rec) == "table" and validate(rec.data) then
-			for line, guids in pairs(rec.data.c) do
-				choices[line] = choices[line] or {}
+	for line, id in pairs(data.s) do
+		local ok = false
+		for _, known in ipairs(SCHOOLS[line] or {}) do
+			ok = ok or known == id
+		end
+		if not ok then
+			return false
+		end
+	end
+	return true
+end
+
+-- Our record of the schools we learned. Kept once there was one, empty, so dropping a profession reaches the guild.
+local function collectLearned()
+	local s, any = {}, false
+	for line, ids in pairs(SCHOOLS) do
+		for _, id in ipairs(ids) do -- a Master smith knows Weaponsmith too: the last one known is the narrowest
+			if C_SpellBook.IsSpellKnown(id) then
+				s[line], any = id, true
+			end
+		end
+	end
+	local own = (ns.DB.Store(LEARNED) or {})[UnitGUID("player")]
+	return (any or own) and { s = s } or nil
+end
+
+-- The newest choice for each profession and member in the officers' records of a domain; beats(c, best) breaks a tie.
+local function newest(domain, valid, key, beats)
+	local out, latest = {}, GetServerTime() + FUTURE
+	for owner, rec in pairs(ns.DB.Store(domain) or {}) do
+		if Crafters.IsOfficer(owner) and type(rec) == "table" and valid(rec.data) then
+			for line, guids in pairs(rec.data[key]) do
+				out[line] = out[line] or {}
 				for guid, c in pairs(guids) do
-					local best = choices[line][guid]
-					if c.at <= latest and (not best or c.at > best.at or (c.at == best.at and not c.on)) then
-						choices[line][guid] = c
+					local best = out[line][guid]
+					if c.at <= latest and (not best or c.at > best.at or (c.at == best.at and beats(c, best))) then
+						out[line][guid] = c
 					end
 				end
 			end
 		end
 	end
+	return out
+end
+
+local function current()
+	choices = choices or newest(NAME, validate, "c", function(c)
+		return not c.on
+	end)
 	return choices
 end
 
+local function currentSchools()
+	schools = schools or newest(SCHOOL, validSchools, "s", function(c, best)
+		return c.id < best.id
+	end)
+	return schools
+end
+
 -- An officer's record: every choice about someone still in the guild, the newest ones if there are too many.
-local function collect()
+local function trimmed(all)
 	if not Crafters.IsOfficer(UnitGUID("player")) then
 		return nil
 	end
 	local list, complete = {}, ns.Roster.IsComplete()
-	for line, guids in pairs(current()) do
+	for line, guids in pairs(all) do
 		for guid, c in pairs(guids) do
 			if not complete or ns.Roster.Get(guid) then
 				list[#list + 1] = { line = line, guid = guid, choice = c }
@@ -121,7 +182,17 @@ local function collect()
 		out[e.line] = out[e.line] or {}
 		out[e.line][e.guid] = e.choice
 	end
-	return { c = out }
+	return out
+end
+
+local function collect()
+	local out = trimmed(current())
+	return out and { c = out }
+end
+
+local function collectSchools()
+	local out = trimmed(currentSchools())
+	return out and { s = out }
 end
 
 local function profName(line)
@@ -129,10 +200,12 @@ local function profName(line)
 	return name and not issecretvalue(name) and name ~= "" and name or L.PROFESSION_FMT:format(line)
 end
 
-local function joined(lines)
+-- With guid, each profession says the school that member was given, as "Leatherworking (Tribal)".
+local function joined(lines, guid)
 	local names = {}
 	for i, line in ipairs(lines) do
-		names[i] = profName(line)
+		local school = guid and Crafters.School(guid, line)
+		names[i] = school and ("%s (%s)"):format(profName(line), L.SCHOOLS[school]) or profName(line)
 	end
 	table.sort(names)
 	return table.concat(names, ", ")
@@ -150,6 +223,24 @@ function Crafters.Is(guid, skillLine)
 	return c ~= nil and c.on and ns.Roster.Get(guid) ~= nil
 end
 
+-- The schools a profession has, as spell IDs; nil for a profession without.
+function Crafters.Schools(skillLine)
+	return SCHOOLS[skillLine]
+end
+
+-- The school a guild crafter was given, as a spell ID; nil for none, or someone who is no guild crafter for it.
+function Crafters.School(guid, skillLine)
+	local c = (currentSchools()[skillLine] or {})[guid]
+	if c and Crafters.Is(guid, skillLine) then
+		for _, id in ipairs(SCHOOLS[skillLine] or {}) do
+			if id == c.id then
+				return id
+			end
+		end
+	end
+	return nil
+end
+
 -- The professions someone is a guild crafter for, as text; empty for none.
 function Crafters.Names(guid)
 	local lines = {}
@@ -158,7 +249,7 @@ function Crafters.Names(guid)
 			lines[#lines + 1] = line
 		end
 	end
-	return joined(lines)
+	return joined(lines, guid)
 end
 
 -- The choices this character made: { [skillLine] = { [guid] = at } }.
@@ -170,22 +261,7 @@ local function madeBy(me)
 end
 
 local function validBy(data)
-	if type(data) ~= "table" or type(data.b) ~= "table" or next(data, next(data)) ~= nil then
-		return false -- b and nothing else
-	end
-	local n = 0
-	for line, guids in pairs(data.b) do
-		if not num(line) or type(guids) ~= "table" or next(guids) == nil then
-			return false
-		end
-		for guid, at in pairs(guids) do
-			n = n + 1
-			if n > MAX_CHOICES or type(guid) ~= "string" or #guid > MAX_GUID or not num(at) then
-				return false
-			end
-		end
-	end
-	return true
+	return validRecord(data, "b", num)
 end
 
 -- Our "crby" record: the choices we made that are still the newest. Older ones are forgotten.
@@ -278,9 +354,10 @@ end
 
 -- Reads the records anew; an officer also takes over what is new in them.
 local function update()
-	choices = nil
+	choices, schools = nil, nil
 	ns.SyncWiring.Refresh(NAME)
 	ns.SyncWiring.Refresh(BY)
+	ns.SyncWiring.Refresh(SCHOOL)
 	notice()
 end
 
@@ -316,8 +393,42 @@ function Crafters.Set(guid, skillLine, on)
 	fire()
 end
 
+-- The school a member learned, as a spell ID, from what their addon shares; nil for none or not known.
+function Crafters.Learned(guid, skillLine)
+	local rec = (ns.DB.Store(LEARNED) or {})[guid]
+	return rec and validLearned(rec.data) and rec.data.s[skillLine] or nil
+end
+
+-- Every school a member learned, as spell IDs, in a set order; empty for none.
+function Crafters.LearnedList(guid)
+	local out = {}
+	for _, line in ipairs({ 164, 165, 202 }) do -- the professions in SCHOOLS, so the order holds
+		out[#out + 1] = Crafters.Learned(guid, line)
+	end
+	return out
+end
+
+-- Gives a member a school in a profession that has them, or none with 0; makes them its guild crafter if they aren't.
+function Crafters.SetSchool(guid, skillLine, id)
+	if not Crafters.IsOfficer(UnitGUID("player")) then
+		return
+	end
+	local all, at = currentSchools(), GetServerTime()
+	all[skillLine] = all[skillLine] or {}
+	local old = all[skillLine][guid]
+	at = old and math.max(at, old.at + 1) or at
+	all[skillLine][guid] = { id = id, at = at }
+	ns.SyncWiring.Refresh(SCHOOL) -- collects what we just changed
+	if Crafters.Is(guid, skillLine) then
+		update()
+		fire()
+	else
+		Crafters.Set(guid, skillLine, true)
+	end
+end
+
 -- Every profession we know a member has, and any they are chosen for, so that can be undone; by name.
-local function professionsOf(guid)
+function Crafters.ProfessionsOf(guid)
 	local seen, lines = {}, {}
 	local function add(line)
 		if not seen[line] then
@@ -343,30 +454,8 @@ local function professionsOf(guid)
 	return lines
 end
 
--- In the game's own menu for a guild member, which our lists open too.
-local function addToMenu(_, root, context)
-	local guid = context and context.guid
-	if guid == nil or issecretvalue(guid) or not ns.Roster.Get(guid) or not Crafters.IsOfficer(UnitGUID("player")) then
-		return
-	end
-	local lines = professionsOf(guid)
-	if #lines == 0 then
-		return
-	end
-	root:CreateDivider()
-	local menu = root:CreateButton(L.GUILD_CRAFTER)
-	for _, line in ipairs(lines) do
-		menu:CreateCheckbox(profName(line), function()
-			return Crafters.Is(guid, line)
-		end, function()
-			Crafters.Set(guid, line, not Crafters.Is(guid, line))
-		end)
-	end
-end
-
 function Crafters.Init()
 	ns.Roster.OnChange(update)
-	Menu.ModifyMenu("MENU_UNIT_COMMUNITIES_GUILD_MEMBER", addToMenu)
 end
 
 ns.Core:RegisterModule(NAME, {
@@ -382,6 +471,30 @@ ns.Core:RegisterModule(NAME, {
 		validate = validate,
 		trusts = Crafters.IsOfficer, -- or any member could pass on a made-up record as the guild master's
 	},
+})
+
+ns.Core:RegisterModule(SCHOOL, {
+	core = true,
+	sync = {
+		domain = SCHOOL,
+		collect = collectSchools,
+		apply = function()
+			update()
+			fire()
+		end,
+		validate = validSchools,
+		trusts = Crafters.IsOfficer,
+	},
+})
+
+ns.Core:RegisterModule(LEARNED, {
+	core = true,
+	events = {
+		SPELLS_CHANGED = function() -- also when a school is learned or a profession dropped
+			ns.SyncWiring.Refresh(LEARNED)
+		end,
+	},
+	sync = { domain = LEARNED, collect = collectLearned, apply = fire, validate = validLearned },
 })
 
 ns.Core:RegisterModule(BY, {

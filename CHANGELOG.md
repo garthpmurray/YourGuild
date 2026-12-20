@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.0.0
+
+- Officers choose guild crafters on a new **Guild crafters** page, at the foot of the Professions list. It lists every member by profession, with their level and recipes known. The right-click menu no longer has Guild crafter.
+- Officers can give a guild crafter their school, such as Tribal Leatherworking, Gnomish Engineering or Armorsmith. Hold the mouse over the tabard to see it.
+- The school a member learned shows as an icon by their name, once their addon shares it.
+
 ## 0.13.0
 
 - A **?** beside the gear opens Help: how to do everything the addon can, in one page.

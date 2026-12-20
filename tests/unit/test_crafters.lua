@@ -8,6 +8,9 @@ local function boot(t, me, members)
 		complete = true,
 		store = {},
 		by = {},
+		schools = {},
+		learned = {},
+		known = {},
 		prof = {},
 		toasts = {},
 		fired = 0,
@@ -21,7 +24,7 @@ local function boot(t, me, members)
 	t.load({ "YourGuild/Core/Sync.lua" }, nil, ns)
 	ns.DB = {
 		Store = function(domain)
-			return ({ prof = env.prof, crby = env.by })[domain] or env.store
+			return ({ prof = env.prof, crby = env.by, crsch = env.schools, sch = env.learned })[domain] or env.store
 		end,
 	}
 	ns.Roster = {
@@ -78,12 +81,12 @@ local function boot(t, me, members)
 		},
 		C_TradeSkillUI = {
 			GetTradeSkillDisplayName = function(line)
-				return ({ [197] = "Tailoring", [185] = "Cooking", [171] = "Alchemy" })[line]
+				return ({ [197] = "Tailoring", [185] = "Cooking", [171] = "Alchemy", [165] = "Leatherworking" })[line]
 			end,
 		},
-		Menu = {
-			ModifyMenu = function(tag, fn)
-				env.tag, env.menu = tag, fn
+		C_SpellBook = {
+			IsSpellKnown = function(id)
+				return env.known[id] == true
 			end,
 		},
 	}, ns)
@@ -101,6 +104,11 @@ local function boot(t, me, members)
 		env.by[owner] = { ts = env.now, h = ns.Sync.Hash(data), data = data }
 		env.specs.crby.sync.apply(owner, data, env.now)
 	end
+	-- An officer's record of the schools they know of.
+	function env.receiveSchools(owner, data)
+		env.schools[owner] = { ts = env.now, h = ns.Sync.Hash(data), data = data }
+		env.specs.crsch.sync.apply(owner, data, env.now)
+	end
 	return ns.Crafters, env, ns
 end
 
@@ -112,6 +120,10 @@ local function guild()
 		M1 = { name = "Cy", rankIndex = 2, profs = { 197 } },
 		M2 = { name = "Di", rankIndex = 2 },
 	}
+end
+
+local function school(line, guid, id, at)
+	return { s = { [line] = { [guid] = { id = id, at = at } } } }
 end
 
 local function choice(line, guid, on, at)
@@ -192,6 +204,62 @@ return {
 		C.Set("M1", 197, false)
 		t.ok(not C.Is("M1", 197), "undone in the same second")
 		t.ok(C.Is("M2", 197), "the other stays")
+	end,
+
+	test_school = function(t)
+		local C, env = boot(t, "O1", guild())
+		t.eq(C.Schools(165)[1], 10660, "Leatherworking has schools")
+		t.eq(C.Schools(197), nil, "Tailoring has none")
+		C.SetSchool("M1", 165, 10660)
+		t.ok(C.Is("M1", 165), "a school makes them its guild crafter")
+		t.eq(C.School("M1", 165), 10660)
+		t.eq(C.Names("M1"), "Leatherworking (Tribal)")
+		t.eq(env.schools.O1.data.s[165].M1.id, 10660, "saved to be shared")
+		C.Set("M1", 197, true)
+		t.eq(C.Names("M1"), "Leatherworking (Tribal), Tailoring")
+		C.SetSchool("M1", 165, 0)
+		t.eq(C.School("M1", 165), nil, "no school")
+		t.eq(C.Names("M1"), "Leatherworking, Tailoring")
+		C.SetSchool("M1", 165, 10656)
+		C.Set("M1", 165, false)
+		t.eq(C.School("M1", 165), nil, "no longer a guild crafter")
+		t.eq(C.Names("M1"), "Tailoring")
+		C.Set("M1", 165, true)
+		t.eq(C.School("M1", 165), 10656, "back as it was")
+		env.now = 1100
+		env.receiveSchools("O2", school(165, "M1", 20219, 1100))
+		t.eq(C.School("M1", 165), nil, "a school of another profession")
+	end,
+
+	test_only_officers_give_schools = function(t)
+		local C, env = boot(t, "M1", guild())
+		C.SetSchool("M1", 165, 10660)
+		t.ok(not C.Is("M1", 165))
+		env.receive("O1", choice(165, "M2", true, 900))
+		env.receiveSchools("M2", school(165, "M2", 10660, 900))
+		t.eq(C.School("M2", 165), nil, "a record from someone who is no officer")
+		env.receiveSchools("O1", school(165, "M2", 10660, 900))
+		t.eq(C.School("M2", 165), 10660)
+		env.receiveSchools("O2", school(165, "M2", 10658, 899))
+		t.eq(C.School("M2", 165), 10660, "an older one")
+		env.receiveSchools("O2", school(165, "M2", 10658, 901))
+		t.eq(C.School("M2", 165), 10658, "the newest wins")
+		env.receiveSchools("GM", school(165, "M2", 10660, env.now + 601))
+		t.eq(C.School("M2", 165), 10658, "a time far ahead of ours is ignored")
+	end,
+
+	test_validate_schools = function(t)
+		local _, env = boot(t, "M1", guild())
+		local ok = env.specs.crsch.sync.validate
+		t.ok(ok(school(165, "M1", 10660, 900)))
+		t.ok(ok(school(165, "M1", 0, 900)), "no school")
+		t.ok(not ok({ s = {}, x = 1 }), "an extra field")
+		t.ok(not ok(school("165", "M1", 10660, 900)))
+		t.ok(not ok(school(165, "M1", -1, 900)))
+		t.ok(not ok(school(165, "M1", "Tribal", 900)))
+		t.ok(not ok({ s = { [165] = { M1 = { id = 10660, at = 900, x = 1 } } } }))
+		t.ok(not ok({ s = { [165] = {} } }))
+		t.eq(env.specs.crsch.sync.trusts, env.spec.sync.trusts, "only officers' records count")
 	end,
 
 	test_only_officers_choose = function(t)
@@ -327,41 +395,35 @@ return {
 		t.eq(#env.toasts, 0)
 	end,
 
-	test_menu = function(t)
-		local members = guild()
-		local C, env = boot(t, "O1", members)
+	test_professions_of = function(t)
+		local C, env = boot(t, "O1", guild())
 		env.prof.M1 = { data = { p = { [185] = { r = 1, m = 75 } }, k = {} } }
-		local function open(context)
-			local boxes = {}
-			env.menu(nil, {
-				CreateDivider = function() end,
-				CreateButton = function()
-					return {
-						CreateCheckbox = function(_, text, get, set)
-							boxes[#boxes + 1] = { text = text, get = get, set = set }
-						end,
-					}
-				end,
-			}, context)
-			return boxes
-		end
-		t.eq(env.tag, "MENU_UNIT_COMMUNITIES_GUILD_MEMBER")
-		local boxes = open({ guid = "M1" })
-		t.eq(#boxes, 2, "the roster's professions and those they share")
-		t.eq(boxes[1].text .. boxes[2].text, "CookingTailoring")
-		boxes[2].set()
-		t.ok(boxes[2].get() and C.Is("M1", 197))
-		members.M1.profs = {}
-		t.eq(#open({ guid = "M1" }), 2, "one they were chosen for can still be undone")
-		boxes[2].set()
-		t.ok(not C.Is("M1", 197))
-		t.eq(#open({ guid = "M2" }), 0, "no known professions")
-		t.eq(#open({ guid = "NOBODY" }), 0)
-		t.eq(#open({}), 0)
-		env.secret = "M1"
-		t.eq(#open({ guid = "M1" }), 0, "a secret guid")
-		env.secret, env.me = nil, "M2"
-		t.eq(#open({ guid = "M1" }), 0, "members get no menu")
+		C.Set("M1", 171, true)
+		local lines = C.ProfessionsOf("M1")
+		t.eq(table.concat(lines, ","), "171,185,197", "the roster's, those they share, and those they were chosen for")
+		t.eq(#C.ProfessionsOf("M2"), 0)
+	end,
+
+	test_learned = function(t)
+		local C, env = boot(t, "M1", guild())
+		local spec = env.specs.sch
+		t.eq(spec.sync.collect(), nil, "no school, and nothing shared before")
+		env.known = { [9787] = true, [17041] = true, [10660] = true }
+		local data = spec.sync.collect()
+		t.eq(data.s[164], 17041, "a Master smith over Weaponsmith")
+		t.eq(data.s[165], 10660)
+		env.learned.M1 = { data = data }
+		env.known = {}
+		t.eq(next(spec.sync.collect().s), nil, "dropped, and the guild hears of it")
+		t.eq(C.Learned("M1", 165), 10660)
+		t.eq(C.Learned("M1", 202), nil)
+		t.eq(C.Learned("M2", 165), nil, "someone without the addon")
+		local ok = spec.sync.validate
+		t.ok(ok({ s = {} }))
+		t.ok(not ok({ s = { [165] = 20219 } }), "a school of another profession")
+		t.ok(not ok({ s = { [197] = 10660 } }), "a profession without schools")
+		t.ok(not ok({ s = {}, x = 1 }))
+		t.eq(spec.sync.trusts, nil, "everyone shares their own")
 	end,
 
 	test_level = function(t)
