@@ -48,7 +48,7 @@ The CurseForge app does it for you. By hand: quit the game, delete the old `Your
 |---|---|
 | Open or close the window | `/yg`, the minimap icon, the addon menu by the minimap, or the tab on the guild window |
 | Move or hide the minimap icon | Drag it around the edge, or turn it off in the settings |
-| Find who can make something | `/yg` and its name, such as `/yg silk bag` |
+| Find who can make something | Search for it on the **Professions** tab, or type `/yg` and its name, such as `/yg silk bag` |
 | Search from the Professions window | Type in the **Who can make…** box we add to the game's window, pick a result with the arrow keys and press Enter. A recipe you know opens ready to craft |
 | See who can make an item | Hold the mouse over it, or Alt-click it. Enchants work too |
 | See how a reagent is made | Click it in a recipe. **Back** returns you |

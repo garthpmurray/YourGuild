@@ -126,7 +126,7 @@ return {
 			load(t, { module("Roster", 2, OPEN, OFFICER), module("Professions", 1, OPEN), searching("find") }, true)
 		local groups = ns.UI.HelpGroups()
 		t.eq(titles(groups), "General:1 Roster:2 Professions:1 Officers:2")
-		t.eq(#groups[1].rows, 5)
+		t.eq(#groups[1].rows, 4)
 		t.eq(#groups[2].rows, 1, "an officer's row leaves its feature's group")
 		t.eq(groups[2].rows[1], OPEN)
 		t.eq(groups[4].rows[1], OFFICER)
@@ -147,7 +147,7 @@ return {
 	test_help_find_needs_search = function(t)
 		for _, modules in ipairs({ {}, { searching("off") } }) do
 			local rows = load(t, modules).UI.HelpGroups()[1].rows
-			t.eq(#rows, 4)
+			t.eq(#rows, 3)
 			for _, row in ipairs(rows) do
 				t.ok(row[2] ~= "Find who can make something", "nothing can search")
 			end
