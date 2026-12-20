@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.0.0
+## 0.11.0
 
 - Recipes no longer send you to the other faction's trainer when your own side has one.
 
