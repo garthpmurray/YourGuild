@@ -92,6 +92,10 @@ ns.Crafters.OnChange(function()
 	end
 end)
 
+local function tooltips() -- the setting is Alt-click's too
+	return Core:ModuleDB(NAME).tooltip ~= false
+end
+
 Core:RegisterModule(NAME, {
 	defaults = { tooltip = true },
 	schema = 1,
@@ -108,12 +112,27 @@ Core:RegisterModule(NAME, {
 	settings = {
 		{
 			L.TOOLTIP_SETTING,
-			function()
-				return Core:ModuleDB(NAME).tooltip ~= false
-			end,
+			tooltips,
 			function(on)
 				Core:ModuleDB(NAME).tooltip = on and true or false
 			end,
+		},
+	},
+	help = {
+		column = 1,
+		rows = {
+			{ "Interface\\Icons\\INV_Misc_Bag_10", L.HELP_WHO, L.HELP_WHO_HOW, when = tooltips },
+			{ "Interface\\Icons\\INV_Misc_Herb_10", L.HELP_REAGENT, L.HELP_REAGENT_HOW },
+			{ "Interface\\Icons\\Ability_Warrior_BattleShout", L.HELP_ASK, L.HELP_ASK_HOW },
+			{
+				"Interface\\Icons\\INV_Scroll_06",
+				L.HELP_SOURCE,
+				L.HELP_SOURCE_HOW,
+				when = function()
+					return YourGuildSources ~= nil -- an addon of its own, which may be off
+				end,
+			},
+			{ "Interface\\Icons\\INV_Misc_Spyglass_03", L.HELP_SEARCH, L.HELP_SEARCH_HOW },
 		},
 	},
 })

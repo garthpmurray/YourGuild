@@ -462,6 +462,9 @@ local function watchWindow()
 		f.SetFrameLevel = function(_, level)
 			f.__level = level
 		end
+		f.SetHeight = function(_, height)
+			f.__height = height
+		end
 		if kind == "Button" then
 			f.SetEnabled = function(_, on)
 				f.__enabled = on
@@ -789,11 +792,122 @@ local function gear_from_settings()
 	restore()
 end
 
+local function help_page()
+	print("scenario help_page")
+	stubPage()
+	ns.UI.Window.Reset()
+	local restore = onlyEnabled("pagestub", "professions")
+	local spec
+	for _, m in ipairs(ns.Core:Modules()) do
+		spec = m.name == "pagestub" and m.spec or spec
+	end
+	spec.help = {
+		column = 2,
+		rows = {
+			{ "icon", "Do a thing", "{Click} it" },
+			{ "icon", "Rule them", "{Right-click} them", officers = true },
+		},
+	}
+	local officer, realOfficer = false, ns.Crafters.IsOfficer
+	ns.Crafters.IsOfficer = function()
+		return officer
+	end
+	local seen = watchWindow()
+	seen.noTemplate = true -- so the title is a text of our own
+	ns.UI.Open("pagestub")
+	local gear, help = seen.gears[1], seen.gears[2]
+	local page = ns.UI.BuildView("pagestub").parent
+	local named = "<" .. ns.DB.GuildKey() .. "> "
+	local function click(button)
+		button.__scripts.OnClick(button)
+	end
+	-- Showing means every frame up to the window shows.
+	local function showing(text)
+		for _, fs in ipairs(seen.strings) do
+			local f = fs.__text == text and fs or nil
+			while f and f ~= env.YourGuildFrame and f:IsShown() do
+				f = f.__parent
+			end
+			if f == env.YourGuildFrame then
+				return true
+			end
+		end
+		return false
+	end
+	check(help ~= nil and help.__level == 510, "a ? sits beside the gear, above Blizzard's border art")
+	check(not showing(ns.L.HELP_OPEN), "help is not built before it is asked for")
+	click(help)
+	check(showing(ns.L.HELP_OPEN) and not page:IsShown(), "the ? shows Help in place of the page")
+	check(showing(named .. ns.L.HELP), "the title says Help")
+	check(showing("|cffffd100Click|cffb3b3b3 it"), "a feature's own help is on it, with the words to press in gold")
+	local tabs = tabsByText(seen)
+	local lit = 0
+	for _, title in ipairs({ "Stub", ns.L.PROFESSIONS }) do
+		lit = lit + (tabs[title].__enabled and 0 or 1)
+	end
+	check(lit == 0, "no tab is lit")
+	check(not showing(ns.L.HELP_OFFICERS) and not showing("Rule them"), "a member sees nothing for officers")
+	local scroll = seen.made[1]
+	for _, made in ipairs(seen.made) do
+		scroll = made[1] == "ScrollFrameTemplate" and made[2] or scroll
+	end
+	local child
+	for _, made in ipairs(seen.made) do
+		child = child or (made[3] == scroll and made[2])
+	end
+	local left = #ns.UI.HelpGroups()[1].rows * 42
+	for _, group in ipairs(ns.UI.HelpGroups()) do
+		if group.title == ns.L.PROFESSIONS then
+			left = left + #group.rows * 42 + 32
+		end
+	end
+	check(child.__height >= left + 32, "it is as tall as the taller column, so it can scroll to the end")
+	click(help)
+	check(page:IsShown() and not showing(ns.L.HELP_OPEN), "a second click returns to the page")
+
+	click(gear)
+	click(help)
+	check(showing(ns.L.HELP_OPEN) and showing(named .. ns.L.HELP), "the ? goes from the settings to Help")
+	click(help)
+	check(page:IsShown(), "and then back to the page before both")
+	click(help)
+	click(gear)
+	check(showing(named .. ns.L.SETTINGS) and not showing(ns.L.HELP_OPEN), "the gear goes from Help to the settings")
+	click(gear)
+	check(page:IsShown(), "and back to the same page")
+
+	officer = true
+	click(help)
+	check(showing(ns.L.HELP_OFFICERS) and showing("Rule them"), "an officer made so since sees their group")
+	ns.UI.Toggle()
+	ns.UI.Toggle()
+	check(showing(ns.L.HELP_OPEN), "the window opens again on Help")
+	officer = false
+	ns.UI.Window.Refresh()
+	check(not showing(ns.L.HELP_OFFICERS) and not showing("Rule them"), "and loses it again")
+	ns.UI.Open("pagestub")
+	check(page:IsShown() and not showing(ns.L.HELP_OPEN), "Open leaves Help")
+
+	local none = onlyEnabled()
+	ns.UI.Toggle()
+	ns.UI.Toggle()
+	check(showing(named .. ns.L.SETTINGS), "with everything off the window opens on the settings")
+	click(help)
+	check(showing(ns.L.HELP_OPEN) and not showing("Do a thing"), "Help still opens, without the features'")
+	click(help)
+	check(showing(named .. ns.L.SETTINGS), "and goes back to the settings")
+	none()
+	ns.Crafters.IsOfficer, spec.help = realOfficer, nil
+	seen.stop()
+	restore()
+end
+
 eui_settings_only()
 standalone_window()
 window_tabs()
 window_module_off()
 gear_from_settings()
+help_page()
 
 local function madeWith(seen, template)
 	local out = {}

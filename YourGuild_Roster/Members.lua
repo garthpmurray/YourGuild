@@ -89,4 +89,16 @@ Core:RegisterModule(NAME, {
 		toggle(L.WELCOME_SETTING, "welcome"),
 		{ L.MESSAGES, Welcome.Saved, Welcome.Save, help = L.WELCOME_HELP, hint = L.WELCOME_HINT },
 	},
+	help = {
+		column = 2,
+		rows = {
+			{ "Interface\\Icons\\INV_Scroll_03", L.HELP_SORT, L.HELP_SORT_HOW },
+			{ "Interface\\Icons\\INV_Letter_15", L.HELP_MENU, L.HELP_MENU_HOW },
+			{ "Interface\\Icons\\INV_Crown_01", L.HELP_MAIN, L.HELP_MAIN_HOW },
+			{ "Interface\\Icons\\INV_Misc_Note_01", L.HELP_ALT, L.HELP_ALT_HOW },
+			{ "Interface\\Icons\\INV_Misc_Book_09", L.HELP_LOG, L.HELP_LOG_HOW },
+			{ "Interface\\Icons\\INV_Hammer_20", L.HELP_CRAFTER, L.HELP_CRAFTER_HOW, officers = true },
+			{ "Interface\\Icons\\INV_Misc_Book_07", L.HELP_OFFICER_LOG, L.HELP_OFFICER_LOG_HOW, officers = true },
+		},
+	},
 })

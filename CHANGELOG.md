@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.0.0
+
+- A **?** beside the gear opens Help: how to do everything the addon can, in one page.
+
 ## 0.12.0
 
 - **Joined and left** is now the **Guild log**, at the bottom of the Roster list, with levels, dates and a search.

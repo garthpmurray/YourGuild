@@ -2,7 +2,8 @@ local _, ns = ...
 local L = ns.L
 local UI = ns.UI
 
--- The one window: a page per enabled module, tabs below it when there are two or more, a gear for settings.
+-- The one window: a page per enabled module, tabs below it when there are two or more, a ? for help and a gear for
+-- settings.
 local Window = {}
 UI.Window = Window
 local FRAME_NAME = "YourGuildFrame" -- the one named global frame (Escape closes it through UISpecialFrames)
@@ -15,7 +16,8 @@ local message ---@type FontString
 local setTitle ---@type fun(text: string)
 local tabs, current, origin = {}, nil, nil
 local pages = {} -- key -> container frame
-local syncSettings
+local syncSettings, drawHelp
+local EXTRAS = { settings = L.SETTINGS, help = L.HELP } -- what the window shows besides the features' pages
 local hiddenByCombat = false -- the window was shown when combat began, so it comes back after
 local ANCHORS = {}
 for _, a in ipairs({ "TOPLEFT", "TOP", "TOPRIGHT", "LEFT", "CENTER", "RIGHT", "BOTTOMLEFT", "BOTTOM", "BOTTOMRIGHT" }) do
@@ -132,7 +134,7 @@ function Window.UpdateTitle()
 	end
 	local guild = ns.DB.GuildKey()
 	local m = moduleFor(current)
-	local page = current == "settings" and L.SETTINGS or m and m.spec.page.title
+	local page = EXTRAS[current] or m and m.spec.page.title
 	setTitle((guild and "<" .. guild .. ">" or L.ADDON_TITLE) .. (page and " " .. page or ""))
 end
 
@@ -144,7 +146,8 @@ local function newContainer()
 	return container
 end
 
--- Tabs only appear when there is somewhere else to go: a second page, or the only one while the settings are showing.
+-- Tabs only appear when there is somewhere else to go: a second page, or the only one while the settings or Help are
+-- showing.
 local function tabModules()
 	local list = UI.PagedModules()
 	local elsewhere = #list > 1 or (current and list[1] and list[1].name ~= current)
@@ -203,6 +206,15 @@ local function showPage(key)
 		syncSettings()
 		pages.settings:Show()
 		return
+	elseif key == "help" then
+		if not pages.help then
+			local container = newContainer()
+			drawHelp = UI.Help.Build(container)
+			pages.help = container
+		end
+		drawHelp()
+		pages.help:Show()
+		return
 	end
 	local m = moduleFor(key)
 	if not (m and ns.Core:IsEnabled(key)) then
@@ -218,21 +230,21 @@ local function showPage(key)
 	return view
 end
 
--- The gear as the twin of Blizzard's red X: the X's own art with its red turned to bronze, and the game's gear over the
--- X. Positions are in the art's 64 by 64 grid.
-local function matchClose(gear)
+-- A button as the twin of Blizzard's red X: the X's own art with its red turned to bronze, and nothing where the X was.
+-- Positions are in the art's 64 by 64 grid. Returns the topmost layer used.
+local function matchClose(button)
 	local size, atlas = 24, "RedButton-Exit"
-	gear:SetSize(size, size)
-	gear:SetNormalAtlas(atlas)
+	button:SetSize(size, size)
+	button:SetNormalAtlas(atlas)
 	local level = 0
 	-- Draws the art's part x1, y1 to x2, y2 at x, y, in bronze.
 	local function bronze(x1, y1, x2, y2, x, y, width, height)
 		for _, blend in ipairs({ "BLEND", "ADD" }) do -- drawn twice, as a tint only darkens
 			level = level + 1
-			local part = gear:CreateTexture(nil, "OVERLAY", nil, level)
+			local part = button:CreateTexture(nil, "OVERLAY", nil, level)
 			part:SetTexCoord(x1 / 64, x2 / 64, y1 / 64, y2 / 64) -- within the atlas piece, not its whole sheet
 			part:SetAtlas(atlas)
-			part:SetPoint("TOPLEFT", gear, "TOPLEFT", x * size / 64, -y * size / 64)
+			part:SetPoint("TOPLEFT", button, "TOPLEFT", x * size / 64, -y * size / 64)
 			part:SetSize(width * size / 64, height * size / 64)
 			part:SetDesaturated(true)
 			part:SetVertexColor(1, 0.74, 0.46)
@@ -241,6 +253,18 @@ local function matchClose(gear)
 	end
 	bronze(8, 7, 58, 54, 8, 7, 50, 47) -- all inside the frame
 	bronze(13, 15, 17, 47, 15, 14, 35, 34) -- a clean strip from beside the X, stretched over it
+	button:SetHighlightAtlas("RedButton-Highlight", "ADD") -- as on the X
+	return level
+end
+
+local function makeGear(gear, redX)
+	if not redX then
+		gear:SetSize(18, 18)
+		gear:SetNormalAtlas("GM-icon-settings")
+		gear:SetHighlightAtlas("GM-icon-settings")
+		return
+	end
+	local level = matchClose(gear)
 	for i, blend in ipairs({ "BLEND", "ADD" }) do
 		local icon = gear:CreateTexture(nil, "OVERLAY", nil, level + i)
 		icon:SetAtlas("GM-icon-settings")
@@ -249,7 +273,38 @@ local function matchClose(gear)
 		icon:SetVertexColor(1, 0.8, 0.12, i == 1 and 1 or 0.45)
 		icon:SetBlendMode(blend)
 	end
-	gear:SetHighlightAtlas("RedButton-Highlight", "ADD") -- as on the X
+end
+
+local function makeHelp(help, redX)
+	if redX then
+		matchClose(help)
+	else
+		help:SetSize(18, 18)
+		UI.Hover(help)
+	end
+	local mark = help:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+	mark:SetText("?")
+	mark:SetTextColor(1, 0.8, 0.12) -- the gear's gold
+	mark:SetPoint("CENTER", 0.5, 0)
+end
+
+-- A button in the window's corner, left of the one before it. draw(button, redX) gives it its look.
+local function cornerButton(draw, redX, before, tip, onClick)
+	local button = CreateFrame("Button", nil, frame)
+	draw(button, redX)
+	button:SetPoint("RIGHT", before, "LEFT", redX and -7 or -4, 0)
+	button:SetFrameLevel(510) -- the border art sits at 500
+	button:SetScript("OnClick", onClick)
+	button:SetScript("OnEnter", function(self)
+		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+		---@diagnostic disable-next-line: missing-parameter
+		GameTooltip:SetText(tip)
+		GameTooltip:Show()
+	end)
+	button:SetScript("OnLeave", function()
+		GameTooltip:Hide()
+	end)
+	return button
 end
 
 local function build()
@@ -340,31 +395,13 @@ local function build()
 		---@diagnostic disable-next-line: param-type-mismatch
 		frame:SetPortraitToAsset(UI.ICON)
 	end
-	local gear = CreateFrame("Button", nil, frame)
 	local redX = bronze or not skinned -- else the skin's plain X
-	if redX then
-		matchClose(gear)
-	else
-		gear:SetSize(18, 18)
-		gear:SetNormalAtlas("GM-icon-settings")
-		gear:SetHighlightAtlas("GM-icon-settings")
-	end
-	gear:SetPoint("RIGHT", close, "LEFT", redX and -7 or -4, 0)
-	gear:SetFrameLevel(510) -- the border art sits at 500
+	local gear = cornerButton(makeGear, redX, close, L.SETTINGS, UI.OpenSettings)
+	cornerButton(makeHelp, redX, gear, L.HELP, Window.ToggleHelp)
 	if bronze then
 		close:SetFrameLevel(510)
 		close:SetPoint("TOPRIGHT", frame, "TOPRIGHT", 3, 0) -- set into the border's corner, as on Blizzard's windows
 	end
-	gear:SetScript("OnClick", UI.OpenSettings)
-	gear:SetScript("OnEnter", function(self)
-		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-		---@diagnostic disable-next-line: missing-parameter
-		GameTooltip:SetText(L.SETTINGS)
-		GameTooltip:Show()
-	end)
-	gear:SetScript("OnLeave", function()
-		GameTooltip:Hide()
-	end)
 	content = CreateFrame("Frame", nil, frame)
 	content:SetPoint("TOPLEFT", frame, "TOPLEFT", 12, ok and -64 or -40) -- below the portrait, or the title strip
 	content:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -12, 12)
@@ -430,7 +467,7 @@ function Window.Show(key)
 	end
 	frame:Show()
 	frame:Raise() -- OnShow does not run when it was open already, behind the game's window whose button was clicked
-	local last = (current == "settings" or ns.Core:IsEnabled(current)) and current
+	local last = (EXTRAS[current] or ns.Core:IsEnabled(current)) and current
 	local view = showPage(key or last or firstPage())
 	if view and view.Focus then
 		view.Focus()
@@ -445,14 +482,21 @@ function Window.Toggle()
 	end
 end
 
--- Flips between the settings view and the page it was opened from, or another if that one is now off.
-function Window.ToggleSettings()
-	if frame and frame:IsShown() and current == "settings" then
-		if not UI.AllOff() then
-			Window.Show(ns.Core:IsEnabled(origin) and origin or firstPage())
-		end
+-- Flips between the settings or Help and the page it was opened from, or another if that one is now off. With every
+-- feature off there is only the settings to go back to.
+local function toggleExtra(key)
+	if frame and frame:IsShown() and current == key then
+		Window.Show(UI.AllOff() and "settings" or ns.Core:IsEnabled(origin) and origin or firstPage())
 	else
-		origin = current ~= "settings" and current or origin
-		Window.Show("settings")
+		origin = not EXTRAS[current] and current or origin
+		Window.Show(key)
 	end
+end
+
+function Window.ToggleSettings()
+	toggleExtra("settings")
+end
+
+function Window.ToggleHelp()
+	toggleExtra("help")
 end

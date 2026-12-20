@@ -3,7 +3,7 @@ local L = ns.L
 
 -- Views and settings. Pages live in UI/Window.lua; EllesmereUI holds only the settings.
 -- page.build(parent) -> view: view.SetFilter(f), view.Refresh(), optional view.Focus().
--- spec.settings = rows for the Settings page, as UI.SettingGroups has them.
+-- spec.settings = rows for the Settings page, as UI.SettingGroups has them; spec.help = those for Help, as UI.HelpGroups.
 local UI = { ICON = "Interface\\AddOns\\YourGuild\\Icon.tga" } -- same as the TOC IconTexture
 ns.UI = UI
 

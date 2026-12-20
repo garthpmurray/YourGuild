@@ -1,0 +1,124 @@
+local _, ns = ...
+-- The Help page: how to do what the addon can, a group per feature.
+local L = ns.L
+local UI = ns.UI
+
+local Help = {}
+UI.Help = Help
+
+local function canSearch()
+	for _, m in ipairs(ns.Core:Modules()) do
+		if m.spec.search and ns.Core:IsEnabled(m.name) then
+			return true
+		end
+	end
+	return false
+end
+
+-- { icon, what you want to do, how }, with the words you press or type in {}. A row with when = a function shows only
+-- while that returns true.
+local I = "Interface\\Icons\\"
+local GENERAL = {
+	{ UI.ICON, L.HELP_OPEN, L.HELP_OPEN_HOW },
+	{ I .. "INV_Misc_Map_01", L.HELP_MINIMAP, L.HELP_MINIMAP_HOW },
+	{ I .. "INV_Misc_Spyglass_02", L.HELP_FIND, L.HELP_FIND_HOW, when = canSearch },
+	{ I .. "Spell_Holy_PrayerOfFortitude", L.HELP_USERS, L.HELP_USERS_HOW },
+	{ I .. "INV_Misc_Gear_01", L.HELP_SETTINGS, L.HELP_SETTINGS_HOW },
+}
+
+-- Words in {} in gold, and the rest of the line grey again: |r has left it gold.
+function Help.Format(text)
+	return (text:gsub("{(.-)}", "|cffffd100%1|cffb3b3b3"))
+end
+
+-- The groups this player should see, in order: { title, column = 1 or 2, rows }. A feature gives its own as spec.help =
+-- { column, rows }; rows with officers = true go in a last group, which only officers get.
+function UI.HelpGroups()
+	local officers = { title = L.HELP_OFFICERS, column = 2, rows = {} }
+	local function shown(rows)
+		local out = {}
+		for _, row in ipairs(rows) do
+			if not row.when or row.when() then
+				table.insert(row.officers and officers.rows or out, row)
+			end
+		end
+		return out
+	end
+	local groups = { { title = L.HELP_GENERAL, column = 1, rows = shown(GENERAL) } }
+	for _, m in ipairs(ns.Core:Modules()) do
+		local help = m.spec.help
+		if help and ns.Core:IsEnabled(m.name) then
+			groups[#groups + 1] = { title = m.spec.page.title, column = help.column, rows = shown(help.rows) }
+		end
+	end
+	if #officers.rows > 0 and ns.Crafters.IsOfficer(UnitGUID("player")) then
+		groups[#groups + 1] = officers
+	end
+	return groups
+end
+
+local HEADING_H, ROW_H, ICON_SIZE = 32, 42, 30
+local LEFT = { 16, 29 } -- where each column starts in its half; the scroll bar puts the halves left of the middle
+local STEP = 2 * ROW_H -- how far the wheel moves the page
+
+local function makeRow(parent)
+	local W = UI.Widgets
+	local row = CreateFrame("Frame", nil, parent)
+	row:SetHeight(ROW_H)
+	row.icon = W.makeIcon(row)
+	row.icon:SetSize(ICON_SIZE, ICON_SIZE)
+	row.icon:ClearAllPoints()
+	row.icon:SetPoint("TOPLEFT", 0, -4)
+	row.title = W.makeText(row, "GameFontHighlight", 1, 1, 1)
+	row.title:SetPoint("TOPLEFT", row.icon, "TOPRIGHT", 10, -1)
+	row.how = W.makeText(row, "GameFontHighlightSmall", 0.7, 0.7, 0.7)
+	row.how:SetPoint("BOTTOMLEFT", row.icon, "BOTTOMRIGHT", 10, 1)
+	row.how:SetPoint("BOTTOMRIGHT", row, "BOTTOMRIGHT", 0, ROW_H - ICON_SIZE - 3) -- level with its left end
+	return row
+end
+
+-- Fills the container and returns what draws the page, to call each time it is shown: who is an officer and which
+-- features are on can change in between.
+function Help.Build(container)
+	local panel = UI.Widgets.makePanel(container)
+	panel:SetAllPoints()
+	local scroll, parent = UI.ScrollFrame(panel, STEP)
+	scroll:SetPoint("TOPLEFT", 4, -4)
+	scroll:SetPoint("BOTTOMRIGHT", -4 - UI.ScrollBarRoom(), 4)
+	scroll:HookScript("OnSizeChanged", function(_, width)
+		parent:SetWidth(width)
+	end)
+	local headings, rows = {}, {}
+	local function place(item, column, y)
+		item:ClearAllPoints()
+		item:SetPoint("TOPLEFT", parent, column == 1 and "TOPLEFT" or "TOP", LEFT[column], -y)
+		item:SetPoint("TOPRIGHT", parent, column == 1 and "TOP" or "TOPRIGHT", -8, -y)
+		item:Show()
+	end
+	return function()
+		for _, list in ipairs({ headings, rows }) do
+			for _, item in ipairs(list) do
+				item:Hide()
+			end
+		end
+		local heights, used = { 2, 2 }, 0
+		for i, group in ipairs(UI.HelpGroups()) do
+			local column = group.column
+			headings[i] = headings[i] or UI.Widgets.makeText(parent, "GameFontNormalSmall", 1, 0.82, 0)
+			headings[i]:SetText(group.title)
+			place(headings[i], column, heights[column] + 14)
+			heights[column] = heights[column] + HEADING_H
+			for _, line in ipairs(group.rows) do
+				used = used + 1
+				local row = rows[used] or makeRow(parent)
+				rows[used] = row
+				row.icon:SetTexture(line[1])
+				row.title:SetText(line[2])
+				row.how:SetText(Help.Format(line[3]))
+				place(row, column, heights[column])
+				heights[column] = heights[column] + ROW_H
+			end
+		end
+		parent:SetHeight(math.max(heights[1], heights[2]))
+	end
+end
