@@ -141,6 +141,20 @@ class Collect(unittest.TestCase):
             _, recipes = collect(recording, [extra_row(kind="vendor", name="Nina"), extra_row(kind="world")])
             self.assertEqual(set(recipes[100]), {"item", kind})
 
+    def test_extra_trainer_fills_a_missing_side(self) -> None:
+        recording = {
+            "trainers": {"trainers": {"1": {"services": {"200": {}}}}},
+            "npcs": {"npcs": {"1": {"side": "Horde"}}},
+        }
+        rows = [
+            extra_row(kind="trainer", name="Narj", map="1417", side="Alliance"),
+            extra_row(kind="trainer", name="Slagg", map="1417", side="Horde"),
+            extra_row(kind="vendor", name="Nina", side="Alliance"),
+        ]
+        places, recipes = collect(recording, rows)
+        self.assertEqual([places[i - 1] for i in recipes[100]["trainers"]], [("", 0, "Horde"), ("Narj", 1417, "Alliance")])
+        self.assertNotIn("vendors", recipes[100])
+
     def test_extra_beats_a_drop_seen_once(self) -> None:
         places, recipes = collect(loot(npc_5=1), [extra_row(kind="drop", name="Gnash")])
         self.assertEqual(places[recipes[100]["drop"] - 1], ("Gnash", 0, ""))

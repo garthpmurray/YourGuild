@@ -182,6 +182,10 @@ def collect(
             "once": best is not None and dropped[best] == 1,
         }
 
+    def missing(trainers: list[Place], side: str) -> bool:
+        """A recipe's trainers lack this side; one of no recorded side is shown to both."""
+        return bool(side) and bool(trainers) and all(where[2] not in ("", side) for where in trainers)
+
     recorded = {
         recipe
         for recipe, source in found.items()
@@ -194,6 +198,8 @@ def collect(
         if recipe not in known or kind not in ("trainer", "vendor", "quest", "drop", "world", "profession"):
             sys.exit(f"{EXTRA.name}, line {line}: unknown recipe or kind: {row['recipe']}, {kind}")
         if recipe in recorded:
+            if kind == "trainer" and missing(found[recipe]["trainers"], row["side"]):
+                found[recipe]["trainers"].append((row["name"], int(row["map"] or 0), row["side"]))
             continue
         if recipe not in replaced:
             replaced.add(recipe)
