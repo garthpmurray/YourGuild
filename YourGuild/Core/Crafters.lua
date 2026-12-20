@@ -4,12 +4,14 @@ local _, ns = ...
 -- as the core domain "crafters": { c = { [skillLine] = { [guid] = { on = bool, at = server time } } } }.
 -- Each officer's record holds every choice they know of, not only their own: a record goes when its owner leaves the
 -- guild, and the choices in it should not. Undoing one is a choice too (on = false), so an older copy can't bring it back.
+-- Who made a choice goes apart, as "crby": { b = { [skillLine] = { [guid] = at } } }, the choices an officer made themselves.
+-- Versions before it refuse anything extra in "crafters", and ignore a domain they don't know.
 local Crafters = {}
 ns.Crafters = Crafters
 local L = ns.L
 local num = ns.Domains.prof.num
 
-local NAME = "crafters"
+local NAME, BY = "crafters", "crby"
 local OFFICER_FLAG = 22 -- "officer" among a rank's permissions: the checkbox's id in Blizzard_GuildControlUI.xml
 local MAX_CHOICES, MAX_GUID = 200, 40 -- per record
 local FUTURE = 600 -- a choice made further ahead of our clock than this is ignored, or it could never be undone
@@ -159,6 +161,89 @@ function Crafters.Names(guid)
 	return joined(lines)
 end
 
+-- The choices this character made: { [skillLine] = { [guid] = at } }.
+local function madeBy(me)
+	local db = ns.Core:ModuleDB(NAME)
+	db.mine = db.mine or {}
+	db.mine[me] = db.mine[me] or {}
+	return db.mine[me]
+end
+
+local function validBy(data)
+	if type(data) ~= "table" or type(data.b) ~= "table" or next(data, next(data)) ~= nil then
+		return false -- b and nothing else
+	end
+	local n = 0
+	for line, guids in pairs(data.b) do
+		if not num(line) or type(guids) ~= "table" or next(guids) == nil then
+			return false
+		end
+		for guid, at in pairs(guids) do
+			n = n + 1
+			if n > MAX_CHOICES or type(guid) ~= "string" or #guid > MAX_GUID or not num(at) then
+				return false
+			end
+		end
+	end
+	return true
+end
+
+-- Our "crby" record: the choices we made that are still the newest. Older ones are forgotten.
+local function collectBy()
+	local me = UnitGUID("player")
+	if not Crafters.IsOfficer(me) then
+		return nil
+	end
+	local out, n = {}, 0
+	for line, guids in pairs(madeBy(me)) do
+		for guid, at in pairs(guids) do
+			local c = (current()[line] or {})[guid]
+			if c and c.at == at and n < MAX_CHOICES then
+				n = n + 1
+				out[line] = out[line] or {}
+				out[line][guid] = at
+			else
+				guids[guid] = nil
+			end
+		end
+	end
+	return n > 0 and { b = out } or nil
+end
+
+-- Every choice we know of, oldest first: { guid, line, prof, on, at, by }, by = the officer who made it, if they said.
+function Crafters.History()
+	local made = {}
+	for owner, rec in pairs(ns.DB.Store(BY) or {}) do
+		if Crafters.IsOfficer(owner) and type(rec) == "table" and validBy(rec.data) then
+			for line, guids in pairs(rec.data.b) do
+				for guid, at in pairs(guids) do
+					made[line .. guid .. at] = owner
+				end
+			end
+		end
+	end
+	local out = {}
+	for line, guids in pairs(current()) do
+		for guid, c in pairs(guids) do
+			out[#out + 1] = {
+				guid = guid,
+				line = line,
+				prof = profName(line),
+				on = c.on,
+				at = c.at,
+				by = made[line .. guid .. c.at],
+			}
+		end
+	end
+	table.sort(out, function(a, b)
+		if a.at ~= b.at then
+			return a.at < b.at
+		end
+		return a.guid < b.guid
+	end)
+	return out
+end
+
 -- Saves which of the choices about the character we are on it knows of: { [skillLine] = at }.
 local function markTold(me, line, at)
 	local told = ns.Core:ModuleDB(NAME).told
@@ -186,6 +271,7 @@ end
 local function update()
 	choices = nil
 	ns.SyncWiring.Refresh(NAME)
+	ns.SyncWiring.Refresh(BY)
 	notice()
 end
 
@@ -210,6 +296,9 @@ function Crafters.Set(guid, skillLine, on)
 	local old = all[skillLine][guid]
 	at = old and math.max(at, old.at + 1) or at
 	all[skillLine][guid] = { on = on, at = at }
+	local made = madeBy(me)
+	made[skillLine] = made[skillLine] or {}
+	made[skillLine][guid] = at
 	if guid == me then
 		markTold(me, skillLine, at)
 	end
@@ -284,4 +373,9 @@ ns.Core:RegisterModule(NAME, {
 		validate = validate,
 		trusts = Crafters.IsOfficer, -- or any member could pass on a made-up record as the guild master's
 	},
+})
+
+ns.Core:RegisterModule(BY, {
+	core = true,
+	sync = { domain = BY, collect = collectBy, apply = fire, validate = validBy, trusts = Crafters.IsOfficer },
 })

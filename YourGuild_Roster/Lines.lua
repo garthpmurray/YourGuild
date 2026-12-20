@@ -160,6 +160,7 @@ function Lines.Side()
 		end
 	end
 	table.sort(order)
+	local new = ns.Members.Log.New()
 	local out = {
 		{ key = "all", text = L.EVERYONE, count = total },
 		{ key = "online", text = L.ONLINE_NOW, count = online },
@@ -170,28 +171,143 @@ function Lines.Side()
 	for _, i in ipairs(order) do
 		out[#out + 1] = ranks[i]
 	end
-	out[#out + 1] = { text = L.CHANGES }
-	out[#out + 1] = { key = "history", text = L.HISTORY }
+	out[#out + 1] = { key = "log", text = L.GUILD_LOG, count = new > 0 and new or nil, new = true, pinned = true }
 	return out
 end
 
-function Lines.History()
-	local out, now = {}, GetServerTime()
-	for i, entry in ipairs(ns.Members.Log.Entries()) do
-		out[i] = {
-			kind = "event",
-			entry = entry,
-			ago = L.AGO_FMT:format(ns.Age(now - entry.at)),
-			welcome = entry.kind == "joined"
-				and now - entry.at < WELCOME_DAYS * 86400
-				and ns.Roster.Get(entry.guid) ~= nil
-				and entry.guid ~= UnitGUID("player"),
-		}
+-- "Dec 9", or "no data" when it may have been earlier, and what the tooltip adds: how long ago and about when, or why
+-- that isn't known.
+local function when(at, sure)
+	local now = GetServerTime()
+	local today = date("%Y%j", at) == date("%Y%j", now)
+	local day = today and L.TODAY or tostring(date("%b %d", at)):gsub(" 0", " ")
+	local ago = L.AGO_FMT:format(ns.Age(now - at))
+	if not sure then
+		return L.NO_DATA, { L.AGO_OR_MORE_FMT:format(ago), L.NOT_SURE }
 	end
-	if #out == 0 then
-		out[1] = { kind = "note", text = IsInGuild() and L.NO_HISTORY or L.NO_GUILD }
+	local clock = GameTime_GetFormattedTime(tonumber(date("%H", at)), tonumber(date("%M", at)), true)
+	return day, { L.AGO_ABOUT_FMT:format(ago, clock) }
+end
+
+-- What both history lists show of a change: here = they are in the guild and this isn't them leaving it.
+local function eventLine(entry, text, sure, gone)
+	local m = not gone and ns.Roster.Get(entry.guid) or nil
+	local day, tip = when(entry.at, sure)
+	return {
+		kind = "event",
+		entry = entry,
+		text = text,
+		level = m and m.level or entry.level or "-",
+		date = day,
+		unsure = not sure or nil,
+		tip = tip,
+		here = m ~= nil,
+	}
+end
+
+-- lines are newest first. A note instead when there are none.
+local function orNote(lines, query, none)
+	if #lines == 0 then
+		lines[1] = { kind = "note", text = not IsInGuild() and L.NO_GUILD or query ~= "" and L.NO_MEMBER or none }
+	end
+	return lines
+end
+
+local EVENTS = {
+	invite = L.INVITED,
+	promote = L.PROMOTED_FMT,
+	demote = L.DEMOTED_FMT,
+	crafter = L.MADE_CRAFTER_FMT,
+	uncrafter = L.UNMADE_CRAFTER_FMT,
+}
+local NEAR = 2 * 3600 -- the game's log gives whole hours
+
+-- For officers: who did it, from the game's log, newest first. A join's is the newest invite before it, not yet taken.
+local function doer(events, used, kind, name, at)
+	for _, e in ipairs(events) do
+		if not used[e] and e.kind == kind and e.name == name and e.at <= at + NEAR then
+			used[e] = true
+			return e.by
+		end
+	end
+end
+
+-- For officers: what the game's log and guild crafter choices hold besides who joined and left, as lines.
+local function officerLines(events, used, entries)
+	local people, out = {}, {} -- people: what we know of a name, as the game's log has nothing else
+	for i = #entries, 1, -1 do
+		people[entries[i].name] = entries[i].level and entries[i] or people[entries[i].name]
+	end
+	for guid, m in ns.Roster.All() do
+		people[m.name] = { guid = guid, class = m.class, level = m.level }
+	end
+	for _, e in ipairs(events) do
+		if EVENTS[e.kind] and not used[e] then
+			local who = people[e.name] or {}
+			local text = EVENTS[e.kind]:format(e.rank or "?")
+			local entry = { name = e.name, guid = who.guid, class = who.class, level = who.level, at = e.at }
+			local line = eventLine(entry, text, true, false)
+			line.by = e.by
+			table.insert(line.tip, 1, text) -- too long for the column when a player's details are open
+			out[#out + 1] = line
+		end
 	end
 	return out
+end
+
+-- The guild's log, newest first. Everyone sees who joined and who left; officers also see invites, promotions and guild
+-- crafter choices, and who did each.
+function Lines.GuildLog(query)
+	query = strtrim(query or ""):lower()
+	local officer = ns.Crafters.IsOfficer(UnitGUID("player"))
+	local entries, now = ns.Members.Log.Entries(), GetServerTime()
+	local events, used = officer and ns.Members.Log.Events() or {}, {}
+	local left = {} -- who had left before, going from the oldest up
+	local back = {}
+	for i = #entries, 1, -1 do
+		local entry = entries[i]
+		back[entry] = entry.kind == "joined" and left[entry.name]
+		left[entry.name] = entry.kind == "left"
+	end
+	local all, seen = {}, {}
+	for _, entry in ipairs(entries) do
+		local joined = entry.kind == "joined"
+		local text = joined and (back[entry] and L.CAME_BACK or L.JOINED) or entry.removed and L.REMOVED or L.LEFT
+		local line = eventLine(entry, text, entry.sure, not joined)
+		line.welcome = line.here
+			and not seen[entry.name]
+			and now - entry.at < WELCOME_DAYS * 86400
+			and entry.guid ~= UnitGUID("player")
+		if line.here then
+			local _, main = family(entry.guid)
+			line.of = main ~= entry.guid and ns.Roster.Get(main).name or nil
+		end
+		if officer and (joined or entry.removed) then
+			line.by = doer(events, used, joined and "invite" or "remove", entry.name, entry.at)
+		end
+		seen[entry.name] = true
+		all[#all + 1] = line
+	end
+	for _, line in ipairs(officer and officerLines(events, used, entries) or {}) do
+		all[#all + 1] = line
+	end
+	local order = {}
+	for i, line in ipairs(all) do
+		order[line] = i
+	end
+	table.sort(all, function(a, b)
+		if a.entry.at ~= b.entry.at then
+			return a.entry.at > b.entry.at
+		end
+		return order[a] < order[b]
+	end)
+	local out = {}
+	for _, line in ipairs(all) do
+		if (line.entry.name .. "\n" .. line.text .. "\n" .. (line.by or "")):lower():find(query, 1, true) then
+			out[#out + 1] = line
+		end
+	end
+	return orNote(out, query, L.NO_HISTORY)
 end
 
 -- Where someone is, or how long ago they were.

@@ -61,6 +61,8 @@ The CurseForge app does it for you. By hand: quit the game, delete the old `Your
 | See if a crafter's cooldown is over | Pick the recipe and look under **Made by**: it says **ready**, or how long until then. It shows once the addon has seen their recipe on cooldown |
 | See profession levels | Click a player in the roster for theirs, with what their other characters can craft below. Levels are known for characters that have used the addon |
 | See who has the addon | Click a player in the roster: this addon's icon shows in their details if they've used it. `/yg users` gives the number of players |
+| See who joined and left | **Guild log** in the roster, with levels and dates. Hold the mouse over a line for the time |
+| See who invited, promoted or removed someone (officers) | **Guild log** in the roster: officers also see invites, promotions and guild crafter changes, and who made each |
 | Choose your main | Click your character in the roster, then **Make main** |
 | Change settings | The gear in the window's corner |
 
