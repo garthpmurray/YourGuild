@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.0.0
+
+- Recipes no longer send you to the other faction's trainer when your own side has one.
+
 ## 0.10.0
 
 - The recipe details say where a recipe comes from, for most recipes. A button gives you any recipe's Wowhead link to copy.

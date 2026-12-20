@@ -6,9 +6,9 @@ usage: scripts/build-sources.py <build>      e.g. 1.60.1.71346
 Run it after a game patch, or for newer recordings. Recipes and the items that teach them come from the game's tables, read
 from wago.tools. Who trains, sells, drops or rewards them comes from what players recorded, published by Efficient Games
 (CC BY 4.0). scripts/sources-extra.csv holds sources added by hand, most from Warcraft Wiki. Its rows count only for a recipe
-with nothing recorded, or just a drop seen once. Its kind is trainer, vendor, quest, drop, world (a world drop: it has no name
-or place) or profession, where map holds the skill line. A row without a name says only the kind. Its note says where we
-learned it.
+with nothing recorded, or just a drop seen once. A trainer or vendor row also counts when only the other side's are recorded.
+Its kind is trainer, vendor, quest, drop, world (a world drop: it has no name or place) or profession, where map holds the
+skill line. A row without a name says only the kind. Its note says where we learned it.
 """
 
 import collections
@@ -187,6 +187,14 @@ def collect(
         for recipe, source in found.items()
         if any(source[kind] for kind in ("line", "trainers", "vendors", "quests")) or (source["drop"] and not source["once"])
     }
+    # The side with no trainer, or no vendor, where only the other side's are recorded. One of no recorded side is shown to both.
+    missing = {
+        (recipe, kind, side)
+        for recipe in recorded
+        for kind in ("trainer", "vendor")
+        for side, other in (("Alliance", "Horde"), ("Horde", "Alliance"))
+        if {where[2] for where in found[recipe][kind + "s"]} == {other}
+    }
     replaced: set[int] = set()
     for line, row in enumerate(extra, start=2):  # line 1 is the heading
         recipe = int(row["recipe"]) if row["recipe"].isdigit() else 0
@@ -194,6 +202,8 @@ def collect(
         if recipe not in known or kind not in ("trainer", "vendor", "quest", "drop", "world", "profession"):
             sys.exit(f"{EXTRA.name}, line {line}: unknown recipe or kind: {row['recipe']}, {kind}")
         if recipe in recorded:
+            if (recipe, kind, row["side"]) in missing:
+                found[recipe][kind + "s"].append((row["name"], int(row["map"] or 0), row["side"]))
             continue
         if recipe not in replaced:
             replaced.add(recipe)
