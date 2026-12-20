@@ -415,8 +415,23 @@ check(view.panel.frame:IsShown() and twice[1].selected:IsShown(), "their other r
 check(not twice[2].selected:IsShown(), "instead of closing the details")
 twice[1].__scripts.OnMouseDown(twice[1], "LeftButton")
 check(not view.panel.frame:IsShown(), "clicking it again closes them")
+local asked = 0
+helpers.fake(env, "QueryGuildEventLog", function()
+	asked = asked + 1
+end)
+local page = view.panel.frame:GetParent()
+page.__scripts.OnShow(page)
+check(asked == 1, "opening the window on the log asks the game for what is new")
+twice[1].__scripts.OnMouseDown(twice[1], "LeftButton")
 ns.Crafters.Set(guid, 185, false)
 view.SetFilter({ show = "all" })
+for _, r in ipairs(view.members.rows) do
+	if r:IsShown() and r.line.guid == guid then
+		click(r, "LeftButton")
+		break
+	end
+end
+check(not view.panel.frame:IsShown(), "details opened from the log close with one click in the list")
 ns.Crafters.Set(guid, 197, false)
 check(marked() == "", "and undoing it takes it away")
 

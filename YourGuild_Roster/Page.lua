@@ -335,7 +335,7 @@ function Page.build(parent)
 
 	local function pick(line)
 		local guid, key = line.guid or (line.entry and line.entry.guid) or "", rowKey(line)
-		local again = guid == state.guid and key == state.row -- a second click on the same row closes it
+		local again = guid == state.guid and (not key or key == state.row) -- a second click on the same row closes it
 		state.guid = ns.Roster.Get(guid) and not again and guid or nil
 		state.row = state.guid and key or nil
 		render()
@@ -459,6 +459,7 @@ function Page.build(parent)
 		end)
 	end)
 	parent:HookScript("OnShow", function()
+		choose(state.show)
 		render()
 	end)
 

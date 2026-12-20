@@ -436,6 +436,89 @@ return {
 		t.eq(said(M.Lines.GuildLog()), "Bo Left 33", "and stays one line, with the level")
 	end,
 
+	test_found_late_while_watching = function(t)
+		local M, env = boot(t)
+		env.members = { A = member("Ann"), B = member("Bo", false, 33) }
+		M.Log.Update()
+		event(env, 5, "quit", "Bo")
+		env.members = { A = member("Ann") }
+		M.Log.Update()
+		M.Log.Read()
+		t.eq(said(M.Lines.GuildLog()), "Bo Left 33", "a read that came hours later is the same change")
+		t.eq(M.Log.Entries()[1].at, env.now - 5 * 3600, "at its real time")
+	end,
+
+	test_old_game_log_is_not_new = function(t)
+		local M, env = boot(t)
+		env.members = { A = member("Ann"), B = member("Bo") }
+		M.Log.Update()
+		event(env, 1, "join", "Bo")
+		M.Log.Read()
+		t.eq(#M.Log.Entries(), 1)
+		env.now = env.now + 60 * 86400 - 1800
+		M.Log.Update()
+		M.Log.Read()
+		t.eq(#M.Log.Entries(), 0, "what just went after 60 days doesn't come back")
+		t.eq(M.Log.New(), 0, "or count as new")
+	end,
+
+	test_same_hour = function(t)
+		local M, env = boot(t)
+		env.officer = true
+		env.members = { A = member("Ann"), C = member("Cy", true, 8) }
+		M.Log.Update()
+		event(env, 5, "join", "Cy")
+		event(env, 5, "promote", "Ann", "Cy", "Veteran")
+		M.Log.Read()
+		t.eq(
+			said(M.Lines.GuildLog()),
+			"Cy Promoted to Veteran 8 by Ann; Cy Joined 8",
+			"joining comes before a promotion"
+		)
+	end,
+
+	test_back_without_an_invite = function(t)
+		local M, env = boot(t)
+		env.officer = true
+		env.members = { A = member("Ann"), C = member("Cy", true, 8) }
+		M.Log.Update()
+		event(env, 90, "invite", "Ann", "Cy")
+		event(env, 89, "join", "Cy")
+		event(env, 60, "quit", "Cy")
+		event(env, 30, "join", "Cy")
+		M.Log.Read()
+		t.eq(
+			said(M.Lines.GuildLog()),
+			"Cy Came Back 8; Cy Left -; Cy Joined 8 by Ann",
+			"an invite from before they left isn't why they came back"
+		)
+	end,
+
+	test_officer_months_later = function(t)
+		local M, env = boot(t)
+		env.members = { A = member("Ann"), B = member("Bo", false, 20) }
+		M.Log.Update()
+		env.members = { A = member("Ann") }
+		M.Log.Update()
+		env.now = env.now + 35 * 86400
+		event(env, 34 * 24, "remove", "Ann", "Bo") -- the game's months are rough
+		env.officer = true
+		M.Log.Read()
+		t.eq(said(M.Lines.GuildLog()), "Bo Removed 20 by Ann", "who did it is found a month later too")
+	end,
+
+	test_renamed_guild_crafter = function(t)
+		local M, env = boot(t)
+		env.officer = true
+		env.members = { A = member("Ann"), C = member("Cy", true, 8) }
+		M.Log.Update()
+		env.choices = { { guid = "C", line = 197, prof = "Tailoring", on = true, at = env.now, by = "A" } }
+		M.Log.Crafters()
+		env.members.C = member("Cy Marsh", true, 8)
+		M.Log.Crafters()
+		t.eq(said(M.Lines.GuildLog()), "Cy Marsh Made Guild Crafter (Tailoring) 8 by Ann", "one choice, one line")
+	end,
+
 	test_no_game_log = function(t)
 		local M, env = boot(t)
 		M.Log.Read()

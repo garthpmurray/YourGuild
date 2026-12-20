@@ -147,6 +147,15 @@ return {
 		t.eq(history(C), "M1 Tailoring on O1; M2 Alchemy off O1", "undoing one is a choice too")
 	end,
 
+	test_who_chose_on_another_computer = function(t)
+		local C, env = boot(t, "O1", guild())
+		env.receive("O2", choice(171, "M2", true, 900))
+		env.receiveBy("O1", { b = { [171] = { M2 = 900 } } }) -- our own record, back from a guildmate
+		C.Set("M1", 197, true)
+		t.eq(env.by.O1.data.b[197].M1, 1000)
+		t.eq((env.by.O1.data.b[171] or {}).M2, 900, "a new choice keeps those made elsewhere")
+	end,
+
 	test_validate_who_chose = function(t)
 		local _, env = boot(t, "M1", guild())
 		local ok = env.specs.crby.sync.validate

@@ -13,6 +13,7 @@ local MASS_READS = 5 -- reads in a row before most of the guild being gone is be
 Log.KEEP_DAYS = KEEP_DAYS
 
 local HOUR, DAY = 3600, 86400
+local READ_DAYS = KEEP_DAYS - 3 -- of the game's log, whose months are rough: or what we just dropped would come back as new
 local KINDS = { join = "joined", quit = "left", remove = "left" } -- the game's words for what this list shows
 
 local missed, missedKey = {}, nil
@@ -21,7 +22,7 @@ local seenKey -- the guild whose first read this session is done: changes found 
 -- { known = { [guid] = { name, class, level } }, log = { entry }, events = { event }, filled, looked }, both oldest first.
 -- entry = { kind = "joined" | "left", guid, name, class, level, at, sure, found, removed, unseen }: sure = it happened at
 -- that time, not just before it; found = when we noticed; unseen = only the game's log has told of it, the roster hasn't.
--- event = { kind = the game's word, name, by, rank, at }, for officers.
+-- event = { kind = the game's word, name, by, rank, at }, for officers; a guild crafter choice has guid and line too.
 local function guild()
 	local key = ns.DB.GuildKey()
 	local guilds = ns.Core:ModuleDB(NAME).guilds
@@ -153,7 +154,7 @@ local function gameLog(now)
 		local alone = kind == "join" or kind == "quit" -- the others are done by the first to the second
 		local name = alone and who or not alone and whom or nil
 		local at = now - ((years or 0) * 365 + (months or 0) * 30 + (days or 0)) * DAY - (hours or 0) * HOUR
-		if kind and name and now - at <= KEEP_DAYS * DAY then
+		if kind and name and now - at <= READ_DAYS * DAY then
 			local ranked = kind == "promote" or kind == "demote"
 			out[#out + 1] =
 				{ kind = kind, name = name, by = not alone and who or nil, rank = ranked and rank or nil, at = at }
@@ -162,12 +163,29 @@ local function gameLog(now)
 	return out
 end
 
--- Whether two times can be the same event's, read at different moments. Months are too rough for hours.
+-- How far apart two times of the same event can be, read at different moments. Months are too rough for hours.
+function Log.Slack(at, now)
+	return now - at > 28 * DAY and 3 * DAY or 2 * HOUR
+end
+
 local function near(a, b, now)
-	return math.abs(a - b) <= (now - a > 28 * DAY and 3 * DAY or 2 * HOUR)
+	return math.abs(a - b) <= Log.Slack(a, now)
 end
 
 local OURS = { crafter = true, uncrafter = true } -- events of our own, with exact times
+
+-- Whether an event is one we have. Ours are known by who and which profession: the names of both can change.
+local function same(old, e, now)
+	if old.kind ~= e.kind then
+		return false
+	elseif OURS[e.kind] then
+		return old.at == e.at and old.guid == e.guid and old.line == e.line
+	end
+	return old.name == e.name
+		and old.rank == e.rank
+		and (old.by == e.by or not old.by or not e.by)
+		and near(old.at, e.at, now)
+end
 
 -- For officers: everything, as the game forgets all but the last 100. Who did it may come later, or be forgotten.
 local function keepEvents(g, events, now)
@@ -176,20 +194,14 @@ local function keepEvents(g, events, now)
 	for _, e in ipairs(events) do
 		local have
 		for _, old in ipairs(g.events) do
-			if
-				not used[old]
-				and old.kind == e.kind
-				and old.name == e.name
-				and (old.by == e.by or not old.by or not e.by)
-				and old.rank == e.rank
-				and (OURS[e.kind] and old.at == e.at or not OURS[e.kind] and near(old.at, e.at, now))
-			then
+			if not used[old] and same(old, e, now) then
 				have = old
 				break
 			end
 		end
 		if have then
 			used[have], have.by = true, have.by or e.by
+			have.name, have.rank = e.name, e.rank
 		else
 			new[#new + 1] = e
 		end
@@ -209,12 +221,13 @@ function Log.Read()
 	for guid, m in ns.Roster.All() do
 		guids[m.name] = guid
 	end
-	for i = #events, 1, -1 do -- newest first: an entry without a sure time is the last thing that happened before it
+	-- Newest first: an entry is the last thing that happened before we noticed, which can be hours later even while we watch.
+	for i = #events, 1, -1 do
 		local e = events[i]
 		local kind, match = KINDS[e.kind], nil
 		for _, entry in ipairs(kind and g.log or {}) do
 			if not match and not used[entry] and entry.kind == kind and entry.name == e.name then
-				local fits = near(entry.at, e.at, now) or (not entry.sure and e.at <= entry.at)
+				local fits = near(entry.at, e.at, now) or e.at <= entry.at
 				match = fits and entry or nil
 			end
 		end
@@ -227,7 +240,7 @@ function Log.Read()
 		end
 		if match then
 			used[match] = true
-			if not match.sure then
+			if not match.sure or not near(match.at, e.at, now) then
 				match.at, match.sure = e.at, true
 			end
 			match.removed = match.removed or e.kind == "remove" or nil
@@ -258,7 +271,9 @@ function Log.Crafters()
 	for _, c in ipairs(ns.Crafters.History()) do
 		if nameOf(c.guid) then
 			local kind = c.on and "crafter" or "uncrafter"
-			events[#events + 1] = { kind = kind, name = nameOf(c.guid), by = nameOf(c.by), rank = c.prof, at = c.at }
+			local e = { kind = kind, name = nameOf(c.guid), by = nameOf(c.by), rank = c.prof, at = c.at }
+			e.guid, e.line = c.guid, c.line
+			events[#events + 1] = e
 		end
 	end
 	keepEvents(g, events, GetServerTime())

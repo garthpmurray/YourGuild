@@ -194,8 +194,17 @@ local function collectBy()
 	if not Crafters.IsOfficer(me) then
 		return nil
 	end
+	local mine, own = madeBy(me), (ns.DB.Store(BY) or {})[me]
+	if type(own) == "table" and validBy(own.data) then -- it can hold choices made on another computer
+		for line, guids in pairs(own.data.b) do
+			mine[line] = mine[line] or {}
+			for guid, at in pairs(guids) do
+				mine[line][guid] = math.max(mine[line][guid] or 0, at)
+			end
+		end
+	end
 	local out, n = {}, 0
-	for line, guids in pairs(madeBy(me)) do
+	for line, guids in pairs(mine) do
 		for guid, at in pairs(guids) do
 			local c = (current()[line] or {})[guid]
 			if c and c.at == at and n < MAX_CHOICES then

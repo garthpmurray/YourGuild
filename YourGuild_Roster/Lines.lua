@@ -220,12 +220,14 @@ local EVENTS = {
 	crafter = L.MADE_CRAFTER_FMT,
 	uncrafter = L.UNMADE_CRAFTER_FMT,
 }
-local NEAR = 2 * 3600 -- the game's log gives whole hours
 
 -- For officers: who did it, from the game's log, newest first. A join's is the newest invite before it, not yet taken.
-local function doer(events, used, kind, name, at)
+-- since = when they last joined or left before this: what was done earlier led to that.
+local function doer(events, used, kind, entry, since)
+	local slack = ns.Members.Log.Slack(entry.at, GetServerTime())
 	for _, e in ipairs(events) do
-		if not used[e] and e.kind == kind and e.name == name and e.at <= at + NEAR then
+		local inTime = e.at <= entry.at + slack and e.at >= since - slack
+		if not used[e] and e.kind == kind and e.name == entry.name and inTime then
 			used[e] = true
 			return e.by
 		end
@@ -263,11 +265,12 @@ function Lines.GuildLog(query)
 	local entries, now = ns.Members.Log.Entries(), GetServerTime()
 	local events, used = officer and ns.Members.Log.Events() or {}, {}
 	local left = {} -- who had left before, going from the oldest up
-	local back = {}
+	local back, last, since = {}, {}, {}
 	for i = #entries, 1, -1 do
 		local entry = entries[i]
 		back[entry] = entry.kind == "joined" and left[entry.name]
 		left[entry.name] = entry.kind == "left"
+		since[entry], last[entry.name] = last[entry.name] or 0, entry.at
 	end
 	local all, seen = {}, {}
 	for _, entry in ipairs(entries) do
@@ -283,7 +286,7 @@ function Lines.GuildLog(query)
 			line.of = main ~= entry.guid and ns.Roster.Get(main).name or nil
 		end
 		if officer and (joined or entry.removed) then
-			line.by = doer(events, used, joined and "invite" or "remove", entry.name, entry.at)
+			line.by = doer(events, used, joined and "invite" or "remove", entry, since[entry])
 		end
 		seen[entry.name] = true
 		all[#all + 1] = line
@@ -293,7 +296,7 @@ function Lines.GuildLog(query)
 	end
 	local order = {}
 	for i, line in ipairs(all) do
-		order[line] = i
+		order[line] = line.entry.kind and #all + i or i -- in the same hour, a promotion comes after joining
 	end
 	table.sort(all, function(a, b)
 		if a.entry.at ~= b.entry.at then
