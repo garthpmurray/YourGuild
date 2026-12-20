@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.0.0
+## 0.13.0
 
 - A **?** beside the gear opens Help: how to do everything the addon can, in one page.
 
