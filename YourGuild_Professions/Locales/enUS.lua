@@ -53,4 +53,15 @@ ns.L = setmetatable({
 	MORE_FMT = "and %d more",
 	ALT_CLICK = "Alt-click to see and whisper crafters",
 	TOOLTIP_SETTING = "Show crafters in item and enchant tooltips",
+	-- Help: what you want to do, then how. {} is around the words you press or type.
+	HELP_WHO = "See who can make an item",
+	HELP_WHO_HOW = "{Hold the mouse} over it, or {Alt-click} it",
+	HELP_REAGENT = "See how a reagent is made",
+	HELP_REAGENT_HOW = "{Click} it in a recipe. {Back} returns you",
+	HELP_ASK = "Ask the guild for a craft",
+	HELP_ASK_HOW = "{Ask guild} on a recipe, then press {Enter}",
+	HELP_SOURCE = "See where a recipe comes from",
+	HELP_SOURCE_HOW = "Look under its name. {Wowhead} gives you a link",
+	HELP_SEARCH = "Search from the Professions window",
+	HELP_SEARCH_HOW = "Type in its {search box}, pick with the {arrow keys}, {Enter}",
 }, { __index = YourGuild.L })

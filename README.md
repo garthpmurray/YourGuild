@@ -48,23 +48,26 @@ The CurseForge app does it for you. By hand: quit the game, delete the old `Your
 |---|---|
 | Open or close the window | `/yg`, the minimap icon, the addon menu by the minimap, or the tab on the guild window |
 | Move or hide the minimap icon | Drag it around the edge, or turn it off in the settings |
-| Find who can make something | `/yg` and its name, such as `/yg silk bag` |
-| Search from the game's Professions window | Type in its search box, pick a result with the arrow keys and press Enter. A recipe you know opens ready to craft |
-| See who can make an item or do an enchant | Hold the mouse over it, or Alt-click it |
+| Find who can make something | Search for it on the **Professions** tab, or type `/yg` and its name, such as `/yg silk bag` |
+| Search from the Professions window | Type in the **Who can make…** box we add to the game's window, pick a result with the arrow keys and press Enter. A recipe you know opens ready to craft |
+| See who can make an item | Hold the mouse over it, or Alt-click it. Enchants work too |
 | See how a reagent is made | Click it in a recipe. **Back** returns you |
 | See where a recipe comes from | Pick it and look under its name: who trains, sells or drops it. We have most of them. **Wowhead** gives you a link to copy for any recipe |
 | Ask the guild for a craft | **Ask guild** on a recipe. It fills in the chat box, and you press Enter |
-| Sort the roster | Click a column's heading, again to reverse it, and a third time to undo it |
+| Sort the list | Click a column's heading in the roster, again to reverse it, and a third time to undo it |
 | Find an officer | Look for a crown in the roster: gold for the guild master, silver for officers. It's bright when they're on, with any character |
 | Invite, whisper or promote someone | Right-click them in the roster, or under a recipe they can make |
 | Make someone a guild crafter (officers) | Right-click them in the roster, then **Guild crafter** and the profession. The guild's tabard shows by their name |
 | See if a crafter's cooldown is over | Pick the recipe and look under **Made by**: it says **ready**, or how long until then. It shows once the addon has seen their recipe on cooldown |
 | See profession levels | Click a player in the roster for theirs, with what their other characters can craft below. Levels are known for characters that have used the addon |
 | See who has the addon | Click a player in the roster: this addon's icon shows in their details if they've used it. `/yg users` gives the number of players |
-| See who joined and left | **Guild log** in the roster, with levels and dates. Hold the mouse over a line for the time |
+| See who joined or left | **Guild log** in the roster, with levels and dates. Hold the mouse over a line for the time |
 | See who invited, promoted or removed someone (officers) | **Guild log** in the roster: officers also see invites, promotions and guild crafter changes, and who made each |
 | Choose your main | Click your character in the roster, then **Make main** |
+| Link an alt without the addon | Write `alt of` and the main's name in its guild note, such as `alt of Aldric` |
 | Change settings | The gear in the window's corner |
+
+Most of this is in the game too: click the **?** beside the gear.
 
 ![The Roster, with a player selected](docs/images/roster.png)
 

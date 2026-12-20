@@ -36,6 +36,18 @@ ns.L = setmetatable({
 	GUILD_CRAFTER = "Guild crafter",
 	GUILD_CRAFTER_FMT = "Guild crafter: %s", -- %s: professions
 	CHOSEN_FMT = "Your officers made you a guild crafter: %s",
+	HELP = "Help",
+	HELP_GENERAL = "General",
+	HELP_OFFICERS = "Officers",
+	-- Help: what you want to do, then how. {} is around the words you press or type.
+	HELP_OPEN = "Open or close the window",
+	HELP_OPEN_HOW = "{/yg}, the minimap icon, or the tab on the guild window",
+	HELP_MINIMAP = "Move or hide the minimap icon",
+	HELP_MINIMAP_HOW = "{Drag} it, or turn it off in the {settings}",
+	HELP_FIND = "Find who can make something",
+	HELP_FIND_HOW = "Search for it on the {Professions} tab",
+	HELP_SETTINGS = "Change settings",
+	HELP_SETTINGS_HOW = "The {gear} in this corner",
 	NEWER_VERSION = "A guildmate runs a newer " .. TITLE .. ". Update the addon to keep syncing with them.",
 }, {
 	__index = function(_, key)
