@@ -161,12 +161,70 @@ read()
 check(#toasts == 2 and not prompt:IsShown(), "both can be turned off")
 check(#sent == 2, "and none of it was sent to the guild")
 
+helpers.fake(env, "GameTime_GetFormattedTime", function()
+	return "7:00"
+end)
 ns.UI.Open("roster")
 local view = ns.UI.BuildView("roster")
 check(view.members:Lines()[1].kind == "member", "the page lists members")
-view.SetFilter({ show = "history" })
-check(view.history.frame:IsShown() and not view.members.frame:IsShown(), "the history takes the list's place")
-check(view.history:Lines()[1].entry.name == "Flo Birch", "newest first")
+view.SetFilter({ show = "log" })
+check(view.log.frame:IsShown() and not view.members.frame:IsShown(), "the guild's log takes the list's place")
+check(view.log:Lines()[1].entry.name == "Flo Birch", "newest first")
+local function sideRow(key)
+	for _, line in ipairs(view.side:Lines()) do
+		if line.key == key then
+			return line
+		end
+	end
+end
+check(sideRow("log") == nil and view.pin.line.key == "log", "the guild's log is pinned below the list")
+check(view.pin.line.count == nil, "opening it clears the count of new changes")
+local heading
+for _, r in ipairs(view.side.rows) do
+	if r:IsShown() and r.line.key == nil then
+		heading = r
+	end
+end
+check(heading and heading.section:IsShown() and not heading.name:IsShown(), "a heading is drawn as in Professions")
+check(not view.headers.log.buttons[4]:IsShown(), "a member has no By column")
+local tipped
+helpers.fake(env.GameTooltip, "SetText", function(_, text)
+	tipped = text
+end)
+local top = view.log.rows[1]
+top.__scripts.OnEnter(top)
+check(tipped == "under 1h ago, about 7:00", "the mouse over a change shows how long ago it was")
+local function rowWhere(test)
+	for _, r in ipairs(view.log.rows) do
+		if r:IsShown() and r.line and r.line.entry and test(r.line) then
+			return r
+		end
+	end
+end
+local leaver = rowWhere(function(line)
+	return line.text == "Left"
+end)
+check(leaver and leaver.line.level == 60, "who left, with their last level")
+local gameLog = { { "join", "Nell Moss", nil, nil, 0, 0, 0, 2 }, { "remove", "Bo Reed", "Nell Moss", nil, 0, 0, 0, 1 } }
+helpers.fake(env, "GetNumGuildEvents", function()
+	return #gameLog
+end)
+helpers.fake(env, "GetGuildEventInfo", function(i)
+	return unpack(gameLog[i], 1, 8)
+end)
+fire("GUILD_EVENT_LOG_UPDATE")
+local nell = rowWhere(function(line)
+	return line.entry.name == "Nell Moss" and line.text == "Removed"
+end)
+check(nell ~= nil, "the game's own log adds who came and went unseen")
+check(nell and nell.line.by == nil, "a member isn't told who did it")
+for _, r in ipairs(view.log.rows) do
+	if r:IsShown() and r.line.entry.name == "Nell Moss" then
+		r.__scripts.OnMouseDown(r, "LeftButton")
+		r.__scripts.OnMouseDown(r, "RightButton")
+	end
+end
+check(not view.panel.frame:IsShown(), "a name the roster never had opens nothing")
 view.SetFilter({ show = "all" })
 
 local function click(row, button)
@@ -313,6 +371,67 @@ ns.Crafters.Set(guid, 197, true)
 check(marked() == guid, "an officer's choice puts the tabard beside the name at once")
 check(ns.DB.Store("crafters")[ME].data.c[197][guid].on, "and is saved to be shared")
 check(passOn(), "officers can pass them on")
+view.SetFilter({ show = "log" })
+fire("GUILD_EVENT_LOG_UPDATE")
+check(view.headers.log.buttons[4]:IsShown() and view.pin.selected:IsShown(), "officers see who did what")
+local made = rowWhere(function(line)
+	return line.text:find("^Made Guild Crafter %(") ~= nil
+end)
+check(made and made.line.by == ns.Roster.Get(ME).name, "with the guild crafter just chosen")
+local removed = rowWhere(function(line)
+	return line.text == "Removed"
+end)
+check(removed and removed.line.by == "Bo Reed", "and who did what in the game")
+local quiet = rowWhere(function(line)
+	return line.entry.name == "Nell Moss" and line.text == "Joined"
+end)
+local cell = {}
+for _, key in ipairs({ "by", "level" }) do
+	local fs = quiet.cells[key]
+	fs.SetText = function(_, text)
+		cell[key] = text
+	end
+	fs.SetTextColor = function(_, r)
+		cell[key .. "Color"] = r
+	end
+end
+view.Refresh()
+check(cell.by == "no data" and cell.byColor == 0.5, "a missing name says so, in grey")
+check(cell.level == "-" and cell.levelColor == 0.5, "and so does a missing level")
+quiet.cells.by.SetText, quiet.cells.level.SetText = nil, nil
+ns.Crafters.Set(guid, 185, true)
+local twice = {}
+for _, r in ipairs(view.log.rows) do
+	if r:IsShown() and r.line.entry and r.line.entry.guid == guid then
+		twice[#twice + 1] = r
+	end
+end
+check(#twice >= 2, "a player with two rows in the log")
+twice[2].__scripts.OnMouseDown(twice[2], "LeftButton")
+check(view.panel.frame:IsShown() and view.panel.guid == guid, "clicking one opens their details")
+check(twice[2].selected:IsShown() and not twice[1].selected:IsShown(), "and marks only the row clicked")
+twice[1].__scripts.OnMouseDown(twice[1], "LeftButton")
+check(view.panel.frame:IsShown() and twice[1].selected:IsShown(), "their other row moves the mark")
+check(not twice[2].selected:IsShown(), "instead of closing the details")
+twice[1].__scripts.OnMouseDown(twice[1], "LeftButton")
+check(not view.panel.frame:IsShown(), "clicking it again closes them")
+local asked = 0
+helpers.fake(env, "QueryGuildEventLog", function()
+	asked = asked + 1
+end)
+local page = view.panel.frame:GetParent()
+page.__scripts.OnShow(page)
+check(asked == 1, "opening the window on the log asks the game for what is new")
+twice[1].__scripts.OnMouseDown(twice[1], "LeftButton")
+ns.Crafters.Set(guid, 185, false)
+view.SetFilter({ show = "all" })
+for _, r in ipairs(view.members.rows) do
+	if r:IsShown() and r.line.guid == guid then
+		click(r, "LeftButton")
+		break
+	end
+end
+check(not view.panel.frame:IsShown(), "details opened from the log close with one click in the list")
 ns.Crafters.Set(guid, 197, false)
 check(marked() == "", "and undoing it takes it away")
 
@@ -360,5 +479,5 @@ check(
 	view.members:Lines()[1].text == "You're not in a guild.",
 	"without a guild the list says so, not that it is loading"
 )
-view.SetFilter({ show = "history" })
-check(view.history:Lines()[1].text == "You're not in a guild.", "and so does the history")
+view.SetFilter({ show = "log" })
+check(view.log:Lines()[1].text == "You're not in a guild.", "and so does the guild's log")

@@ -43,6 +43,11 @@ local function onRoster()
 	Page.Refresh()
 end
 
+local function onGameLog()
+	Log.Read()
+	Page.Refresh()
+end
+
 -- Listens from login on, not from loading: the alts index must hear of a change first, or we would draw the old one.
 local listening = false
 local function onEnable()
@@ -51,6 +56,7 @@ local function onEnable()
 		ns.Roster.OnChange(onRoster)
 		ns.Crafters.OnChange(function()
 			if Core:IsEnabled(NAME) then
+				Log.Crafters()
 				Page.Refresh()
 			end
 		end)
@@ -75,7 +81,7 @@ Core:RegisterModule(NAME, {
 	schema = 1,
 	page = Page,
 	members = true,
-	events = { PLAYER_REGEN_ENABLED = Welcome.Show },
+	events = { PLAYER_REGEN_ENABLED = Welcome.Show, GUILD_EVENT_LOG_UPDATE = onGameLog },
 	onEnable = onEnable,
 	onDisable = stop,
 	settings = {

@@ -1,8 +1,17 @@
 -- Who the officers chose as guild crafters: one client of Crafters on a fake roster, store and sync wiring.
 -- Rank 0 is the guild master, 1 the officers, 2 everyone else.
 local function boot(t, me, members)
-	local env =
-		{ me = me, members = members, now = 1000, complete = true, store = {}, prof = {}, toasts = {}, fired = 0 }
+	local env = {
+		me = me,
+		members = members,
+		now = 1000,
+		complete = true,
+		store = {},
+		by = {},
+		prof = {},
+		toasts = {},
+		fired = 0,
+	}
 	local db = { told = {} }
 	local ns = t.load({ "YourGuild/Locales/enUS.lua", "YourGuild/Core/Codec.lua", "YourGuild/Core/Domains.lua" }, {
 		issecretvalue = function()
@@ -12,7 +21,7 @@ local function boot(t, me, members)
 	t.load({ "YourGuild/Core/Sync.lua" }, nil, ns)
 	ns.DB = {
 		Store = function(domain)
-			return domain == "prof" and env.prof or env.store
+			return ({ prof = env.prof, crby = env.by })[domain] or env.store
 		end,
 	}
 	ns.Roster = {
@@ -32,21 +41,23 @@ local function boot(t, me, members)
 		end,
 	}
 	ns.Core = {
-		RegisterModule = function(_, _, spec)
-			env.spec = spec
+		RegisterModule = function(_, name, spec)
+			env.specs = env.specs or {}
+			env.specs[name], env.spec = spec, env.spec or spec
 		end,
 		ModuleDB = function()
 			return db
 		end,
 	}
 	ns.SyncWiring = {
-		Refresh = function() -- what the engine's SetOwn does: equal contents are not published again
-			local data = env.spec.sync.collect()
-			local own = env.store[env.me]
+		Refresh = function(name) -- what the engine's SetOwn does: equal contents are not published again
+			local spec = env.specs[name]
+			local data, store = spec.sync.collect(), ns.DB.Store(spec.sync.domain)
+			local own = store[env.me]
 			local h = data and ns.Sync.Hash(data)
 			if data and not (own and own.h == h) then
-				env.store[env.me] = { ts = env.now, h = h, data = data }
-				env.published = (env.published or 0) + 1
+				store[env.me] = { ts = env.now, h = h, data = data }
+				env.published = (env.published or 0) + (store == env.store and 1 or 0)
 			end
 		end,
 	}
@@ -85,6 +96,11 @@ local function boot(t, me, members)
 		env.store[owner] = { ts = env.now, h = ns.Sync.Hash(data), data = data }
 		env.spec.sync.apply(owner, data, env.now)
 	end
+	-- An officer's record of the choices they made themselves.
+	function env.receiveBy(owner, data)
+		env.by[owner] = { ts = env.now, h = ns.Sync.Hash(data), data = data }
+		env.specs.crby.sync.apply(owner, data, env.now)
+	end
 	return ns.Crafters, env, ns
 end
 
@@ -102,7 +118,56 @@ local function choice(line, guid, on, at)
 	return { c = { [line] = { [guid] = { on = on, at = at } } } }
 end
 
+-- "guid profession on/off by" of each choice, oldest first.
+local function history(C)
+	local out = {}
+	for i, h in ipairs(C.History()) do
+		out[i] = ("%s %s %s %s"):format(h.guid, h.prof, h.on and "on" or "off", h.by or "-")
+	end
+	return table.concat(out, "; ")
+end
+
 return {
+	test_who_chose = function(t)
+		local C, env = boot(t, "O1", guild())
+		C.Set("M1", 197, true)
+		env.now = 1100
+		env.receive("O2", choice(171, "M2", true, 1050))
+		t.eq(history(C), "M1 Tailoring on O1; M2 Alchemy on -", "an officer on an older version doesn't say")
+		t.eq(env.by.O1.data.b[197].M1, 1000, "we share the choices we made")
+		local fired = env.fired
+		env.receiveBy("O2", { b = { [171] = { M2 = 1050 } } })
+		t.eq(history(C), "M1 Tailoring on O1; M2 Alchemy on O2")
+		t.eq(env.fired, fired + 1, "the pages hear of it")
+		env.receiveBy("M1", { b = { [171] = { M2 = 1050 } } })
+		env.receiveBy("O2", { b = { [171] = { M2 = 1049 } } })
+		t.eq(history(C), "M1 Tailoring on O1; M2 Alchemy on -", "only an officer, and only for that choice")
+		env.now = 1200
+		C.Set("M2", 171, false)
+		t.eq(history(C), "M1 Tailoring on O1; M2 Alchemy off O1", "undoing one is a choice too")
+	end,
+
+	test_who_chose_on_another_computer = function(t)
+		local C, env = boot(t, "O1", guild())
+		env.receive("O2", choice(171, "M2", true, 900))
+		env.receiveBy("O1", { b = { [171] = { M2 = 900 } } }) -- our own record, back from a guildmate
+		C.Set("M1", 197, true)
+		t.eq(env.by.O1.data.b[197].M1, 1000)
+		t.eq((env.by.O1.data.b[171] or {}).M2, 900, "a new choice keeps those made elsewhere")
+	end,
+
+	test_validate_who_chose = function(t)
+		local _, env = boot(t, "M1", guild())
+		local ok = env.specs.crby.sync.validate
+		t.ok(ok({ b = { [197] = { M1 = 900 } } }))
+		t.ok(not ok({ b = { [197] = { M1 = 900 } }, x = 1 }), "an extra field")
+		t.ok(not ok({ b = { ["197"] = { M1 = 900 } } }))
+		t.ok(not ok({ b = { [197] = {} } }))
+		t.ok(not ok({ b = { [197] = { M1 = "900" } } }))
+		t.ok(not ok({ b = { [197] = { [("x"):rep(41)] = 900 } } }))
+		t.eq(env.specs.crby.sync.trusts, env.spec.sync.trusts, "only officers' records count")
+	end,
+
 	test_who_is_an_officer = function(t)
 		local C, env = boot(t, "M1", guild())
 		t.ok(C.IsOfficer("GM"), "the guild master, whatever the rank's flags")

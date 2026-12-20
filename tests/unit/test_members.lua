@@ -1,6 +1,7 @@
 -- Boots the Roster feature's logic against a fake core: env.members is the roster, env.players links characters.
 local function boot(t)
-	local env = { members = {}, players = {}, now = 1000000, complete = true, guild = "Night Watch" }
+	local env =
+		{ members = {}, players = {}, now = 1000000, complete = true, guild = "Night Watch", log = {}, asked = 0 }
 	local db = { guilds = {}, messages = {} }
 	local ns = t.load({ "YourGuild/Locales/enUS.lua", "YourGuild/Core/Text.lua", "YourGuild_Roster/Locales/enUS.lua" })
 	ns.Members, ns.UI = {}, {}
@@ -43,6 +44,12 @@ local function boot(t)
 		Level = function(guid, skillLine)
 			return guid == "B" and skillLine == 197 and 225 or nil
 		end,
+		IsOfficer = function()
+			return env.officer or false
+		end,
+		History = function()
+			return env.choices or {}
+		end,
 	}
 	local stubs = {
 		strtrim = function(s)
@@ -60,6 +67,21 @@ local function boot(t)
 		issecretvalue = function()
 			return false
 		end,
+		QueryGuildEventLog = function()
+			env.asked = env.asked + 1
+		end,
+		GetNumGuildEvents = function()
+			return #env.log
+		end,
+		GetGuildEventInfo = function(i)
+			local e = env.log[i]
+			local hours = math.floor((env.now - e.at) / 3600)
+			return e[1], e[2], e[3], e[4], 0, 0, math.floor(hours / 24), hours % 24
+		end,
+		GameTime_GetFormattedTime = function(hour, minute)
+			return ("%02d:%02d"):format(hour, minute)
+		end,
+		date = os.date,
 		C_TradeSkillUI = {
 			GetTradeSkillDisplayName = function(line)
 				return line == 197 and "Tailoring" or nil
@@ -81,6 +103,21 @@ local function namesOf(entries)
 		out[i] = e.name
 	end
 	return table.concat(out, ",")
+end
+
+-- What the game's own log says: kind, who, whom, rank; hours ago.
+local function event(env, hours, ...)
+	env.log[#env.log + 1] = { at = env.now - hours * 3600, ... }
+end
+
+-- "name what level date" of each line.
+local function said(lines)
+	local out = {}
+	for i, line in ipairs(lines) do
+		out[i] = line.text and line.kind == "note" and line.text
+			or ("%s %s %s%s"):format(line.entry.name, line.text, line.level, line.by and " by " .. line.by or "")
+	end
+	return table.concat(out, "; ")
 end
 
 -- Ann (officer) with her alt Zoe, who is online; Cy online; Bo offline.
@@ -245,7 +282,12 @@ return {
 		for i, line in ipairs(M.Lines.Side()) do
 			side[i] = line.text .. (line.count or "")
 		end
-		t.eq(table.concat(side, " "), "Everyone4 Online2 Ranks Officer1 Member3 History Joined and left")
+		t.eq(
+			table.concat(side, " "),
+			"Everyone4 Online2 Ranks Officer1 Member3 Guild log",
+			"everyone has the guild's log"
+		)
+		t.ok(M.Lines.Side()[6].pinned, "pinned to the bottom")
 	end,
 
 	test_facts = function(t)
@@ -287,8 +329,303 @@ return {
 		M.Log.Update()
 		env.members = { A = member("Ann"), B = member("Bo") }
 		M.Log.Update()
-		t.ok(M.Lines.History()[1].welcome, "a new member can be welcomed from the list")
+		t.ok(M.Lines.GuildLog()[1].welcome, "a new member can be welcomed from the list")
 		env.now = env.now + 8 * 86400
-		t.ok(not M.Lines.History()[1].welcome, "but not a week later")
+		t.ok(not M.Lines.GuildLog()[1].welcome, "but not a week later")
+	end,
+
+	test_levels = function(t)
+		local M, env, db = boot(t)
+		env.members = { A = member("Ann", true, 60), B = member("Bo", false, 12) }
+		M.Log.Update()
+		env.members.B.level = 14
+		env.members.C = member("Cy", true, 5)
+		M.Log.Update()
+		env.members.C.level = 9
+		env.members.B = nil
+		M.Log.Update()
+		t.eq(
+			said(M.Lines.GuildLog()),
+			"Bo Left 14; Cy Joined 9",
+			"the last level of who left, and today's of who joined"
+		)
+		table.insert(
+			db.guilds["Night Watch"].log,
+			1,
+			{ kind = "left", guid = "O", name = "Old", class = "MAGE", at = env.now - 9 }
+		)
+		t.eq(M.Lines.GuildLog()[3].level, "-", "an entry from before levels were saved")
+	end,
+
+	test_sure_times = function(t)
+		local M, env, db = boot(t)
+		db.guilds["Night Watch"] = { known = { A = { name = "Ann" }, B = { name = "Bo" } }, log = {} }
+		env.members = { A = member("Ann"), C = member("Cy") }
+		M.Log.Update()
+		M.Log.Update()
+		local lines = M.Lines.GuildLog()
+		t.eq(said(lines), "Bo Left -; Cy Joined -")
+		t.ok(not lines[1].entry.sure and not lines[2].entry.sure, "found at login: nobody knows when")
+		t.eq(lines[1].date, "no data")
+		t.ok(lines[1].unsure, "shown in grey")
+		t.ok(lines[1].tip[2], "and the tooltip says why")
+		env.members.D = member("Di")
+		M.Log.Update()
+		lines = M.Lines.GuildLog()
+		t.ok(lines[1].entry.sure, "seen as it happened")
+		t.eq(lines[1].date, "Today")
+		env.now = env.now + 3 * 86400
+		t.eq(M.Lines.GuildLog()[1].date, (tostring(os.date("%b %d", env.now - 3 * 86400)):gsub(" 0", " ")))
+		t.ok(M.Lines.GuildLog()[1].tip[1]:find("3d ago", 1, true), "how long ago is in the tooltip")
+	end,
+
+	test_game_log_corrects = function(t)
+		local M, env, db = boot(t)
+		db.guilds["Night Watch"] = { known = { A = { name = "Ann" }, B = { name = "Bo", level = 30 } }, log = {} }
+		env.members = { A = member("Ann"), C = member("Cy", false, 8) }
+		M.Log.Update()
+		t.eq(env.asked, 1, "the game is asked for its log at login")
+		M.Log.Update()
+		t.eq(env.asked, 2, "and when something changed")
+		M.Log.Update()
+		t.eq(env.asked, 2, "but not for every roster read")
+		event(env, 80, "invite", "Ann", "Cy", "Guild Master")
+		event(env, 79, "join", "Cy")
+		event(env, 50, "remove", "Ann", "Bo")
+		M.Log.Read()
+		local lines = M.Lines.GuildLog()
+		t.eq(said(lines), "Bo Removed 30; Cy Joined 8")
+		t.eq(lines[1].entry.at, env.now - 50 * 3600, "the real time")
+		t.ok(lines[1].entry.sure and lines[2].entry.sure)
+		env.now = env.now + 1800
+		M.Log.Read()
+		t.eq(#M.Lines.GuildLog(), 2, "reading it again adds nothing")
+	end,
+
+	test_game_log_fills_gaps = function(t)
+		local M, env = boot(t)
+		env.members = { A = member("Ann"), B = member("Bo", false, 20) }
+		M.Log.Update()
+		event(env, 24 * 70, "quit", "Ancient")
+		event(env, 300, "join", "Bo")
+		event(env, 200, "quit", "Bo")
+		event(env, 150, "join", "Cy")
+		event(env, 100, "quit", "Cy")
+		event(env, 99, "join", "Bo")
+		M.Log.Read()
+		t.eq(
+			said(M.Lines.GuildLog()),
+			"Bo Came Back 20; Cy Left -; Cy Joined -; Bo Left -; Bo Joined 20",
+			"who came and went unseen, and nothing over 60 days old"
+		)
+		t.eq(M.Lines.GuildLog()[1].entry.guid, "B", "a member is known by name")
+		local side = M.Lines.Side()
+		t.eq(side[#side].count, nil, "what was there before us is not new")
+	end,
+
+	test_game_log_first = function(t)
+		local M, env = boot(t)
+		env.members = { A = member("Ann"), B = member("Bo", false, 33) }
+		M.Log.Update()
+		event(env, 0, "quit", "Bo")
+		M.Log.Read()
+		t.eq(#M.Log.Entries(), 1, "the game's log knew before the roster")
+		env.members = { A = member("Ann") }
+		local _, left = M.Log.Update()
+		t.eq(namesOf(left), "Bo", "it is still told")
+		t.eq(said(M.Lines.GuildLog()), "Bo Left 33", "and stays one line, with the level")
+	end,
+
+	test_found_late_while_watching = function(t)
+		local M, env = boot(t)
+		env.members = { A = member("Ann"), B = member("Bo", false, 33) }
+		M.Log.Update()
+		event(env, 5, "quit", "Bo")
+		env.members = { A = member("Ann") }
+		M.Log.Update()
+		M.Log.Read()
+		t.eq(said(M.Lines.GuildLog()), "Bo Left 33", "a read that came hours later is the same change")
+		t.eq(M.Log.Entries()[1].at, env.now - 5 * 3600, "at its real time")
+	end,
+
+	test_old_game_log_is_not_new = function(t)
+		local M, env = boot(t)
+		env.members = { A = member("Ann"), B = member("Bo") }
+		M.Log.Update()
+		event(env, 1, "join", "Bo")
+		M.Log.Read()
+		t.eq(#M.Log.Entries(), 1)
+		env.now = env.now + 60 * 86400 - 1800
+		M.Log.Update()
+		M.Log.Read()
+		t.eq(#M.Log.Entries(), 0, "what just went after 60 days doesn't come back")
+		t.eq(M.Log.New(), 0, "or count as new")
+	end,
+
+	test_same_hour = function(t)
+		local M, env = boot(t)
+		env.officer = true
+		env.members = { A = member("Ann"), C = member("Cy", true, 8) }
+		M.Log.Update()
+		event(env, 5, "join", "Cy")
+		event(env, 5, "promote", "Ann", "Cy", "Veteran")
+		M.Log.Read()
+		t.eq(
+			said(M.Lines.GuildLog()),
+			"Cy Promoted to Veteran 8 by Ann; Cy Joined 8",
+			"joining comes before a promotion"
+		)
+	end,
+
+	test_back_without_an_invite = function(t)
+		local M, env = boot(t)
+		env.officer = true
+		env.members = { A = member("Ann"), C = member("Cy", true, 8) }
+		M.Log.Update()
+		event(env, 90, "invite", "Ann", "Cy")
+		event(env, 89, "join", "Cy")
+		event(env, 60, "quit", "Cy")
+		event(env, 30, "join", "Cy")
+		M.Log.Read()
+		t.eq(
+			said(M.Lines.GuildLog()),
+			"Cy Came Back 8; Cy Left -; Cy Joined 8 by Ann",
+			"an invite from before they left isn't why they came back"
+		)
+	end,
+
+	test_officer_months_later = function(t)
+		local M, env = boot(t)
+		env.members = { A = member("Ann"), B = member("Bo", false, 20) }
+		M.Log.Update()
+		env.members = { A = member("Ann") }
+		M.Log.Update()
+		env.now = env.now + 35 * 86400
+		event(env, 34 * 24, "remove", "Ann", "Bo") -- the game's months are rough
+		env.officer = true
+		M.Log.Read()
+		t.eq(said(M.Lines.GuildLog()), "Bo Removed 20 by Ann", "who did it is found a month later too")
+	end,
+
+	test_renamed_guild_crafter = function(t)
+		local M, env = boot(t)
+		env.officer = true
+		env.members = { A = member("Ann"), C = member("Cy", true, 8) }
+		M.Log.Update()
+		env.choices = { { guid = "C", line = 197, prof = "Tailoring", on = true, at = env.now, by = "A" } }
+		M.Log.Crafters()
+		env.members.C = member("Cy Marsh", true, 8)
+		M.Log.Crafters()
+		t.eq(said(M.Lines.GuildLog()), "Cy Marsh Made Guild Crafter (Tailoring) 8 by Ann", "one choice, one line")
+	end,
+
+	test_no_game_log = function(t)
+		local M, env = boot(t)
+		M.Log.Read()
+		env.members = { A = member("Ann") }
+		M.Log.Update()
+		M.Log.Read()
+		event(env, 5, "join", nil)
+		event(env, 5, "quit", nil)
+		event(env, 5, "remove", "Ann", nil)
+		M.Log.Read()
+		t.eq(#M.Log.Entries(), 0, "an event without a name is no use")
+	end,
+
+	test_history_filters = function(t)
+		local M, env = boot(t)
+		env.members = { A = member("Ann"), B = member("Bo") }
+		M.Log.Update()
+		env.members = { A = member("Ann"), C = member("Cy") }
+		M.Log.Update()
+		t.eq(said(M.Lines.GuildLog(" bO")), "Bo Left -", "names are searched")
+		t.eq(said(M.Lines.GuildLog("joined")), "Cy Joined -", "and what happened")
+		t.eq(said(M.Lines.GuildLog("zz")), "No one matches that.")
+		env.players.C = { "A", "C" }
+		t.eq(M.Lines.GuildLog("cy")[1].of, "Ann", "a known player's new character says whose it is")
+	end,
+
+	test_new_count = function(t)
+		local M, env = boot(t)
+		local function count()
+			for _, line in ipairs(M.Lines.Side()) do
+				if line.key == "log" then
+					return line.count
+				end
+			end
+		end
+		env.members = { A = member("Ann"), B = member("Bo") }
+		M.Log.Update()
+		t.eq(count(), nil)
+		env.now = env.now + 10
+		env.members = { A = member("Ann"), C = member("Cy") }
+		M.Log.Update()
+		t.eq(count(), 2)
+		M.Log.Looked()
+		t.eq(count(), nil, "until the list is opened")
+	end,
+
+	test_guild_log = function(t)
+		local M, env = boot(t)
+		env.members = { A = member("Ann"), C = member("Cy", true, 8), W = member("Wren", true, 12) }
+		M.Log.Update()
+		event(env, 90, "quit", "Wren")
+		event(env, 80, "invite", "Ann", "Cy", "Guild Master")
+		event(env, 79, "join", "Cy")
+		event(env, 70, "invite", "Ann", "Lark", "Guild Master")
+		event(env, 60, "join", "Wren")
+		event(env, 50, "promote", "Ann", "Cy", "Veteran")
+		event(env, 40, "demote", "Ann", "Cy", "Member")
+		event(env, 30, "remove", "Ann", "Pip")
+		M.Log.Read()
+		t.eq(
+			said(M.Lines.GuildLog()),
+			"Pip Removed -; Wren Came Back 12; Cy Joined 8; Wren Left -",
+			"a member sees who joined and left, not who did it"
+		)
+		env.officer = true
+		M.Log.Read()
+		env.now = env.now + 1800
+		M.Log.Read()
+		t.eq(
+			said(M.Lines.GuildLog()),
+			"Pip Removed - by Ann; Cy Demoted to Member 8 by Ann; Cy Promoted to Veteran 8 by Ann; Wren Came Back 12; "
+				.. "Lark Invited - by Ann; Cy Joined 8 by Ann; Wren Left -",
+			"each once, with an accepted invite in its join"
+		)
+		t.eq(said(M.Lines.GuildLog("promoted")), "Cy Promoted to Veteran 8 by Ann")
+		t.eq(#M.Lines.GuildLog("ann"), 5, "who did it is searched too")
+		env.now = env.now + 61 * 86400
+		env.log = {}
+		M.Log.Update()
+		t.eq(M.Lines.GuildLog()[1].kind, "note", "gone after 60 days")
+	end,
+
+	test_guild_crafters_in_the_log = function(t)
+		local M, env = boot(t)
+		env.members = { A = member("Ann"), C = member("Cy", true, 8) }
+		M.Log.Update()
+		local at = env.now - 3600
+		env.choices = { { guid = "C", prof = "Tailoring", on = true, at = at } }
+		M.Log.Crafters()
+		t.eq(M.Lines.GuildLog()[1].kind, "note", "nothing is kept for someone who is no officer")
+		env.officer = true
+		M.Log.Crafters()
+		t.eq(said(M.Lines.GuildLog()), "Cy Made Guild Crafter (Tailoring) 8", "who chose them isn't known yet")
+		env.choices[1].by = "A"
+		M.Log.Crafters()
+		t.eq(said(M.Lines.GuildLog()), "Cy Made Guild Crafter (Tailoring) 8 by Ann", "until their record comes")
+		t.eq(M.Lines.GuildLog()[1].tip[1], "Made Guild Crafter (Tailoring)", "and the tooltip says it in full")
+		env.choices = { { guid = "C", prof = "Tailoring", on = false, at = env.now, by = "A" } }
+		M.Log.Crafters()
+		t.eq(
+			said(M.Lines.GuildLog()),
+			"Cy Removed as Guild Crafter (Tailoring) 8 by Ann; Cy Made Guild Crafter (Tailoring) 8 by Ann",
+			"the earlier choice stays in the log"
+		)
+		env.members.C = nil
+		env.choices[1].guid = "GONE"
+		M.Log.Crafters()
+		t.eq(#M.Lines.GuildLog(), 2, "a choice about someone we never knew is left out")
 	end,
 }
