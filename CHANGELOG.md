@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.0.0
+## 0.12.0
 
 - **Joined and left** is now the **Guild log**, at the bottom of the Roster list, with levels, dates and a search.
 - It catches what happened while you were offline, and tells leaving from being removed.
