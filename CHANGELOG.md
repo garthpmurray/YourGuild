@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.0.0
+## 0.14.0
 
 - Officers choose guild crafters on a new **Guild crafters** page, at the foot of the Professions list. It lists every member by profession, with their level and recipes known. The right-click menu no longer has Guild crafter.
 - Officers can give a guild crafter their school, such as Tribal Leatherworking, Gnomish Engineering or Armorsmith. Hold the mouse over the tabard to see it.
