@@ -95,7 +95,18 @@ return {
 				officers[#officers + 1] = row.officers and row[2]
 			end
 		end
-		t.eq(table.concat(officers, ", "), "Make someone a guild crafter, See who invited, promoted or removed someone")
+		t.eq(table.concat(officers, ", "), "See who invited, promoted or removed someone, Make someone a guild crafter")
+	end,
+	test_help_roster_alone = function(t)
+		local roster = features(t)
+		for _, row in ipairs(roster.rows) do
+			for i = 2, 3 do
+				t.ok(
+					not row[i]:find("Professions") and not row[i]:find("Guild crafters"),
+					"needs Professions: " .. row[i]
+				)
+			end
+		end
 	end,
 	test_help_readme = function(t)
 		local known = {}

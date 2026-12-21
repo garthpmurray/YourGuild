@@ -1734,6 +1734,59 @@ local function peerRecipes(n)
 		end
 end
 
+local function guild_crafters_page()
+	print("scenario guild_crafters_page")
+	local _, restore = peerRecipes(20)
+	ns.UI.Window.Reset()
+	local officer, realOfficer = false, ns.Crafters.IsOfficer
+	ns.Crafters.IsOfficer = function()
+		return officer
+	end
+	ns.UI.Open("professions")
+	local view = ns.UI.BuildView("professions")
+	check(not view.pin:IsShown(), "members have no Guild crafters entry")
+	officer = true
+	view.Refresh()
+	check(view.pin:IsShown(), "officers have one")
+	view.pin.__scripts.OnMouseDown(view.pin, "LeftButton")
+	check(view.crafters.frame:IsShown() and not view.main.frame:IsShown(), "it takes the place of the recipes")
+	local function member()
+		for _, r in ipairs(view.crafters.list.rows) do
+			if r:IsShown() and r.line.kind == "member" then
+				return r
+			end
+		end
+	end
+	local row = member()
+	check(row ~= nil and row.check:IsShown(), "members are listed by profession, each with a box")
+	local guid, line = row.line.guid, row.line.skillLine
+	local function box(r) -- the fake's checkbox doesn't keep its state
+		local on
+		r.check.SetChecked, r.check.GetChecked = function(_, v)
+			on = v
+		end, function()
+			return on
+		end
+	end
+	box(row)
+	row.check:SetChecked(true)
+	row.check.__scripts.OnClick(row.check)
+	check(ns.Crafters.Is(guid, line), "the box makes a guild crafter")
+	row = member()
+	box(row)
+	row.check:SetChecked(false)
+	row.check.__scripts.OnClick(row.check)
+	check(not ns.Crafters.Is(guid, line), "and undoes it")
+	view.SetFilter({ query = "x" })
+	check(not view.crafters.frame:IsShown() and view.main.frame:IsShown(), "a search goes back to the recipes")
+	view.pin.__scripts.OnMouseDown(view.pin, "LeftButton")
+	officer = false
+	view.Refresh()
+	check(not view.crafters.frame:IsShown() and not view.pin:IsShown(), "someone no longer an officer loses it")
+	ns.Crafters.IsOfficer = realOfficer
+	restore()
+end
+
 local function prof_window_refresh()
 	print("scenario prof_window_refresh")
 	local k, restore = peerRecipes(20)
@@ -2205,6 +2258,7 @@ local function shift_click_link()
 	restore()
 end
 
+guild_crafters_page()
 prof_window_refresh()
 prof_window_wanted()
 prof_window_selection()

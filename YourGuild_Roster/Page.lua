@@ -199,17 +199,18 @@ local function drawRow(row, line, state)
 		row.name:SetTextColor(unpack(W.GREY))
 		return
 	end
-	local tabardW = crafter and W.TABARD_W or 0
+	local schools = m and ns.Crafters.LearnedList(line.guid) or {}
+	local marksW = W.marksWidth(schools, crafter)
 	local nameW = place(
 		row,
 		COLUMNS[listOf(state.show)],
 		state,
 		width - (line.welcome and BUTTON_W or 0),
 		indent,
-		tabardW + (staff and CROWN + 4 or 0)
+		marksW + (staff and CROWN + 4 or 0)
 	)
 	row.name:SetText(m and m.name or "") -- alone first: the tabard goes after the name, before what follows it
-	W.showTabard(row, crafter, nameW)
+	W.showTabard(row, crafter, nameW, schools)
 	local size = line.alt and 16 or 20
 	row.class:SetSize(size, size)
 	row.class:SetPoint("CENTER", row, "LEFT", BRANCH_X + indent, 0)
@@ -219,7 +220,7 @@ local function drawRow(row, line, state)
 		row.class:SetAlpha(away and 0.4 or 1)
 		row.down:SetHeight(line.last and ROWH / 2 or ROWH)
 		if line.of then
-			row.name:SetText(m.name .. (crafter and W.TABARD_GAP or "") .. suffix(line))
+			row.name:SetText(m.name .. W.gap(marksW) .. suffix(line))
 		end
 		row.name:SetTextColor(Panel.NameColor(m, selected))
 		cells.level:SetText(m.level or "")

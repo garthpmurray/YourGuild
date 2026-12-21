@@ -127,6 +127,47 @@ local function indexed(t, env)
 end
 
 return {
+	test_guild_crafters = function(t)
+		local env = base()
+		local ns, roster, alts = boot(t, env)
+		local store = {
+			A = rec({ [185] = { [10] = 0 } }),
+			B = rec({ [185] = { [10] = 0 } }),
+			C = rec({ [185] = { [10] = 0, [11] = 0 } }),
+		}
+		store.C.data.p[185].r = 200
+		ns.Crafters = {
+			Is = function(guid, line)
+				return (guid == "A" and line == 185) or (guid == "Me" and line == 164)
+			end,
+			ProfessionsOf = function(guid)
+				return guid == "Me" and { 164 } or {}
+			end,
+		}
+		ns.Prof.Index.Rebuild(store, roster, alts)
+		local out = {}
+		for _, line in ipairs(ns.Prof.Lines.GuildCrafters({})) do
+			out[#out + 1] = line.kind == "group" and (line.text .. ": " .. line.info)
+				or ("%s %s %s %s"):format(
+					line.text,
+					line.level or "-",
+					line.known or "-",
+					line.chosen and "chosen" or ""
+				)
+		end
+		t.eq(out[1], "Blacksmithing: 1 member, 1 chosen", "one they were chosen for and no longer have")
+		t.eq(out[2], "Me - - chosen")
+		t.eq(out[3], "Cooking: 4 members, 1 chosen")
+		t.eq(
+			table.concat(out, "; ", 4),
+			"Cid 200 100% ; Anna 1 50% chosen; Bob 1 50% ; Rae - - ",
+			"highest level first"
+		)
+		local rae = ns.Prof.Lines.GuildCrafters({})[7]
+		t.eq(rae.addon, false, "a member without the addon")
+		t.eq(#ns.Prof.Lines.GuildCrafters({ [185] = true }), 3, "a closed profession shows its heading only")
+	end,
+
 	test_professions_counts = function(t)
 		local Lines = indexed(t, base())
 		local list = Lines.Professions()

@@ -16,6 +16,7 @@ Scan.lua
 Cooldowns.lua
 Index.lua
 Lines.lua
+CrafterPage.lua
 CopyBox.lua
 Page.lua
 Strip.lua

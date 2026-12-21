@@ -81,9 +81,46 @@ local function drawSelected(row, on)
 	end
 end
 
--- The guild's tabard, which marks a guild crafter: the banner and emblem of the game's own guild button, at 5/8 its size.
-local TABARD_W, TABARD_H = 20, 25
+-- What may follow a member's name: the schools they learned, such as Tribal Leatherworking, as the school's own icon, then
+-- the guild's tabard, which marks a guild crafter: the banner and emblem of the game's own guild button, at 5/8 its size.
+-- Each says what it is under the mouse; a click goes through to the row.
+local TABARD_W, TABARD_H, SCHOOL_W, SCHOOLS = 20, 25, 20, 2 -- a character has two professions at most
+
+local function tipOn(frame, text)
+	frame:EnableMouse(true)
+	if frame.SetPropagateMouseClicks then
+		frame:SetPropagateMouseClicks(true)
+	end
+	frame:SetScript("OnEnter", function(self)
+		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+		GameTooltip:SetText(text(self))
+		GameTooltip:Show()
+	end)
+	frame:SetScript("OnLeave", function()
+		GameTooltip:Hide()
+	end)
+end
+
+local function schoolName(id)
+	local name = C_Spell.GetSpellName(id)
+	return name and not issecretvalue(name) and name ~= "" and name or ns.L.SCHOOLS[id]
+end
+
 local function makeTabard(row)
+	row.schools = {}
+	for i = 1, SCHOOLS do
+		local school = CreateFrame("Frame", nil, row)
+		school:SetSize(SCHOOL_W, SCHOOL_W)
+		school.icon = school:CreateTexture(nil, "ARTWORK")
+		school.icon:SetSize(SCHOOL_W - 4, SCHOOL_W - 4)
+		school.icon:SetPoint("CENTER")
+		school.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+		tipOn(school, function(self)
+			return schoolName(self.id)
+		end)
+		school:Hide()
+		row.schools[i] = school
+	end
 	local tabard = CreateFrame("Frame", nil, row)
 	tabard:SetSize(TABARD_W, TABARD_H)
 	tabard.banner = tabard:CreateTexture(nil, "ARTWORK")
@@ -93,14 +130,41 @@ local function makeTabard(row)
 	tabard.emblem:SetSize(8, 9)
 	tabard.emblem:SetPoint("CENTER", tabard, "CENTER", 0, 1)
 	tabard:Hide()
+	tipOn(tabard, function()
+		return ns.L.GUILD_CRAFTER_FMT:format(ns.Crafters.Names(row.line.guid))
+	end)
 	row.tabard = tabard
 end
 
--- Right after the text row.name has now, or at max for a longer one. A guild without a tabard gets the game's plain one.
-local function showTabard(row, on, max)
+-- The room the marks after a name take: schools, a list of spell IDs, and the tabard for a guild crafter.
+local function marksWidth(schools, on)
+	return math.min(#(schools or {}), SCHOOLS) * SCHOOL_W + (on and TABARD_W or 0)
+end
+
+-- That much room in a text that goes on after the marks.
+local function gap(width)
+	return width > 0 and "|TInterface\\Common\\spacer:1:" .. width .. "|t" or ""
+end
+
+-- Right after the text row.name has now, or at max for a longer one: the schools (spell IDs), then the tabard if on. A
+-- guild without a tabard gets the game's plain one.
+local function showTabard(row, on, max, schools)
+	local x = math.min(row.name:GetStringWidth() or 0, max or math.huge)
+	for i, school in ipairs(row.schools) do
+		local id = schools and schools[i]
+		school:SetShown(id ~= nil)
+		if id then
+			school.id = id
+			school.icon:SetTexture(C_Spell.GetSpellTexture(id))
+			school:ClearAllPoints()
+			school:SetPoint("LEFT", row.name, "LEFT", x, 0)
+			x = x + SCHOOL_W
+		end
+	end
 	row.tabard:SetShown(on)
 	if on then
-		row.tabard:SetPoint("LEFT", row.name, "LEFT", math.min(row.name:GetStringWidth() or 0, max or math.huge), 0)
+		row.tabard:ClearAllPoints()
+		row.tabard:SetPoint("LEFT", row.name, "LEFT", x, 0)
 		SetSmallGuildTabardTextures("player", row.tabard.emblem, row.tabard.banner)
 	end
 end
@@ -243,7 +307,8 @@ end
 UI.Widgets = {
 	ICON_X = ICON_X,
 	TABARD_W = TABARD_W,
-	TABARD_GAP = "|TInterface\\Common\\spacer:1:" .. TABARD_W .. "|t", -- room for the tabard in a text that goes on after it
+	gap = gap,
+	marksWidth = marksWidth,
 	WHITE = { 1, 1, 1 },
 	GREY = { 0.5, 0.5, 0.5 },
 	DOT = { online = { 0.2, 0.9, 0.2 }, alt = { 0.95, 0.8, 0.2 }, offline = { 0.5, 0.5, 0.5 } },
