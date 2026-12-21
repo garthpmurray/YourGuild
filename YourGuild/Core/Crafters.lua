@@ -110,7 +110,10 @@ local function collectLearned()
 	local s, any = {}, false
 	for line, ids in pairs(SCHOOLS) do
 		for _, id in ipairs(ids) do -- a Master smith knows Weaponsmith too: the last one known is the narrowest
-			if C_SpellBook.IsSpellKnown(id) then
+			local known = C_SpellBook.IsSpellKnown(id)
+			if issecretvalue(known) then
+				return nil -- can't tell now: keep what we shared rather than drop the school
+			elseif known then
 				s[line], any = id, true
 			end
 		end

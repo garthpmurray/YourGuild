@@ -411,6 +411,7 @@ function Page.build(parent)
 	end)
 	pin.icon:Hide()
 	W.makeTabard(pin)
+	pin.tabard:EnableMouse(false) -- no member here for its tooltip to name
 	pin.tabard:SetPoint("LEFT", pin, "LEFT", ICON_X + 2, 0)
 	pin.tabard:SetScale(0.9)
 	pin.name:SetPoint("LEFT", pin, "LEFT", NAME_X, 0)
