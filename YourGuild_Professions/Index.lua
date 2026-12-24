@@ -20,15 +20,16 @@ local STATUS_RANK = { online = 1, alt = 2, offline = 3 }
 local function usable(v)
 	return v ~= nil and not issecretvalue(v)
 end
-local function lower(s)
-	return s and s:lower() or nil
+local Match = ns.Prof.Match
+local function norm(s)
+	return s and Match.Norm(s) or nil
 end
 local function itemName(id)
 	local name = C_Item.GetItemNameByID(id)
 	return usable(name) and name ~= "" and name or nil
 end
 local function setItemName(e, name)
-	e.iname, e.ilower = name, lower(name)
+	e.iname, e.ilower = name, norm(name)
 	sorted = false
 end
 -- Asks the client for an uncached item once per item id; ITEM_DATA_LOAD_RESULT fills the name in.
@@ -123,7 +124,7 @@ function Index.Rebuild(store, rosterApi, altsApi)
 			recipeID = recipeID,
 			skillLine = line,
 			rname = rname,
-			rlower = lower(rname),
+			rlower = norm(rname),
 			level = 0,
 			owners = {},
 		}
@@ -330,7 +331,7 @@ function Index.List(query, skillLine)
 	local hits = {}
 	link = tonumber(link)
 	local short = not link and #q < MIN_QUERY
-	q = q:lower()
+	local words, nq = Match.Words(q), Match.Norm(q)
 	if not sorted then
 		for _, e in ipairs(entries) do
 			e.name = nameOf(e)
@@ -356,7 +357,7 @@ function Index.List(query, skillLine)
 			if link then
 				hit = e.kind == "item" and e.id == link
 			elseif not short then
-				hit = (e.ilower and e.ilower:find(q, 1, true)) or (e.rlower and e.rlower:find(q, 1, true))
+				hit = (e.ilower and Match.Has(e.ilower, words)) or (e.rlower and Match.Has(e.rlower, words))
 			end
 			if hit then
 				hits[#hits + 1] = e
@@ -369,8 +370,8 @@ function Index.List(query, skillLine)
 			if x ~= y then
 				return x
 			end
-			local m, n = a.name:lower(), b.name:lower()
-			x, y = m:find(q, 1, true) == 1, n:find(q, 1, true) == 1
+			local m, n = Match.Norm(a.name), Match.Norm(b.name)
+			x, y = Match.StartsWith(m, nq), Match.StartsWith(n, nq)
 			if x ~= y then
 				return x
 			end

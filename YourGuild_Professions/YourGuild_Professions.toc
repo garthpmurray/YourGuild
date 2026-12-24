@@ -14,6 +14,7 @@ Locales\enUS.lua
 Catalog.lua
 Scan.lua
 Cooldowns.lua
+Match.lua
 Index.lua
 Lines.lua
 CrafterPage.lua

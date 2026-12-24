@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.0.0
+
+- Recipe search finds every word you type, in any order, and ignores apostrophes and dashes: **lions strength** finds Elixir of Lion's Strength.
+
 ## 0.14.0
 
 - Officers choose guild crafters on a new **Guild crafters** page, at the foot of the Professions list. It lists every member by profession, with their level and recipes known. The right-click menu no longer has Guild crafter.

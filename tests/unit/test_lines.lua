@@ -5,6 +5,7 @@ local function boot(t, env)
 		"YourGuild_Professions/Locales/enUS.lua",
 		"YourGuild/Core/Domains.lua",
 		"YourGuild/Core/Text.lua",
+		"YourGuild_Professions/Match.lua",
 		"YourGuild_Professions/Index.lua",
 		"YourGuild_Professions/Lines.lua",
 	}, {
@@ -254,6 +255,16 @@ return {
 		t.eq(recipes[1].text, "Bread")
 		t.eq(Lines.Icon(recipes[1]), 910)
 		t.eq(recipes[1].entry.recipeID, 10)
+	end,
+
+	test_recipes_any_order_without_profession = function(t)
+		local env = base()
+		env.spells[10] = "Spiced Wheat Bread"
+		local Lines = indexed(t, env)
+		local found = Lines.Recipes("bread spiced")
+		t.eq(#found, 1, "Blizzard's window passes no profession")
+		t.eq(found[1].text, "Spiced Wheat Bread")
+		t.eq(Lines.Recipes("bread cake")[1].kind, "note", "every word is needed")
 	end,
 
 	test_panel_order = function(t)
