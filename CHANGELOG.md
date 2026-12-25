@@ -3,6 +3,7 @@
 ## 0.0.0
 
 - Recipe search finds every word you type, in any order, and ignores apostrophes and dashes: **lions strength** finds Elixir of Lion's Strength.
+- Searching on the **Professions** tab always covers every profession. It used to look only in the one you had picked, and could say no recipe matched when another profession had it. Picking a profession now clears the search.
 
 ## 0.14.0
 

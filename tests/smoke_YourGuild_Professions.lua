@@ -1612,11 +1612,18 @@ local function professions_page()
 		"the profession list says how many crafters and what share of recipes"
 	)
 	side.__scripts.OnMouseDown(side, "RightButton")
-	check(view.State().skillLine == nil, "a right click selects nothing")
-	side.__scripts.OnMouseDown(side, "LeftButton")
-	check(view.State().skillLine == 164 and view.State().query == "bracer", "a profession click keeps the search")
-	view.SetFilter({ skillLine = 164 })
 	local state = view.State()
+	check(state.skillLine == nil, "a right click selects nothing")
+	side.__scripts.OnMouseDown(side, "LeftButton")
+	state = view.State()
+	check(state.skillLine == 164 and state.query == "" and typed == "", "a profession click ends the search")
+	typed = "bracer"
+	box.__scripts.OnTextChanged(box, true)
+	flushTimers("typing with a profession picked")
+	state = view.State()
+	check(state.skillLine == nil and state.query == "bracer", "typing searches every profession")
+	view.SetFilter({ skillLine = 164 })
+	state = view.State()
 	check(
 		state.skillLine == 164 and state.query == "" and typed == "",
 		"a profession filter opens on it with the search cleared"

@@ -353,9 +353,8 @@ function Page.build(parent)
 		create = function(row)
 			baseRow(row, function(line)
 				if line.kind ~= "section" then
-					state.skillLine, state.wanted, state.recipeID, state.trail = line.skillLine, nil, nil, {}
-					state.crafters = nil
-					render(true)
+					state.trail = {}
+					show("", line.skillLine) -- a search covers every profession, so picking one ends it
 				end
 			end)
 			row.share = makeText(row, "GameFontHighlightSmall", 1, 1, 1)
@@ -577,7 +576,7 @@ function Page.build(parent)
 		if not userInput then
 			return
 		end
-		state.query, state.wanted, state.recipeID, state.trail = text, nil, nil, {}
+		state.query, state.skillLine, state.wanted, state.recipeID, state.trail = text, nil, nil, nil, {}
 		typing = typing + 1
 		local mine = typing
 		C_Timer.After(TYPING_DELAY, function()
