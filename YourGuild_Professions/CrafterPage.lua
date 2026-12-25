@@ -9,13 +9,13 @@ local Lines = ns.Prof.Lines
 local W = UI.Widgets
 local makeText, baseRow = W.makeText, W.baseRow
 
-local ROWH, HEADER_H = 26, 20
+local ROWH, HEADER_H, BOX_H, HEADER_Y = 26, 20, 24, 32
 local NAME_X, LEVEL_X, KNOWN_X, SCHOOL_X, CHECK_X = 32, 236, 286, 340, 506 -- inside a row
 local SCHOOL_W = 160
 
 local function makeRow(row, onGroup)
 	baseRow(row, function(line)
-		if line.kind == "group" then
+		if line.kind == "group" and line.canClose then
 			onGroup(line)
 		end
 	end)
@@ -79,9 +79,9 @@ local function drawRow(row, line)
 	row.line = line
 	local group, member = line.kind == "group", line.kind == "member"
 	row.band:SetShown(group)
-	row.toggle:SetShown(group)
+	row.toggle:SetShown(group and line.canClose)
 	row.info:SetShown(group)
-	row.hover:SetShown(group)
+	row.hover:SetShown(group and line.canClose)
 	row.name:SetText(line.text)
 	if group then
 		row.name:SetTextColor(1, 0.82, 0)
@@ -113,12 +113,12 @@ end
 
 -- parent: where the Professions page's right side goes, which this covers.
 function CrafterPage.build(parent, rows)
-	local closed = {}
+	local closed, query = {}, ""
 	local page = CreateFrame("Frame", nil, parent)
 	page:Hide()
 	local list
 	local header = CreateFrame("Frame", nil, page)
-	header:SetPoint("TOPLEFT")
+	header:SetPoint("TOPLEFT", page, "TOPLEFT", 0, -HEADER_Y)
 	header:SetPoint("RIGHT", page, "RIGHT", -UI.ScrollBarRoom(), 0)
 	header:SetHeight(HEADER_H)
 	for _, column in ipairs({ { L.NAME, NAME_X }, { L.LEVEL, LEVEL_X }, { L.RECIPES, KNOWN_X }, { L.SCHOOL, SCHOOL_X } }) do
@@ -127,7 +127,7 @@ function CrafterPage.build(parent, rows)
 		label:SetText(column[1])
 	end
 	local function render(resetScroll)
-		list:SetLines(Lines.GuildCrafters(closed), resetScroll)
+		list:SetLines(Lines.GuildCrafters(closed, query), resetScroll)
 	end
 	list = UI.List(page, {
 		rowHeight = ROWH,
@@ -142,10 +142,23 @@ function CrafterPage.build(parent, rows)
 	})
 	list.frame:SetPoint("TOPLEFT", header, "BOTTOMLEFT")
 	list.frame:SetPoint("RIGHT", header, "RIGHT")
+	local box, hint = W.makeBox(page, L.SEARCH_MEMBERS)
+	local inset = UI.Skinned() and 0 or 6 -- Blizzard's art starts 5 to the left
+	box:SetHeight(BOX_H)
+	box:SetPoint("TOPLEFT", page, "TOPLEFT", inset, 0)
+	box:SetPoint("RIGHT")
+	box:SetScript("OnTextChanged", function(self) -- typed or cleared
+		query = self:GetText() or ""
+		hint:SetShown(query == "")
+		render(true)
+	end)
+	W.makeClear(box, function()
+		box:SetText("")
+	end)
 	ns.Crafters.OnChange(function()
 		if page:IsVisible() then
 			render()
 		end
 	end)
-	return { frame = page, list = list, Render = render }
+	return { frame = page, list = list, box = box, Render = render }
 end

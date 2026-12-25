@@ -20,15 +20,16 @@ local STATUS_RANK = { online = 1, alt = 2, offline = 3 }
 local function usable(v)
 	return v ~= nil and not issecretvalue(v)
 end
-local function lower(s)
-	return s and s:lower() or nil
+local Match = ns.Prof.Match
+local function norm(s)
+	return s and Match.Norm(s) or nil
 end
 local function itemName(id)
 	local name = C_Item.GetItemNameByID(id)
 	return usable(name) and name ~= "" and name or nil
 end
 local function setItemName(e, name)
-	e.iname, e.ilower = name, lower(name)
+	e.iname, e.ilower = name, norm(name)
 	sorted = false
 end
 -- Asks the client for an uncached item once per item id; ITEM_DATA_LOAD_RESULT fills the name in.
@@ -123,7 +124,7 @@ function Index.Rebuild(store, rosterApi, altsApi)
 			recipeID = recipeID,
 			skillLine = line,
 			rname = rname,
-			rlower = lower(rname),
+			rlower = norm(rname),
 			level = 0,
 			owners = {},
 		}
@@ -236,9 +237,10 @@ function Index.LoadNames()
 	end
 	nextBatch()
 end
--- Online, then online as another character, then offline by most recent sighting (roster lastOnline is seconds ago).
--- Given a recipe, whoever is on and still has to wait for it goes below those who don't.
-local function crafterList(owners, recipeID)
+-- First whoever can make it now: on with any character and, given a recipe, not waiting for its cooldown. Of those the
+-- guild crafters lead. Then online, online as another character, and offline by most recent sighting (roster lastOnline is
+-- seconds ago). list is the recipes they can make it with: an item can have one in each of two professions.
+local function crafterList(owners, list, recipeID)
 	local out, now = {}, recipeID and GetServerTime()
 	for _, guid in ipairs(owners) do
 		local rec = records[guid]
@@ -254,15 +256,21 @@ local function crafterList(owners, recipeID)
 				end
 			end
 			c.ready = recipeID and ns.Prof.Cooldowns.Ready(guid, recipeID) or nil
-			c.waiting = c.status ~= "offline" and c.ready ~= nil and c.ready > now
+			c.free = c.status ~= "offline" and not (c.ready and c.ready > now)
+			c.chosen = false
+			for _, e in ipairs(c.free and list or {}) do
+				c.chosen = c.chosen or ns.Crafters.Is(guid, e.skillLine) == true
+			end
 			out[#out + 1] = c
 		end
 	end
 	table.sort(out, function(a, b)
-		if a.status ~= b.status then
+		if a.free ~= b.free then
+			return a.free
+		elseif a.chosen ~= b.chosen then
+			return a.chosen
+		elseif a.status ~= b.status then
 			return STATUS_RANK[a.status] < STATUS_RANK[b.status]
-		elseif a.waiting ~= b.waiting then
-			return b.waiting
 		end
 		local x, y = a.lastOnline or math.huge, b.lastOnline or math.huge
 		if x ~= y then
@@ -312,17 +320,18 @@ function Index.CraftersFor(itemID)
 			end
 		end
 	end
-	return crafterList(owners), entry or list[1]
+	return crafterList(owners, list), entry or list[1]
 end
 -- The same by recipe spell, for those that make no item, such as enchants.
 function Index.CraftersOf(recipeID)
 	local e = byRecipe[recipeID]
 	if e then
-		return crafterList(e.owners), e
+		return crafterList(e.owners, { e }), e
 	end
 end
 -- Entries matching query (and skillLine when given), those someone can make first, then hardest first as in the game's
--- own window, then by name; a short query matches all. A search goes by name instead, those starting with it first.
+-- own window, then by name; a short query matches all. A search puts names
+-- with the typed words as whole words first, then those someone can make, those starting with it, and goes by name.
 -- They are shared (callers must not change them); crafters are worked out on request by Crafters.
 function Index.List(query, skillLine)
 	local q = type(query) == "string" and query:match("^%s*(.-)%s*$") or ""
@@ -330,7 +339,7 @@ function Index.List(query, skillLine)
 	local hits = {}
 	link = tonumber(link)
 	local short = not link and #q < MIN_QUERY
-	q = q:lower()
+	local words, nq = Match.Words(q), Match.Norm(q)
 	if not sorted then
 		for _, e in ipairs(entries) do
 			e.name = nameOf(e)
@@ -356,7 +365,7 @@ function Index.List(query, skillLine)
 			if link then
 				hit = e.kind == "item" and e.id == link
 			elseif not short then
-				hit = (e.ilower and e.ilower:find(q, 1, true)) or (e.rlower and e.rlower:find(q, 1, true))
+				hit = (e.ilower and Match.Has(e.ilower, words)) or (e.rlower and Match.Has(e.rlower, words))
 			end
 			if hit then
 				hits[#hits + 1] = e
@@ -364,13 +373,22 @@ function Index.List(query, skillLine)
 		end
 	end
 	if not short then
+		local names, whole = {}, {} -- worked out once: a sort compares each many times
+		for _, e in ipairs(hits) do
+			names[e] = Match.Norm(e.name)
+			whole[e] = Match.HasWhole(names[e], words)
+		end
 		table.sort(hits, function(a, b)
-			local x, y = #a.owners > 0, #b.owners > 0
+			local x, y = whole[a], whole[b]
 			if x ~= y then
 				return x
 			end
-			local m, n = a.name:lower(), b.name:lower()
-			x, y = m:find(q, 1, true) == 1, n:find(q, 1, true) == 1
+			x, y = #a.owners > 0, #b.owners > 0
+			if x ~= y then
+				return x
+			end
+			local m, n = names[a], names[b]
+			x, y = Match.StartsWith(m, nq), Match.StartsWith(n, nq)
 			if x ~= y then
 				return x
 			end
@@ -383,5 +401,5 @@ function Index.List(query, skillLine)
 	return hits
 end
 function Index.Crafters(e)
-	return crafterList(e.owners, e.recipeID)
+	return crafterList(e.owners, { e }, e.recipeID)
 end

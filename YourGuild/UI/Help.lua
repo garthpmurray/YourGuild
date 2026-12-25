@@ -56,23 +56,25 @@ function UI.HelpGroups()
 	return groups
 end
 
-local HEADING_H, ROW_H, ICON_SIZE = 32, 42, 30
+local HEADING_H, ROW_H, ICON_SIZE = 32, 42, 30 -- ROW_H: at least, more when the text wraps
+local TITLE_Y, GAP, ROW_GAP = 5, 5, 9 -- above the title, between it and the text under it, and below that
+local TEXT_X, RIGHT = ICON_SIZE + 10, 8 -- where the text starts in a row, and the room right of a row
 local LEFT = { 16, 29 } -- where each column starts in its half; the scroll bar puts the halves left of the middle
 local STEP = 2 * ROW_H -- how far the wheel moves the page
 
 local function makeRow(parent)
 	local W = UI.Widgets
 	local row = CreateFrame("Frame", nil, parent)
-	row:SetHeight(ROW_H)
 	row.icon = W.makeIcon(row)
 	row.icon:SetSize(ICON_SIZE, ICON_SIZE)
 	row.icon:ClearAllPoints()
 	row.icon:SetPoint("TOPLEFT", 0, -4)
 	row.title = W.makeText(row, "GameFontHighlight", 1, 1, 1)
-	row.title:SetPoint("TOPLEFT", row.icon, "TOPRIGHT", 10, -1)
+	row.title:SetPoint("TOPLEFT", TEXT_X, -TITLE_Y)
+	row.title:SetWordWrap(true)
 	row.how = W.makeText(row, "GameFontHighlightSmall", 0.7, 0.7, 0.7)
-	row.how:SetPoint("BOTTOMLEFT", row.icon, "BOTTOMRIGHT", 10, 1)
-	row.how:SetPoint("BOTTOMRIGHT", row, "BOTTOMRIGHT", 0, ROW_H - ICON_SIZE - 3) -- level with its left end
+	row.how:SetPoint("TOPLEFT", row.title, "BOTTOMLEFT", 0, -GAP)
+	row.how:SetWordWrap(true)
 	return row
 end
 
@@ -84,17 +86,14 @@ function Help.Build(container)
 	local scroll, parent = UI.ScrollFrame(panel, STEP)
 	scroll:SetPoint("TOPLEFT", 4, -4)
 	scroll:SetPoint("BOTTOMRIGHT", -4 - UI.ScrollBarRoom(), 4)
-	scroll:HookScript("OnSizeChanged", function(_, width)
-		parent:SetWidth(width)
-	end)
 	local headings, rows = {}, {}
 	local function place(item, column, y)
 		item:ClearAllPoints()
 		item:SetPoint("TOPLEFT", parent, column == 1 and "TOPLEFT" or "TOP", LEFT[column], -y)
-		item:SetPoint("TOPRIGHT", parent, column == 1 and "TOP" or "TOPRIGHT", -8, -y)
+		item:SetPoint("TOPRIGHT", parent, column == 1 and "TOP" or "TOPRIGHT", -RIGHT, -y)
 		item:Show()
 	end
-	return function()
+	local function draw()
 		for _, list in ipairs({ headings, rows }) do
 			for _, item in ipairs(list) do
 				item:Hide()
@@ -112,12 +111,24 @@ function Help.Build(container)
 				local row = rows[used] or makeRow(parent)
 				rows[used] = row
 				row.icon:SetTexture(line[1])
+				-- A set width, as in the Roster's panel: with only an anchor on each side the game still cut it off.
+				local width = math.max((parent:GetWidth() or 0) / 2 - LEFT[column] - RIGHT - TEXT_X, 1)
+				row.title:SetWidth(width)
+				row.how:SetWidth(width)
 				row.title:SetText(line[2])
 				row.how:SetText(Help.Format(line[3]))
 				place(row, column, heights[column])
-				heights[column] = heights[column] + ROW_H
+				local text = (row.title:GetStringHeight() or 0) + (row.how:GetStringHeight() or 0)
+				local height = math.max(ROW_H, TITLE_Y + GAP + ROW_GAP + text)
+				row:SetHeight(height)
+				heights[column] = heights[column] + height
 			end
 		end
 		parent:SetHeight(math.max(heights[1], heights[2]))
 	end
+	scroll:HookScript("OnSizeChanged", function(_, width)
+		parent:SetWidth(width)
+		draw() -- the text wraps at another place
+	end)
+	return draw
 end

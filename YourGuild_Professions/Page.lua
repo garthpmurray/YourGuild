@@ -14,12 +14,12 @@ local makeText, makeButton, makePanel, makeIcon = W.makeText, W.makeButton, W.ma
 local baseRow, drawSelected = W.baseRow, W.drawSelected
 
 -- The content area is 836 wide and 568 high with a skin, 544 without.
-local ROWH, PROF_ROWH = 26, 32
+local ROWH, PROF_ROWH = 36, 32
 local SIDE_W, RIGHT_X, RIGHT_W = 190, 200, 636
 local BAR_H, HEADER_H, PANEL_Y = 40, 20, 354
-local PROF_ROWS, RECIPE_ROWS, PANEL_ROWS = 16, 11, { 3, 4 } -- All, 3 headings, 12 professions; the panel without and with a skin
-local CRAFTER_ROWS, PIN_H = { 19, 20 }, 22 -- the Guild crafters page without and with a skin; its entry at the side's foot
-local ICON_X, NAME_X, WHO_X = W.ICON_X, 32, 430 -- inside a row
+local PROF_ROWS, RECIPE_ROWS, PANEL_ROWS = 16, 8, { 3, 4 } -- All, 3 headings, 12 professions; the panel without and with a skin
+local CRAFTER_ROWS, PIN_H = { 18, 19 }, 22 -- the Guild crafters page without and with a skin; its entry at the side's foot
+local ICON_X, NAME_X, WHO_X, BUTTON_W, BUTTON_H = W.ICON_X, 32, 332, 72, 22 -- inside a row
 local PERSON_H, REAGENT_H, TITLE_H, LISTS_Y = 34, 28, 46, 66 -- the panel: crafters left, reagents right
 local CRAFTERS_W, REAGENTS_X = 330, 384
 
@@ -87,10 +87,23 @@ local function lineRow(row, onClick)
 	row.toggle:SetPoint("LEFT", row, "LEFT", ICON_X + 3, 0)
 	row.dot = row:CreateTexture(nil, "ARTWORK")
 	row.dot:SetSize(8, 8)
-	row.dot:SetPoint("LEFT", row, "LEFT", WHO_X - 14, 0)
+	row.dot:SetPoint("LEFT", row, "LEFT", WHO_X - 14, 7)
 	row.who = makeText(row, "GameFontHighlight", 1, 1, 1)
-	row.who:SetPoint("LEFT", row, "LEFT", WHO_X, 0)
-	row.who:SetPoint("RIGHT", row, "RIGHT", 0, 0)
+	row.status = makeText(row, "GameFontDisableSmall", 0.5, 0.5, 0.5)
+	row.status:SetPoint("LEFT", row, "LEFT", WHO_X, -8)
+	row.status:SetPoint("RIGHT", row, "RIGHT", -BUTTON_W - 12, -8)
+	row.button = makeButton(row, L.WHISPER, BUTTON_W, BUTTON_H, "Button")
+	row.button:SetPoint("RIGHT", row, "RIGHT", -6, 0)
+	row.button:SetScript("OnClick", function()
+		local line = row.line
+		local best = Lines.Best(line)
+		if best.action == "whisper" then
+			local c = best.crafter
+			Lines.Whisper({ guid = c.guid, status = c.status, via = c.via, entry = line.entry })
+		elseif best.action == "ask" then
+			Lines.AskGuild(line)
+		end
+	end)
 	row.info:SetPoint("LEFT", row, "LEFT", 220, 0)
 	row.info:SetPoint("RIGHT", row, "RIGHT", -8, 0)
 	row.info:SetTextColor(0.7, 0.7, 0.7)
@@ -102,40 +115,39 @@ local function drawLine(row, line, recipeID)
 	local recipe, group = kind == "recipe", kind == "group"
 	refreshTip(row, recipe and line.entry or nil)
 	row.band:SetShown(group)
-	row.toggle:SetShown(group)
+	row.toggle:SetShown(group and line.canClose)
 	local selected = recipe and line.entry.recipeID == recipeID
 	drawSelected(row, selected)
-	row.hover:SetShown(recipe or group)
+	row.hover:SetShown(recipe or (group and line.canClose))
 	row.icon:SetShown(recipe)
 	row.info:SetShown(group)
-	local status
 	local nameX, nameRight = ICON_X, WHO_X + 170
-	local who
-	local known = true
+	local best = recipe and Lines.Best(line) or {}
+	local known = not recipe or best.status ~= nil
 	if recipe then
 		row.icon:SetTexture(Lines.Icon(line))
 		nameX, nameRight = NAME_X, WHO_X - 24
-		local crafters = Lines.CraftersOf(line)
-		local first = crafters[1]
-		if first then
-			who = Lines.Name(first.guid)
-			who = #crafters > 1 and L.CRAFTER_MORE_FMT:format(who, #crafters - 1) or who
-			status = first.status
-		else
-			known, who = false, L.NO_CRAFTER
-		end
 		row.icon:SetAlpha(known and 1 or 0.5)
 		row.who:SetTextColor(unpack((known or selected) and WHITE or GREY))
+		local shade = selected and 0.75 or 0.5
+		row.status:SetTextColor(shade, shade, shade)
+		row.button:SetText(best.action == "whisper" and L.WHISPER or L.ASK_GUILD)
 	elseif group then
-		nameX, nameRight = NAME_X, 214
+		nameX, nameRight = line.canClose and NAME_X or ICON_X, 214
 		row.info:SetText(line.detail)
 		row.toggle:SetTexture("Interface\\Buttons\\UI-" .. (line.open and "Minus" or "Plus") .. "Button-Up")
 	end
-	row.who:SetShown(who ~= nil)
-	row.who:SetText(who or "")
-	row.dot:SetShown(status ~= nil)
-	if status then
-		row.dot:SetColorTexture(unpack(DOT[status]))
+	row.button:SetShown(best.action ~= nil)
+	local whoY = best.info and 7 or 0 -- in the middle with nothing under it
+	row.who:SetPoint("LEFT", row, "LEFT", WHO_X, whoY)
+	row.who:SetPoint("RIGHT", row, "RIGHT", -BUTTON_W - 12, whoY)
+	row.who:SetShown(recipe)
+	row.who:SetText(best.who or "")
+	row.status:SetText(best.info or "")
+	row.dot:SetShown(best.status ~= nil)
+	if best.status then
+		row.dot:SetPoint("LEFT", row, "LEFT", WHO_X - 14, whoY)
+		row.dot:SetColorTexture(unpack(DOT[best.status]))
 	end
 	row.name:SetPoint("LEFT", row, "LEFT", nameX, 0)
 	row.name:SetPoint("RIGHT", row, "LEFT", nameRight, 0)
@@ -147,19 +159,30 @@ local function drawLine(row, line, recipeID)
 	end
 end
 
+local function showPersonTip(row)
+	GameTooltip:SetOwner(row, "ANCHOR_RIGHT")
+	for i, text in ipairs(Lines.CrafterTip(row.line)) do
+		if i == 1 then
+			---@diagnostic disable-next-line: missing-parameter
+			GameTooltip:SetText(text)
+		else
+			GameTooltip:AddLine(text, 1, 1, 1)
+		end
+	end
+	GameTooltip:Show()
+end
+
 -- A row of the panel's left side: someone who can make the recipe, or a note. Two lines, like the professions.
 local function personRow(row)
 	baseRow(row)
 	row:HookScript("OnMouseDown", function(self, button)
-		if button == "RightButton" and self.line.kind == "crafter" then
+		if (button == "LeftButton" or button == "RightButton") and self.line.kind == "crafter" then
 			UI.MemberMenu(Lines.Reach(self.line), self)
 		end
 	end)
 	row:HookScript("OnEnter", function(self)
-		if self.tabard:IsShown() then
-			GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-			GameTooltip:SetText(L.GUILD_CRAFTER_FMT:format(ns.Crafters.Names(self.line.guid)))
-			GameTooltip:Show()
+		if self.line.kind == "crafter" then
+			showPersonTip(self)
 		end
 	end)
 	row:HookScript("OnLeave", function()
@@ -169,7 +192,7 @@ local function personRow(row)
 	row.dot = row:CreateTexture(nil, "ARTWORK")
 	row.dot:SetSize(8, 8)
 	row.dot:SetPoint("LEFT", row, "LEFT", ICON_X, 7)
-	row.button = makeButton(row, L.WHISPER, 72, ROWH - 4, "Button")
+	row.button = makeButton(row, L.WHISPER, BUTTON_W, BUTTON_H, "Button")
 	row.button:SetPoint("RIGHT")
 	row.button:SetScript("OnClick", function()
 		Lines.Whisper(row.line)
@@ -191,6 +214,13 @@ end
 local function drawPerson(row, line)
 	row.line = line
 	local crafter, may = line.kind == "crafter", line.kind == "may"
+	if GameTooltip:IsOwned(row) then -- drawn anew under the mouse
+		if crafter then
+			showPersonTip(row)
+		else
+			GameTooltip:Hide()
+		end
+	end
 	local me, whisper = crafter and Lines.IsMe(line), crafter and Lines.WhisperTarget(line) ~= nil
 	row.hover:SetShown(crafter)
 	row.dot:SetShown(crafter)
@@ -267,7 +297,7 @@ local function makeHeading(parent)
 	heading.ask:SetScript("OnClick", function()
 		Lines.AskGuild(heading.line)
 	end)
-	heading.wowhead = W.makeButton(heading, L.WOWHEAD, 80, 22, "Button")
+	heading.wowhead = W.makeButton(heading, L.WOWHEAD, 96, 22, "Button")
 	heading.wowhead:SetPoint("RIGHT", heading.ask, "LEFT", -6, 0)
 	heading.wowhead:SetScript("OnClick", function()
 		ns.Prof.CopyBox.Open(YourGuildSources.Link(heading.entry.recipeID), heading.line.text)
@@ -334,6 +364,7 @@ function Page.build(parent)
 	-- Also skillLine (nil: all professions), recipeID, and wanted: a skillLine asked for before anyone is known to have it.
 	-- closed: the headings whose recipes are hidden. trail: where each click on a reagent was made, for Back.
 	-- crafters: the Guild crafters page is showing, for officers, in place of the recipes.
+	-- all: every recipe was asked for. home: nothing was, so there is a prompt in place of a list.
 	local state = { query = "", closed = {}, trail = {} }
 	local professions, main, panel, reagents, render, show
 	local typing = 0
@@ -353,10 +384,22 @@ function Page.build(parent)
 		create = function(row)
 			baseRow(row, function(line)
 				if line.kind ~= "section" then
-					state.skillLine, state.wanted, state.recipeID, state.trail = line.skillLine, nil, nil, {}
-					state.crafters = nil
-					render(true)
+					state.trail = {}
+					-- A search covers every profession, so picking one ends it.
+					show("", line.skillLine, nil, line.kind == "all")
 				end
+			end)
+			row:HookScript("OnEnter", function(self)
+				if self.line.tip then
+					GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+					---@diagnostic disable-next-line: missing-parameter
+					GameTooltip:SetText(self.line.text)
+					GameTooltip:AddLine(self.line.tip, 1, 1, 1, true)
+					GameTooltip:Show()
+				end
+			end)
+			row:HookScript("OnLeave", function()
+				GameTooltip:Hide()
 			end)
 			row.share = makeText(row, "GameFontHighlightSmall", 1, 1, 1)
 			row.share:SetPoint("RIGHT", row, "RIGHT", -8, 0)
@@ -369,7 +412,7 @@ function Page.build(parent)
 		draw = function(row, line)
 			row.line = line
 			local section = line.kind == "section"
-			local selected = not section and not state.crafters and line.skillLine == state.skillLine
+			local selected = not section and not state.crafters and not state.home and line.skillLine == state.skillLine
 			drawSelected(row, selected)
 			for _, part in ipairs({ row.icon, row.name, row.info, row.hover }) do
 				part:SetShown(not section)
@@ -430,6 +473,15 @@ function Page.build(parent)
 	crafters.frame:SetPoint("TOPLEFT", parent, "TOPLEFT", RIGHT_X, -8)
 	crafters.frame:SetPoint("BOTTOMRIGHT")
 
+	local home = CreateFrame("Frame", nil, parent)
+	home:SetPoint("TOPLEFT", parent, "TOPLEFT", RIGHT_X, -BAR_H)
+	home:SetPoint("BOTTOMRIGHT")
+	for i, line in ipairs({ { L.HOME, "GameFontHighlight", 0.8 }, { L.HOME_MORE, "GameFontHighlightSmall", 0.6 } }) do
+		local text = makeText(home, line[2], line[3], line[3], line[3])
+		text:SetPoint("CENTER", home, "CENTER", 0, 40 - i * 20)
+		text:SetText(line[1])
+	end
+
 	local panelFrame = makePanel(parent)
 	panelFrame:SetPoint("TOPLEFT", parent, "TOPLEFT", RIGHT_X, -PANEL_Y)
 	panelFrame:SetPoint("BOTTOMRIGHT")
@@ -454,7 +506,7 @@ function Page.build(parent)
 		create = function(row)
 			reagentRow(row, function(r)
 				if r.recipe then
-					table.insert(state.trail, { state.query, state.skillLine, state.recipeID })
+					table.insert(state.trail, { state.query, state.skillLine, state.recipeID, state.all })
 					show("", r.recipe.skillLine, r.recipe.recipeID)
 				end
 			end)
@@ -464,7 +516,7 @@ function Page.build(parent)
 	heading.back:SetScript("OnClick", function()
 		local from = table.remove(state.trail)
 		if from then -- typing empties the trail a moment before the button goes
-			show(from[1], from[2], from[3])
+			show(from[1], from[2], from[3], from[4])
 		end
 	end)
 	reagents.frame:SetPoint("TOPLEFT", body, "TOPLEFT", REAGENTS_X, -LISTS_Y)
@@ -483,16 +535,20 @@ function Page.build(parent)
 		reagents:SetLines(needs, resetScroll)
 	end
 
+	local function pick(line)
+		state.recipeID = line.entry.recipeID
+		main:Redraw()
+		showPanel(line, true)
+	end
+
 	main = UI.List(parent, {
 		rowHeight = ROWH,
 		rows = RECIPE_ROWS,
 		create = function(row)
 			lineRow(row, function(line)
 				if line.kind == "recipe" then
-					state.recipeID = line.entry.recipeID
-					main:Redraw()
-					showPanel(line, true)
-				elseif line.kind == "group" and not Lines.IsSearch(state.query) then
+					pick(line)
+				elseif line.kind == "group" and line.canClose then
 					state.closed[line.key] = not state.closed[line.key] or nil
 					render()
 				end
@@ -540,6 +596,7 @@ function Page.build(parent)
 		if not known then
 			state.skillLine = nil
 		end
+		state.home = not (Lines.IsSearch(state.query) or state.skillLine or state.wanted or state.all or state.recipeID)
 		professions:SetLines(list)
 
 		local officer = ns.Crafters.IsOfficer(UnitGUID("player"))
@@ -551,8 +608,10 @@ function Page.build(parent)
 			SetSmallGuildTabardTextures("player", pin.tabard.emblem, pin.tabard.banner)
 			pin.tabard:Show()
 		end
-		for _, part in ipairs({ box, header, main.frame, panelFrame }) do
-			part:SetShown(not state.crafters)
+		box:SetShown(not state.crafters)
+		home:SetShown(state.home and not state.crafters)
+		for _, part in ipairs({ header, main.frame, panelFrame }) do
+			part:SetShown(not state.crafters and not state.home)
 		end
 		crafters.frame:SetShown(state.crafters == true)
 		if state.crafters then
@@ -560,6 +619,10 @@ function Page.build(parent)
 			return
 		end
 
+		if state.home then
+			main:SetLines({}, true)
+			return
+		end
 		local found = Lines.Recipes(state.query, state.skillLine)
 		local lines = Lines.Grouped(found, state.skillLine, not Lines.IsSearch(state.query) and state.closed or nil)
 		local before = state.recipeID
@@ -577,7 +640,8 @@ function Page.build(parent)
 		if not userInput then
 			return
 		end
-		state.query, state.wanted, state.recipeID, state.trail = text, nil, nil, {}
+		state.query, state.skillLine, state.wanted, state.recipeID, state.trail = text, nil, nil, nil, {}
+		state.all = nil
 		typing = typing + 1
 		local mine = typing
 		C_Timer.After(TYPING_DELAY, function()
@@ -585,6 +649,34 @@ function Page.build(parent)
 				render(true)
 			end
 		end)
+	end)
+
+	W.makeClear(box, function()
+		state.trail = {}
+		show("")
+	end)
+	box:SetAltArrowKeyMode(false)
+	box:SetScript("OnArrowPressed", function(_, key)
+		local step = key == "DOWN" and 1 or key == "UP" and -1
+		if not step then
+			return
+		end
+		if not state.recipeID then -- a search is still waiting on the typing delay
+			render(true)
+		end
+		local lines, at = main:Lines(), nil
+		for i, line in ipairs(lines) do
+			if line.kind == "recipe" and line.entry.recipeID == state.recipeID then
+				at = i
+			end
+		end
+		repeat -- over the headings
+			at = (at or 0) + step
+		until not lines[at] or lines[at].kind == "recipe"
+		if lines[at] then
+			pick(lines[at])
+			main:ShowLine(at)
+		end
 	end)
 
 	parent:HookScript("OnShow", function()
@@ -600,8 +692,8 @@ function Page.build(parent)
 	view =
 		{ professions = professions, main = main, panel = panel, reagents = reagents, pin = pin, crafters = crafters }
 
-	function show(query, skillLine, recipeID)
-		state.crafters = nil
+	function show(query, skillLine, recipeID, all)
+		state.crafters, state.all = nil, all
 		state.query, state.skillLine, state.wanted = query, nil, skillLine -- render selects it once it is known
 		state.recipeID, state.wantedRecipe = recipeID, recipeID -- selected if the list has it
 		typing = typing + 1 -- drops a search still waiting on the typing delay
@@ -643,7 +735,13 @@ function Page.build(parent)
 	end
 
 	function view.State()
-		return { query = state.query, skillLine = state.skillLine, recipeID = state.recipeID, crafters = state.crafters }
+		return {
+			query = state.query,
+			skillLine = state.skillLine,
+			recipeID = state.recipeID,
+			crafters = state.crafters,
+			home = state.home,
+		}
 	end
 
 	Index.LoadNames()

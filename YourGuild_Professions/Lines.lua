@@ -4,7 +4,7 @@ ns.Prof = ns.Prof or {}
 local Lines = {}
 ns.Prof.Lines = Lines
 local L = ns.L
-local Index = ns.Prof.Index
+local Index, Match = ns.Prof.Index, ns.Prof.Match
 
 local MIN_QUERY, MAY_NAMES = 2, 3
 local UNKNOWN_ICON = 134400
@@ -56,8 +56,9 @@ function Lines.Link(entry)
 	return type(link) == "string" and not issecretvalue(link) and link or nil
 end
 
--- Like Ask guild, only fills in the chat box. Opened the way the game's own reply key does it: SendTell writes its text
--- a frame later, over any message put in before that, and has to guess where a name with a space ends.
+-- A request to one person, where Ask guild calls out to everyone; like it, only fills in the chat box. Opened the way the
+-- game's own reply key does it: SendTell writes its text a frame later, over any message put in before that, and has to
+-- guess where a name with a space ends.
 function Lines.Whisper(line)
 	local name = Lines.WhisperTarget(line)
 	if not (name and ChatFrameUtil and ChatFrameUtil.ChooseBoxForSend) then
@@ -67,7 +68,7 @@ function Lines.Whisper(line)
 	box:SetTellTarget(name)
 	box:SetChatType("WHISPER")
 	-- Naming the frame keeps the text out of the Communities window's own box.
-	ChatFrameUtil.OpenChat(line.entry and Lines.AskText(line.entry) or "", box.chatFrame)
+	ChatFrameUtil.OpenChat(line.entry and Lines.WhisperText(line.entry) or "", box.chatFrame)
 end
 
 local function entryIcon(entry)
@@ -111,6 +112,16 @@ local function crafterCount(rows)
 	return count == 2 and L.YOU_AND_ONE or L.YOU_AND_FMT:format(count - 1), true
 end
 
+-- Whether none of a profession's crafters has the addon: what they can make is not known, rather than nothing.
+local function unshared(rows)
+	for _, row in ipairs(rows) do
+		if row.recipes then -- only those with a record have a count
+			return false
+		end
+	end
+	return #rows > 0
+end
+
 -- "All", then every profession by name under the game's own split: crafting, gathering, secondary. The crafters are
 -- everyone who has it, recorded or roster-only; the share is of its recipes that someone who shares theirs can make.
 function Lines.Professions()
@@ -137,7 +148,8 @@ function Lines.Professions()
 			detail = detail,
 			mine = mine,
 			known = s and s.known or 0,
-			share = s and percent(s) or "",
+			share = unshared(rows) and L.NOT_SHARED or s and percent(s) or "",
+			tip = unshared(rows) and L.NOT_SHARED_WHY or nil,
 		})
 	end
 	local out = {
@@ -191,7 +203,7 @@ end
 
 -- The recipes under headings: the profession window's groups and order for one profession, professions for all of them.
 -- A single group needs no heading. closed = { [heading key] = true } leaves out what is under those headings; nil (a
--- search) shows everything.
+-- search) shows everything, and across professions puts the one with the best match first.
 function Lines.Grouped(recipes, skillLine, closed)
 	if recipes[1].kind ~= "recipe" then
 		return recipes
@@ -218,18 +230,20 @@ function Lines.Grouped(recipes, skillLine, closed)
 	if #list == 1 then
 		return recipes
 	end
-	table.sort(list, function(a, b)
-		if a.order ~= b.order then
-			return a.order < b.order
-		elseif a.text ~= b.text then
-			return a.text < b.text
-		end
-		return a.key < b.key
-	end)
+	if closed or skillLine then -- else they are already in the order of their best match
+		table.sort(list, function(a, b)
+			if a.order ~= b.order then
+				return a.order < b.order
+			elseif a.text ~= b.text then
+				return a.text < b.text
+			end
+			return a.key < b.key
+		end)
+	end
 	local out = {}
 	for _, g in ipairs(list) do
 		g.detail = L.GROUP_FMT:format(g.known, #g.recipes)
-		g.open = not (closed and closed[g.key])
+		g.open, g.canClose = not (closed and closed[g.key]), closed ~= nil
 		out[#out + 1] = g
 		for _, line in ipairs(g.open and g.recipes or {}) do
 			out[#out + 1] = line
@@ -253,10 +267,13 @@ function Lines.Reagents(entry)
 end
 
 -- A reagent's name, "have/need", and whether you have enough. Read when drawn: names load late and bags change.
--- What "Ask guild" and Whisper put in the chat box.
--- The plain name stands in while the game has no link yet.
+-- What "Ask guild" and Whisper put in the chat box. The plain name stands in while the game has no link yet.
 function Lines.AskText(entry)
 	return L.ASK_FMT:format(Lines.Link(entry) or entry.name, profName(entry.skillLine))
+end
+
+function Lines.WhisperText(entry)
+	return L.WHISPER_FMT:format(Lines.Link(entry) or entry.name)
 end
 
 -- Only fills in the chat box: the player reads it, edits it and presses Enter.
@@ -306,6 +323,23 @@ function Lines.Cooldown(line)
 	return L.READY_IN_FMT:format(ns.Age(left)), 1, 0.63, 0.25
 end
 
+-- What the mouse over a crafter says: what their tabard, the number after their name and "ready" mean.
+function Lines.CrafterTip(line)
+	local skillLine, tip = line.entry.skillLine, {}
+	if ns.Crafters.Is(line.guid, skillLine) then
+		tip[1] = L.GUILD_CRAFTER_FMT:format(ns.Crafters.Names(line.guid))
+	end
+	local level, cooldown = ns.Crafters.Level(line.guid, skillLine), Lines.Cooldown(line)
+	if level then
+		tip[#tip + 1] = L.LEVEL_TIP_FMT:format(profName(skillLine), level)
+	end
+	if cooldown then
+		tip[#tip + 1] = L.COOLDOWN_TIP_FMT:format(cooldown)
+	end
+	tip[#tip + 1] = L.CRAFTER_CLICK
+	return tip
+end
+
 function Lines.IsMe(line)
 	return line.guid ~= nil and line.guid == UnitGUID("player")
 end
@@ -349,13 +383,48 @@ function Lines.Panel(line)
 	return out
 end
 
-function Lines.Info(line)
-	local parts = {}
-	if line.status == "alt" then
-		parts[1] = L.ONLINE_AS_FMT:format(Lines.Name(line.via))
-	elseif line.status == "offline" then
-		parts[1] = L.LAST_ONLINE_FMT:format(ns.Age(line.lastOnline))
+-- Whether a crafter is on, in words.
+local function presence(c)
+	if c.status == "online" then
+		return L.ONLINE
+	elseif c.status == "alt" then
+		return L.ONLINE_AS_FMT:format(Lines.Name(c.via))
 	end
+	return L.LAST_ONLINE_FMT:format(ns.Age(c.lastOnline))
+end
+
+-- What a recipe's row says of its crafters: { who, status, info, action }. It names the first, or us when we can make it
+-- now. action is what its button does: "whisper", "ask" (the guild) or nil when it is us. status is nil with no crafter.
+function Lines.Best(line)
+	local crafters, me = Lines.CraftersOf(line), UnitGUID("player")
+	local best = crafters[1]
+	if not best then
+		return { who = L.NO_CRAFTER, action = "ask" }
+	end
+	for _, c in ipairs(crafters) do
+		if c.free and Lines.Reach(c) == me then
+			best = c
+			break
+		end
+	end
+	local who = Lines.IsMe(best) and L.YOU or Lines.Name(best.guid)
+	local info = not Lines.IsMe(best) and presence(best) or nil
+	if best.ready and best.ready > GetServerTime() then
+		local wait = Lines.Cooldown(best)
+		info = info and info .. " - " .. wait or wait
+	end
+	local ours = best.status ~= "offline" and Lines.Reach(best) == me
+	return {
+		who = #crafters > 1 and L.CRAFTER_MORE_FMT:format(who, #crafters - 1) or who,
+		status = best.status,
+		info = info,
+		action = not ours and (Lines.WhisperTarget(best) and "whisper" or "ask") or nil,
+		crafter = best,
+	}
+end
+
+function Lines.Info(line)
+	local parts = { presence(line) }
 	if type(line.ts) == "number" then
 		parts[#parts + 1] = L.UPDATED_FMT:format(ns.Age(GetServerTime() - line.ts))
 	end
@@ -365,8 +434,10 @@ end
 -- For officers: every member by profession, to choose guild crafters from. A member is listed under each profession
 -- they have, and under one they were chosen for and no longer have, so that can be undone. Within a profession: highest
 -- level first, then by name; members without the addon, whose level we can't know, last.
--- closed: the professions whose members are hidden.
-function Lines.GuildCrafters(closed)
+-- closed: the professions whose members are hidden. A query leaves the members whose name matches it, all of them shown.
+function Lines.GuildCrafters(closed, query)
+	local words = Match.Words(query)
+	local searching = #words > 0
 	local byLine, stats = {}, Index.Stats()
 	local function add(line, guid, row)
 		local m = ns.Roster.Get(guid)
@@ -374,7 +445,7 @@ function Lines.GuildCrafters(closed)
 			return
 		end
 		byLine[line] = byLine[line] or {}
-		if byLine[line][guid] then
+		if byLine[line][guid] or (searching and not Match.Has(Match.Norm(Lines.Name(guid)), words)) then
 			return
 		end
 		local total = stats[line] and stats[line].total or 0
@@ -401,8 +472,13 @@ function Lines.GuildCrafters(closed)
 		end
 	end
 	local profs = {}
-	for line in pairs(byLine) do
-		profs[#profs + 1] = line
+	for line, members in pairs(byLine) do
+		if next(members) then -- a search can leave none
+			profs[#profs + 1] = line
+		end
+	end
+	if searching and #profs == 0 then
+		return { { kind = "note", text = L.NO_MEMBERS } }
 	end
 	table.sort(profs, function(a, b)
 		return profName(a) < profName(b)
@@ -420,13 +496,14 @@ function Lines.GuildCrafters(closed)
 			end
 			return a.text < b.text
 		end)
-		local open = not (closed and closed[line])
+		local open = searching or not (closed and closed[line])
 		out[#out + 1] = {
 			kind = "group",
 			key = line,
 			skillLine = line,
 			text = profName(line),
 			open = open,
+			canClose = not searching,
 			info = (#members == 1 and L.ONE_MEMBER or L.MEMBERS_FMT:format(#members))
 				.. (chosen > 0 and L.CHOSEN_COUNT_FMT:format(chosen) or ""),
 		}
