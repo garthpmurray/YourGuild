@@ -862,6 +862,19 @@ local function help_page()
 		end
 	end
 	check(child.__height >= left + 32, "it is as tall as the taller column, so it can scroll to the end")
+	for _, fs in ipairs(seen.strings) do
+		if fs.__text == "|cffffd100Click|cffb3b3b3 it" then
+			helpers.fake(fs, "GetStringHeight", function()
+				return 500
+			end)
+			scroll.__scripts.OnSizeChanged(scroll, 400)
+			check(
+				fs.__parent.__height > 500 and child.__height > 500,
+				"text that wraps makes its row and the page taller"
+			)
+			helpers.fake(fs, "GetStringHeight", nil)
+		end
+	end
 	click(help)
 	check(page:IsShown() and not showing(ns.L.HELP_OPEN), "a second click returns to the page")
 
@@ -1515,6 +1528,11 @@ local function professions_page()
 	check(view.State().recipeID == 1, "the first result is selected")
 	check(view.main.rows[1].who.__text == ns.L.CRAFTER_MORE_FMT:format("Peer Two", 1), "its row names one crafter, +1")
 	check(shownRows(view.main) == 1, "only that row shows")
+	local first = view.main.rows[1]
+	check(first.status.__text == "online" and first.button:IsShown(), "says they are online, with a button")
+	first.button.__scripts.OnClick(first.button)
+	check(tells[1] == "Peer Two" and asked[1]:find("Could you make", 1, true) ~= nil, "which whispers them")
+	tells[1], asked[1] = nil, nil
 	local crafters = {}
 	for _, line in ipairs(view.panel:Lines()) do
 		if line.kind == "crafter" then
@@ -1528,7 +1546,7 @@ local function professions_page()
 	)
 	check(crafters[ALT] == nil, "a hostile record is skipped")
 	check(
-		view.panel.rows[1].info.__text == "updated 2h ago"
+		view.panel.rows[1].info.__text == "online - updated 2h ago"
 			and view.panel.rows[2].info.__text == "online as Third Alt - updated 2h ago",
 		"crafter rows tell status and age"
 	)
@@ -1543,7 +1561,7 @@ local function professions_page()
 		b.__scripts.OnClick(b)
 	end
 	check(tells[1] == "Peer Two", "whisper targets the crafter's name")
-	check(asked[1] and asked[1]:find("Looking for a crafter: |cff1eff00|Hitem:100", 1, true), "and links the item")
+	check(asked[1] and asked[1]:find("Could you make |cff1eff00|Hitem:100", 1, true), "and links the item")
 	local menu
 	helpers.fake(env, "UnitPopup_OpenMenu", function(_, context)
 		menu = context
@@ -1551,6 +1569,9 @@ local function professions_page()
 	local person = rowOf(view.panel, "guid", P3)
 	person.__scripts.OnMouseDown(person, "RightButton")
 	check(menu and menu.name == "Third Alt", "a right click on a crafter opens the game's menu, for who is online")
+	menu = nil
+	person.__scripts.OnMouseDown(person, "LeftButton")
+	check(menu and menu.name == "Third Alt", "and so does a left click")
 	local ba = whisperButton(P3)
 	if ba then
 		ba.__scripts.OnClick(ba)
@@ -1564,14 +1585,13 @@ local function professions_page()
 	helpers.fake(ns.Crafters, "Names", function()
 		return "Blacksmithing"
 	end)
-	local order = { view.panel.rows[1].line.guid, view.panel.rows[2].line.guid }
 	ns.Prof.Page.Refresh()
 	person = rowOf(view.panel, "guid", P3)
 	check(person.tabard:IsShown(), "a guild crafter has the guild's tabard")
 	check(not rowOf(view.panel, "guid", PEER).tabard:IsShown(), "and nobody else")
 	check(
-		view.panel.rows[1].line.guid == order[1] and view.panel.rows[2].line.guid == order[2],
-		"the tabard moves nobody up the list"
+		view.panel.rows[1].line.guid == P3 and view.panel.rows[2].line.guid == PEER,
+		"a guild crafter who can make it now comes first"
 	)
 	ns.DB.Store("cd")[P3] = { ts = 1, h = "x", data = { c = { [person.line.entry.recipeID] = 5 } } }
 	ns.Prof.Page.Refresh()
@@ -1585,6 +1605,13 @@ local function professions_page()
 	end)
 	person.__scripts.OnEnter(person)
 	check(tip == "Guild crafter: Blacksmithing", "the mouse over them says what the tabard means")
+	local realOwned = env.GameTooltip.IsOwned
+	helpers.fake(env.GameTooltip, "IsOwned", function(_, owner)
+		return owner == person
+	end)
+	view.panel:SetLines({ rowOf(view.panel, "guid", PEER).line })
+	check(tip ~= "Guild crafter: Blacksmithing", "and is about whoever the row under it now shows")
+	env.GameTooltip.IsOwned = realOwned
 	ns.Crafters.Is, ns.Crafters.Names = realIs, realNames
 	ns.Prof.Page.Refresh()
 
@@ -1622,6 +1649,14 @@ local function professions_page()
 	flushTimers("typing with a profession picked")
 	state = view.State()
 	check(state.skillLine == nil and state.query == "bracer", "typing searches every profession")
+	check(box.clear:IsShown(), "with an X to clear it")
+	box.clear.__scripts.OnClick(box.clear)
+	check(view.State().query == "" and typed == "", "which ends the search")
+	typed = "bracer"
+	box.__scripts.OnTextChanged(box, true)
+	box.__scripts.OnEscapePressed(box)
+	flushTimers("escape while typing")
+	check(view.State().query == "" and typed == "", "and so does Escape, even before the search has run")
 	view.SetFilter({ skillLine = 164 })
 	state = view.State()
 	check(
@@ -1630,8 +1665,8 @@ local function professions_page()
 	)
 
 	check(
-		#view.main.rows == 11 and #view.panel.rows == 3 and #view.reagents.rows == 4,
-		"Recipes: 11 rows above the panel"
+		#view.main.rows == 8 and #view.panel.rows == 3 and #view.reagents.rows == 4,
+		"Recipes: 8 rows above the panel"
 	)
 	typed = "zzz"
 	box.__scripts.OnTextChanged(box, false)
@@ -1784,7 +1819,23 @@ local function guild_crafters_page()
 	row.check:SetChecked(false)
 	row.check.__scripts.OnClick(row.check)
 	check(not ns.Crafters.Is(guid, line), "and undoes it")
-	view.SetFilter({ query = "x" })
+	local search, typed = view.crafters.box, "tw pe"
+	search.GetText = function()
+		return typed
+	end
+	search.SetText = function(_, text) -- as in the game, text set by code is a change too
+		typed = text
+		search.__scripts.OnTextChanged(search, false)
+	end
+	search.__scripts.OnTextChanged(search, true)
+	local hits = view.crafters.list:Lines()
+	check(#hits == 2 and hits[2].guid == PEER and not hits[1].canClose, "officers can search the members")
+	typed = "nobody"
+	search.__scripts.OnTextChanged(search, true)
+	check(view.crafters.list:Lines()[1].text == ns.L.NO_MEMBERS, "and are told when nobody matches")
+	search.clear.__scripts.OnClick(search.clear)
+	check(member() ~= nil and typed == "", "the X lists everyone again")
+	view.SetFilter({ query = "xx" })
 	check(not view.crafters.frame:IsShown() and view.main.frame:IsShown(), "a search goes back to the recipes")
 	view.pin.__scripts.OnMouseDown(view.pin, "LeftButton")
 	officer = false
@@ -1807,11 +1858,8 @@ local function prof_window_refresh()
 	frame.SetVerticalScroll = function(_, to)
 		offset = to
 	end
-	check(
-		shownRows(view.main) == 11 and view.State().recipeID == 1,
-		"eleven rows show and the first recipe is selected"
-	)
-	offset = 26
+	check(shownRows(view.main) == 8 and view.State().recipeID == 1, "eight rows show and the first recipe is selected")
+	offset = 36
 	frame.__scripts.OnVerticalScroll(frame, offset)
 	local second = view.main.rows[1]
 	second.__scripts.OnMouseDown(second, "LeftButton")
@@ -1821,10 +1869,10 @@ local function prof_window_refresh()
 	view.Refresh()
 	local state = view.State()
 	check(
-		state.recipeID == 2 and state.skillLine == 164 and offset == 26,
+		state.recipeID == 2 and state.skillLine == 164 and offset == 36,
 		"a refresh keeps the recipe, the profession and the scroll"
 	)
-	view.SetFilter("R")
+	view.SetFilter("R0")
 	check(view.State().recipeID == 1 and offset == 0, "a new search selects the first recipe and goes to the top")
 	view.SetFilter({ skillLine = 164 })
 	second = view.main.rows[2]
@@ -1858,6 +1906,11 @@ end
 
 local function clickRow(row)
 	row.__scripts.OnMouseDown(row, "LeftButton")
+end
+
+-- The page opens with no list; a click on All professions gives every recipe.
+local function showAll(view)
+	clickRow(view.professions.rows[1])
 end
 
 local ENGINEERING = 333 -- any profession the test guild does not have yet
@@ -1940,6 +1993,27 @@ local function prof_window_selection()
 	seen.stop()
 	local view = ns.UI.BuildView("professions")
 	local main, offset = view.main, fakeScroll(view.main)
+	local function selectedProf()
+		for _, row in ipairs(view.professions.rows) do
+			if row:IsShown() and row.selected:IsShown() then
+				return row.line.kind
+			end
+		end
+	end
+	check(view.State().home and #main:Lines() == 0 and not main.frame:IsShown(), "it opens with no list")
+	check(view.Box():IsShown() and selectedProf() == nil, "only the search box, and no profession picked")
+	view.Box().__scripts.OnArrowPressed(view.Box(), "DOWN")
+	check(view.State().recipeID == nil, "an arrow has nothing to move through")
+	showAll(view)
+	check(
+		#main:Lines() == 20 and main.frame:IsShown() and selectedProf() == "all",
+		"All professions lists every recipe"
+	)
+	view.Refresh()
+	check(#main:Lines() == 20, "and a refresh keeps it")
+	view.Box().clear.__scripts.OnClick(view.Box().clear)
+	check(view.State().home, "clearing the search goes back to the start")
+	showAll(view)
 	local function markedRow()
 		for i, row in ipairs(main.rows) do
 			if row:IsShown() and row.line.kind == "recipe" and row.selected:IsShown() then
@@ -1948,7 +2022,7 @@ local function prof_window_selection()
 		end
 	end
 
-	main.frame:SetVerticalScroll(234)
+	main.frame:SetVerticalScroll(324)
 	clickRow(main.rows[6])
 	check(view.State().recipeID == 15, "recipe 15 is selected")
 	main.frame:SetVerticalScroll(0)
@@ -1982,11 +2056,20 @@ local function prof_window_selection()
 	clickRow(main.rows[3])
 	local box = view.Box()
 	box.GetText = function()
-		return "R"
+		return "R0"
 	end
 	box.__scripts.OnTextChanged(box, true)
 	flushTimers("typing")
 	check(view.State().recipeID == 1 and markedRow() == 1, "typing selects the first recipe")
+	box.__scripts.OnArrowPressed(box, "DOWN")
+	check(view.State().recipeID == 2, "the down arrow selects the next")
+	box.__scripts.OnArrowPressed(box, "UP")
+	box.__scripts.OnArrowPressed(box, "UP")
+	check(view.State().recipeID == 1, "the up arrow the one before, and stops at the first")
+	box.__scripts.OnTextChanged(box, true)
+	box.__scripts.OnArrowPressed(box, "DOWN")
+	flushTimers("typing")
+	check(view.State().recipeID == 2, "an arrow right after typing moves in the new results")
 	ns.UI.Window.Reset()
 	restore()
 end
@@ -2008,6 +2091,7 @@ local function prof_window_names()
 	ns.UI.Open("professions")
 	flushTimers("names page")
 	local view, refreshes = ns.UI.BuildView("professions"), 0
+	showAll(view)
 	local realRefresh = view.Refresh
 	view.Refresh = function()
 		refreshes = refreshes + 1
@@ -2114,6 +2198,7 @@ local function prof_window_skin()
 		ns.UI.Open("professions")
 		seen.stop()
 		local view = ns.UI.BuildView("professions")
+		showAll(view)
 		local row, color = view.main.rows[1], {}
 		row.selected.SetColorTexture = function(_, ...)
 			color = { ... }
@@ -2141,7 +2226,7 @@ local function prof_window_skin()
 	for _, c in ipairs(calls.Button) do
 		whispers = whispers + (c[1].__text == ns.L.WHISPER and 1 or 0)
 	end
-	check(whispers == 4, "every Whisper button goes through the skin")
+	check(whispers == 12, "every Whisper button goes through the skin")
 	check(selectedColor() == "0.10 0.20 0.30 0.35", "the selected row takes the skin's accent colour")
 	accent = { 0.4, 0.5, 0.6 }
 	check(selectedColor() == "0.40 0.50 0.60 0.35", "and follows a change on the next redraw")
@@ -2156,7 +2241,7 @@ local function prof_window_skin()
 	check(selectedColor() == "1.00 0.82 0.00 0.35", "without a skin the selected row is gold")
 	check(#view.professions.rows == 16, "without a skin, All and 12 professions fit")
 	check(#madeWith(seen, "InsetFrameTemplate") == 2, "without a skin the panels use Blizzard's inset")
-	check(#madeWith(seen, "UIPanelButtonTemplate") == 6, "and the buttons Blizzard's button")
+	check(#madeWith(seen, "UIPanelButtonTemplate") == 14, "and the buttons Blizzard's button")
 	ns.UI.Window.Reset()
 	restore()
 end
@@ -2183,6 +2268,7 @@ local function shift_click_link()
 	ns.UI.Window.Reset()
 	ns.UI.Open("professions")
 	local view = ns.UI.BuildView("professions")
+	showAll(view)
 	local box = view.Box()
 	local inBox, sets, shown = false, 0, nil
 	local function watchBox(b, hasFocus)

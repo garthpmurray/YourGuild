@@ -7,7 +7,7 @@ Guild addons for World of Warcraft: Forever. In the game they take your guild's 
 
 They look like EllesmereUI if you use it, and like Blizzard's own windows if you don't.
 
-![The Professions window, searching for elixirs](docs/images/professions.png)
+![The Professions window, searching for bags](docs/images/professions.png)
 
 ## Install
 
@@ -52,11 +52,11 @@ The CurseForge app does it for you. By hand: quit the game, delete the old `Your
 | Search from the Professions window | Type in the **Who can make…** box we add to the game's window, pick a result with the arrow keys and press Enter. A recipe you know opens ready to craft |
 | See who can make an item | Hold the mouse over it, or Alt-click it. Enchants work too |
 | See how a reagent is made | Click it in a recipe. **Back** returns you |
-| See where a recipe comes from | Pick it and look under its name: who trains, sells or drops it. We have most of them. **Wowhead** gives you a link to copy for any recipe |
+| See where a recipe comes from | Pick it and look under its name: who trains, sells or drops it. We have most of them. **Wowhead link** gives you a link to copy for any recipe |
 | Ask the guild for a craft | **Ask guild** on a recipe. It fills in the chat box, and you press Enter |
 | Sort the list | Click a column's heading in the roster, again to reverse it, and a third time to undo it |
 | Find an officer | Look for a crown in the roster: gold for the guild master, silver for officers. It's bright when they're on, with any character |
-| Invite, whisper or promote someone | Right-click them in the roster, or under a recipe they can make |
+| Invite, whisper or promote someone | Right-click them in the roster, or click them under a recipe they can make |
 | See a crafter's school | Hold the mouse over the tabard by their name for the school they were chosen for, or over the icon before it for the school they learned |
 | Make someone a guild crafter (officers) | **Guild crafters** at the foot of the Professions list, then **Set guild crafter** by their name. For Leatherworking, Blacksmithing and Engineering, pick their school too, such as Tribal. The guild's tabard shows by their name |
 | See if a crafter's cooldown is over | Pick the recipe and look under **Made by**: it says **ready**, or how long until then. It shows once the addon has seen their recipe on cooldown |

@@ -47,6 +47,11 @@ local function boot(t, env)
 			return env.ready and recipeID == 1 and env.ready[guid] or nil
 		end,
 	}
+	ns.Crafters = {
+		Is = function(guid, skillLine)
+			return env.chosen ~= nil and env.chosen[guid] == skillLine
+		end,
+	}
 	env.frame, env.ns = frame, ns
 	env.flush = function()
 		local q = env.timers
@@ -227,6 +232,45 @@ return {
 			order[i] = x.guid
 		end
 		t.eq(table.concat(order, " "), "b c a d e", "of those online; offline ones stay by when they were last on")
+	end,
+	test_crafters_who_can_make_it_now_come_first = function(t)
+		local env = base()
+		env.members = {
+			a = { name = "A", online = true },
+			b = { name = "B", online = true },
+			c = { name = "C", online = false, lastOnline = 5 },
+			d = { name = "D", online = false, lastOnline = 9 },
+			e = { name = "E", online = true },
+			main = { name = "Main", online = true },
+		}
+		env.onlineAs = { c = "main" }
+		env.ready = { a = 5000, e = 5000 }
+		local Index, roster, alts = boot(t, env)
+		local k = { [164] = { [1] = 100 } }
+		Index.Rebuild({ a = rec(k), b = rec(k), c = rec(k), d = rec(k), e = rec(k) }, roster, alts)
+		local function order()
+			local out = {}
+			for i, x in ipairs(Index.Crafters(Index.List("mithril")[1])) do
+				out[i] = x.guid
+			end
+			return table.concat(out, " ")
+		end
+		t.eq(order(), "b c a e d", "an alt who is free goes above someone who waits")
+		env.chosen = { c = 164, d = 164, e = 164 }
+		t.eq(order(), "c b a e d", "a guild crafter leads, but not while offline or waiting")
+		env.chosen = { c = 185 }
+		t.eq(order(), "b c a e d", "nor for another profession")
+	end,
+	test_guild_crafter_of_an_item_two_professions_make = function(t)
+		local env = base()
+		env.members = { a = { name = "A", online = true }, b = { name = "B", online = true } }
+		local Index, roster, alts = boot(t, env)
+		-- Recipe 1 is Mining's, 2 Alchemy's; both make item 100.
+		Index.Rebuild({ a = rec({ [186] = { [1] = 100 } }), b = rec({ [171] = { [2] = 100 } }) }, roster, alts)
+		for guid, line in pairs({ a = 186, b = 171 }) do
+			env.chosen = { [guid] = line }
+			t.eq(Index.CraftersFor(100)[1].guid, guid, "leads, whichever of the two they were chosen for")
+		end
 	end,
 	test_may_craft_excludes_crafters_and_alts = function(t)
 		local env = base()

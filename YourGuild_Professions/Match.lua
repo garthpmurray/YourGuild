@@ -42,6 +42,15 @@ function Match.Has(normName, words)
 	end
 	return true
 end
+-- True when every word is a whole word of normName: "bag" is one in "linen bag", not in "bagh nakh".
+function Match.HasWhole(normName, words)
+	local padded = {}
+	for i, w in ipairs(words) do
+		padded[i] = " " .. w .. " "
+	end
+	return Match.Has(" " .. normName .. " ", padded)
+end
+
 -- normQuery is Norm(query): true when normName begins with it.
 function Match.StartsWith(normName, normQuery)
 	return normName:find(normQuery, 1, true) == 1

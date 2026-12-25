@@ -2,8 +2,20 @@
 
 ## 0.0.0
 
+- The **Professions** tab opens on the search box: type what you need made. To browse, pick a profession on the left.
+- Each recipe names a crafter, says whether they are online, and has a button to whisper them, or to ask the guild when they are not on.
 - Recipe search finds every word you type, in any order, and ignores apostrophes and dashes: **lions strength** finds Elixir of Lion's Strength.
+- Search puts names with the exact word you typed first: **bag** lists bags before Bagh Nakh.
 - Searching on the **Professions** tab always covers every profession. It used to look only in the one you had picked, and could say no recipe matched when another profession had it. Picking a profession now clears the search.
+- The search box has an X to clear it, and Escape does the same. The up and down arrows move through the recipes.
+- **Whisper** now asks the crafter directly, instead of using the same words as **Ask guild**.
+- Under **Made by**, crafters say when they are online. Click one for the game's menu, or hold the mouse over them to see what the number and **ready** mean.
+- Officers can search for a member on the **Guild crafters** page.
+- Help says what the addon shares with your guild.
+- Long lines in Help wrap instead of being cut off.
+- Crafters who can make a recipe right now come first, guild crafters before the rest.
+- A profession shows **?** instead of 0% when none of its crafters has the addon. Hold the mouse over it to see why.
+- Clearer labels: **known in guild** over the percentages, and **Wowhead link** on the button that gives you one.
 
 ## 0.14.0
 

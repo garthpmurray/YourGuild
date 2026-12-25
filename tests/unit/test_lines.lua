@@ -70,6 +70,7 @@ local function boot(t, env)
 		},
 	})
 	ns.Prof.Cooldowns = { Ready = function() end }
+	ns.Crafters = { Is = function() end }
 	local roster = {
 		Get = function(g)
 			return env.members[g]
@@ -212,11 +213,28 @@ return {
 		end
 		t.eq(shape(185), "Cloaks,12,Bags,10,11,Other,13", "the game's groups, those someone can make first in each")
 		t.eq(shape(185, { [7] = true }), "Cloaks,12,Bags,Other,13", "a closed heading hides its recipes")
-		t.eq(shape(nil), "Blacksmithing,20,Cooking,10,11,12,13", "all professions: a heading each")
+		t.eq(shape(nil, {}), "Blacksmithing,20,Cooking,10,11,12,13", "all professions: a heading each")
 		local heading = Lines.Grouped(Lines.Recipes("", 185), 185)[3]
 		t.eq(heading.detail, "1 of 2 craftable")
 		t.eq(#Lines.Grouped(Lines.Recipes("zzz"), nil), 1, "a note stays alone")
 		t.eq(shape(164, { [9] = true }), "20", "a single group has no heading, so it can't stay closed")
+	end,
+
+	test_grouped_search = function(t)
+		local env = base()
+		env.spells = { [10] = "Linen Bag", [11] = "Kodo Bag", [20] = "Bagh Nakh" }
+		local ns, roster, alts = boot(t, env)
+		ns.Prof.Catalog = { [185] = { 11, 0, 0, 1, "" } }
+		ns.Prof.Index.Rebuild({ A = rec({ [185] = { [10] = 0 }, [164] = { [20] = 0 } }) }, roster, alts)
+		local out = {}
+		for i, line in ipairs(ns.Prof.Lines.Grouped(ns.Prof.Lines.Recipes("bag"))) do
+			out[i] = line.text
+		end
+		t.eq(
+			table.concat(out, ","),
+			"Cooking,Linen Bag,Kodo Bag,Blacksmithing,Bagh Nakh",
+			"whole words first, even over one someone can make, and their profession with them"
+		)
 	end,
 
 	test_panel_reagents = function(t)
@@ -332,9 +350,51 @@ return {
 		t.eq(list[4].text .. " " .. list[5].text, "Secondary Cooking", "then the secondary ones")
 	end,
 
+	test_unshared_profession = function(t)
+		local env = base()
+		env.profs = { [164] = "Tailoring", [185] = "Cooking" }
+		local ns, roster, alts = boot(t, env)
+		local anna = { ts = 1, data = { p = { [185] = { r = 1, m = 300 } }, k = {} } }
+		env.members.B.profs = { 164 }
+		ns.Prof.Index.Rebuild({ A = anna }, roster, alts)
+		local by = {}
+		for _, line in ipairs(ns.Prof.Lines.Professions()) do
+			by[line.text] = line
+		end
+		t.eq(by.Tailoring.share, "?", "its one crafter has no addon")
+		t.eq(by.Tailoring.tip, ns.L.NOT_SHARED_WHY)
+		t.ok(by.Cooking.share ~= "?" and by.Cooking.tip == nil, "someone with the addon knows none")
+	end,
+
+	test_best = function(t)
+		local env = base()
+		local Lines, ns = indexed(t, env)
+		local function best(name)
+			local b = Lines.Best(Lines.Recipes(name)[1])
+			return ("%s|%s|%s|%s"):format(b.who, b.status or "-", b.info or "-", b.action or "-")
+		end
+		t.eq(best("Bread"), "Anna +2|online|online|whisper")
+		t.eq(best("Cake"), "Cid|offline|last online under 1h ago|ask", "nobody on: ask the guild")
+		env.members.A.online = false
+		t.eq(best("Bread"), "Bob +2|alt|online as Bobalt|whisper", "someone on another character")
+		env.me = "Cx"
+		t.eq(best("Bread"), "Bob +2|alt|online as Bobalt|-", "nobody whispers themselves")
+		env.me, env.members.A.online = "A", true
+		t.eq(best("Bread"), "You +2|online|-|-", "we can make it")
+		env.members.B.online, env.me = true, "B"
+		t.eq(best("Bread"), "You +2|online|-|-", "we come before someone else who can")
+		ns.Prof.Cooldowns.Ready = function(guid)
+			return guid ~= "C" and 1000 + 18 * 3600 or nil
+		end
+		env.me = "Me"
+		t.eq(best("Bread"), "Anna +2|online|online - ready in 18h|whisper", "on, but still waiting")
+		local none = Lines.Best({ entry = { skillLine = 185, recipeID = 99, owners = {} } })
+		t.eq(none.who .. "|" .. tostring(none.status) .. "|" .. none.action, ns.L.NO_CRAFTER .. "|nil|ask")
+	end,
+
 	test_info = function(t)
 		local Lines = indexed(t, base())
-		t.eq(Lines.Info({ kind = "crafter", status = "online", ts = 1000 }), "updated under 1h ago")
+		t.eq(Lines.Info({ kind = "crafter", status = "online", ts = 1000 }), "online - updated under 1h ago")
 		t.eq(
 			Lines.Info({ kind = "crafter", status = "offline", lastOnline = 7200, ts = 1000 - 172800 }),
 			"last online 2h ago - updated 2d ago"
@@ -359,7 +419,7 @@ return {
 		local Lines = indexed(t, env)
 		local entry = { kind = "item", id = 7, name = "Runed Rod", skillLine = 164 }
 		Lines.Whisper({ guid = "A", status = "online", entry = entry })
-		t.eq(table.concat(env.sent, "|"), "Anna|WHISPER|" .. Lines.AskText(entry), "the same text as Ask guild")
+		t.eq(table.concat(env.sent, "|"), "Anna|WHISPER|" .. "Hi! Could you make item:7 for me?", "asks them directly")
 		env.sent = {}
 		Lines.Whisper({ guid = "B", status = "alt", via = "Cx" })
 		Lines.Whisper({ guid = "C", status = "offline", entry = entry })
@@ -378,6 +438,43 @@ return {
 		t.eq(Lines.CrafterName({ guid = "A", entry = { skillLine = 164 } }), "Anna" .. ns.L.LEVEL_FMT:format(210))
 		t.eq(asked, 164, "the recipe's profession")
 		t.eq(Lines.CrafterName({ guid = "B", entry = { skillLine = 164 } }), Lines.Name("B"), "no level known")
+	end,
+
+	test_crafter_tip = function(t)
+		local Lines, ns = indexed(t, base())
+		local is, level = true, 210 ---@type boolean, integer?
+		ns.Crafters = {
+			Is = function()
+				return is
+			end,
+			Names = function()
+				return "Tailoring"
+			end,
+			Level = function()
+				return level
+			end,
+		}
+		local line = { guid = "A", ready = 1000, entry = { skillLine = 185 } }
+		t.eq(
+			table.concat(Lines.CrafterTip(line), "|"),
+			"Guild crafter: Tailoring|Cooking level: 210|Cooldown: ready|" .. ns.L.CRAFTER_CLICK
+		)
+		is, level = false, nil
+		t.eq(
+			table.concat(Lines.CrafterTip({ guid = "A", entry = line.entry }), "|"),
+			ns.L.CRAFTER_CLICK,
+			"nothing else is known"
+		)
+	end,
+
+	test_headings_close_only_while_browsing = function(t)
+		local Lines = indexed(t, base())
+		local two = {
+			{ kind = "recipe", entry = { skillLine = 164, owners = {} } },
+			{ kind = "recipe", entry = { skillLine = 185, owners = {} } },
+		}
+		t.eq(Lines.Grouped(two, nil, {})[1].canClose, true)
+		t.eq(Lines.Grouped(two, nil, nil)[1].canClose, false, "a search shows everything")
 	end,
 
 	test_cooldown = function(t)

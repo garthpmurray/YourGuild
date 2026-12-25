@@ -37,6 +37,15 @@ return {
 		t.ok(Match.Has(Match.Norm("Thorium Plated Bracers"), Match.Words("thorium-plated")), "dash in the query")
 		t.ok(not Match.Has(Match.Norm("Thorium-Plated"), Match.Words("thoriumplated")), "no dash is not a space")
 	end,
+	test_has_whole = function(t)
+		local Match = boot(t)
+		t.ok(Match.HasWhole("linen bag", { "bag" }), "the last word")
+		t.ok(Match.HasWhole("bag of linen", { "linen", "bag" }), "the first and last, any order")
+		t.ok(not Match.HasWhole("bagh nakh", { "bag" }), "only the start of a word")
+		t.ok(not Match.HasWhole("linen bag", { "lin", "bag" }), "every word must be whole")
+		t.ok(not Match.HasWhole("linen bag", {}), "no words is no match")
+	end,
+
 	test_starts_with = function(t)
 		local Match = boot(t)
 		local name = Match.Norm("Elixir of the Mongoose")
