@@ -237,6 +237,46 @@ return {
 		)
 	end,
 
+	test_with_uses = function(t)
+		local env = base()
+		env.items = { [200] = "Iron Bar", [201] = "Iron Strut", [202] = "Coal" }
+		env.spells = { [1] = "Iron Bar", [2] = "Iron Axe", [3] = "Sword", [4] = "Mace" }
+		local ns, roster, alts = boot(t, env)
+		ns.Prof.Catalog = {
+			[164] = { 1, 200, 0, 9, "", 2, 0, 0, 8, "200,1", 3, 0, 0, 7, "200,1,201,1,202,1", 4, 0, 0, 6, "201,1" },
+		}
+		ns.Prof.Index.Rebuild({ A = rec({ [164] = { [3] = 0 } }) }, roster, alts)
+		local Lines = ns.Prof.Lines
+		local function shape(query, opened)
+			local found = Lines.Recipes(query)
+			local all, lines = Lines.WithUses(query, found, Lines.Grouped(found), opened or {})
+			local out = {}
+			for i, line in ipairs(lines) do
+				out[i] = line.text .. (line.material and " (" .. line.detail .. ")" or "")
+			end
+			return table.concat(out, ", "), #all
+		end
+		local text, count = shape("iron")
+		t.eq(
+			text,
+			"Iron Axe, Iron Bar, Uses Iron Bar (1 of 1 craftable), Uses Iron Strut (0 of 1 craftable)",
+			"several materials start closed, and no recipe is listed twice"
+		)
+		t.eq(count, 4, "recipes under closed headings can stay selected")
+		t.eq(
+			shape("iron", { [201] = true }),
+			"Iron Axe, Iron Bar, Uses Iron Bar (1 of 1 craftable), Uses Iron Strut (0 of 1 craftable), Mace"
+		)
+		t.eq(
+			shape("|Hitem:200|h[Iron Bar]|h"),
+			"Iron Bar, Uses Iron Bar (1 of 2 craftable), Sword, Iron Axe",
+			"made and used: both show, and a single material opens"
+		)
+		t.eq(shape("coal"), "Uses Coal (1 of 1 craftable), Sword", "no note when only a material matches")
+		t.eq(shape("coal", { [202] = false }), "Uses Coal (1 of 1 craftable)", "and it can be closed")
+		t.eq(shape("zzz"), ns.L.NO_RESULTS)
+	end,
+
 	test_panel_reagents = function(t)
 		local env = base()
 		local ns, roster, alts = boot(t, env)

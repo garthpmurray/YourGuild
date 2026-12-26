@@ -22,6 +22,7 @@ local GENERAL = {
 	{ UI.ICON, L.HELP_OPEN, L.HELP_OPEN_HOW },
 	{ I .. "INV_Misc_Map_01", L.HELP_MINIMAP, L.HELP_MINIMAP_HOW },
 	{ I .. "INV_Misc_Spyglass_02", L.HELP_FIND, L.HELP_FIND_HOW, when = canSearch },
+	{ I .. "INV_Ingot_03", L.HELP_USES, L.HELP_USES_HOW, when = canSearch },
 	{ I .. "INV_Misc_Gear_01", L.HELP_SETTINGS, L.HELP_SETTINGS_HOW },
 }
 

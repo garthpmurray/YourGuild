@@ -24,6 +24,7 @@ ns.L = setmetatable({
 	HOME = "Type an item or enchant to see who in the guild can make it.",
 	HOME_MORE = "You can also shift-click an item, or pick a profession to browse.",
 	NO_RESULTS = "No recipe matches that.",
+	USES_FMT = "Uses %s", -- heads the recipes that use a material
 	NO_CRAFTER = "No known crafter",
 	ONE_CRAFTER = "1 crafter",
 	READY = "ready",

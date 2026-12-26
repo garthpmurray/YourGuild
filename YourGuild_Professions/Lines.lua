@@ -252,6 +252,57 @@ function Lines.Grouped(recipes, skillLine, closed)
 	return out
 end
 
+local function append(to, list)
+	for _, v in ipairs(list) do
+		to[#to + 1] = v
+	end
+end
+
+-- A search's recipes and lines, with a heading below them for each material that matches and the recipes that use it.
+-- Each recipe is listed once, in the first place it fits, as the selection and the arrow keys go by recipe.
+-- opened = { [material's item id] = boolean } holds the headings clicked; else one opens only when it is alone.
+function Lines.WithUses(query, recipes, lines, opened)
+	local groups, seen = {}, {}
+	for _, line in ipairs(recipes) do
+		if line.entry then
+			seen[line.entry.recipeID] = true
+		end
+	end
+	for _, m in ipairs(Index.Uses(query)) do
+		local g = { kind = "group", material = m.id, canClose = true, text = L.USES_FMT:format(m.name), recipes = {} }
+		local known = 0
+		for _, e in ipairs(m.recipes) do
+			if not seen[e.recipeID] then
+				seen[e.recipeID] = true
+				g.recipes[#g.recipes + 1] = { kind = "recipe", entry = e, text = e.name }
+				known = known + (#e.owners > 0 and 1 or 0)
+			end
+		end
+		if #g.recipes > 0 then
+			g.detail = L.GROUP_FMT:format(known, #g.recipes)
+			groups[#groups + 1] = g
+		end
+	end
+	if #groups == 0 then
+		return recipes, lines
+	end
+	local all, out = {}, {}
+	if recipes[1].kind == "recipe" then -- else the note that nothing matched
+		append(all, recipes)
+		append(out, lines)
+	end
+	for _, g in ipairs(groups) do
+		g.open = opened[g.material]
+		if g.open == nil then
+			g.open = #groups == 1
+		end
+		out[#out + 1] = g
+		append(all, g.recipes)
+		append(out, g.open and g.recipes or {})
+	end
+	return all, out
+end
+
 -- recipe is the entry that makes the reagent, nil when nothing does.
 function Lines.Reagents(entry)
 	local out = {}

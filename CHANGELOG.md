@@ -7,6 +7,7 @@
 - Each recipe names a crafter, says whether they are online, and has a button to whisper them, or to ask the guild when they are not on.
 - Recipe search finds every word you type, in any order, and ignores apostrophes and dashes: **lions strength** finds Elixir of Lion's Strength.
 - Search puts names with the exact word you typed first: **bag** lists bags before Bagh Nakh.
+- Search for a material, or shift-click one, to see what it is used for: **iron bar** also lists the recipes that need it, under **Uses Iron Bar**. When several materials match, click one to open its recipes.
 - Searching on the **Professions** tab always covers every profession. It used to look only in the one you had picked, and could say no recipe matched when another profession had it. Picking a profession now clears the search.
 - The search box has an X to clear it, and Escape does the same. The up and down arrows move through the recipes.
 - **Whisper** now asks the crafter directly, instead of using the same words as **Ask guild**.

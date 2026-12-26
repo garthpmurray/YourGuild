@@ -162,6 +162,63 @@ return {
 		t.eq(Index.ItemName(555), "Thread")
 		t.eq(#env.requests, fired, "and not again once it is there")
 	end,
+	test_uses = function(t)
+		local env = base()
+		local Index, roster, alts = boot(t, env)
+		env.items = { [100] = "Sword", [200] = "Iron Bar", [201] = "Gridiron Bar", [203] = "Bar of Iron" }
+		env.spells = { [1] = "Sword", [2] = "Axe", [3] = "Mace", [4] = "Iron Bar" }
+		env.ns.Prof.Catalog = {
+			[164] = { 1, 100, 7, 50, "200,2,201,1", 2, 0, 7, 60, "200,1", 3, 0, 7, 70, "200,1,202,3,203,1" },
+			[186] = { 4, 200, 7, 5, "" },
+		}
+		Index.Rebuild({ a = rec({ [164] = { [1] = 100 } }) }, roster, alts)
+		local function shape(query)
+			local out = {}
+			for i, m in ipairs(Index.Uses(query)) do
+				out[i] = m.name .. ":"
+				for _, e in ipairs(m.recipes) do
+					out[i] = out[i] .. " " .. e.name
+				end
+			end
+			return table.concat(out, ", ")
+		end
+		t.eq(
+			shape("iron BAR"),
+			"Iron Bar: Sword Axe Mace, Bar of Iron: Mace, Gridiron Bar: Sword",
+			"whole words first; recipes someone can make first, then by name"
+		)
+		t.eq(shape("|Hitem:200:0|h[Iron Bar]|h"), "Iron Bar: Sword Axe Mace", "a link is that item alone")
+		t.eq(shape("|Hitem:100|h[Sword]|h"), "", "an item that is no material")
+		t.eq(shape("i"), "", "too short to search")
+		t.eq(shape("coal"), "", "a name that isn't loaded")
+		Index.LoadNames()
+		t.eq(table.concat(env.requests, ","), "202", "materials are asked for, those already there are not")
+		local told = 0
+		Index.OnNamesLoaded(function()
+			told = told + 1
+		end)
+		env.items[202] = "Coal"
+		env.frame.onEvent(env.frame, "ITEM_DATA_LOAD_RESULT", 202, true)
+		env.flush()
+		t.eq(shape("coal") .. " " .. told, "Coal: Mace 1", "a late name is found, and the page told")
+	end,
+	test_material_names_load_a_few_each_frame = function(t)
+		local env = base()
+		local Index, roster, alts = boot(t, env)
+		local reagents = {}
+		for i = 1, 120 do
+			reagents[i] = (1000 + i) .. ",1"
+		end
+		env.ns.Prof.Catalog = { [164] = { 1, 0, 7, 50, table.concat(reagents, ",") } }
+		Index.Rebuild({}, roster, alts)
+		t.eq(#env.requests, 0, "none before the page opens")
+		Index.LoadNames()
+		t.eq(#env.requests, 50)
+		env.flush()
+		t.eq(#env.requests, 100)
+		env.flush()
+		t.eq(#env.requests, 120)
+	end,
 	test_names_asked_for_before_the_first_rebuild = function(t)
 		local env = base()
 		local Index, roster, alts = boot(t, env)

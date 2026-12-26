@@ -104,7 +104,6 @@ local function lineRow(row, onClick)
 			Lines.AskGuild(line)
 		end
 	end)
-	row.info:SetPoint("LEFT", row, "LEFT", 220, 0)
 	row.info:SetPoint("RIGHT", row, "RIGHT", -8, 0)
 	row.info:SetTextColor(0.7, 0.7, 0.7)
 end
@@ -133,7 +132,9 @@ local function drawLine(row, line, recipeID)
 		row.status:SetTextColor(shade, shade, shade)
 		row.button:SetText(best.action == "whisper" and L.WHISPER or L.ASK_GUILD)
 	elseif group then
-		nameX, nameRight = line.canClose and NAME_X or ICON_X, 214
+		-- A material's name can be longer than a profession's.
+		nameX, nameRight = line.canClose and NAME_X or ICON_X, line.material and WHO_X - 6 or 214
+		row.info:SetPoint("LEFT", row, "LEFT", nameRight + 6, 0)
 		row.info:SetText(line.detail)
 		row.toggle:SetTexture("Interface\\Buttons\\UI-" .. (line.open and "Minus" or "Plus") .. "Button-Up")
 	end
@@ -362,10 +363,10 @@ local hooked -- once per session: a rebuilt page is reached through view
 
 function Page.build(parent)
 	-- Also skillLine (nil: all professions), recipeID, and wanted: a skillLine asked for before anyone is known to have it.
-	-- closed: the headings whose recipes are hidden. trail: where each click on a reagent was made, for Back.
+	-- closed: the headings whose recipes are hidden. opened: a search's material headings that were clicked. trail: where each click on a reagent was made, for Back.
 	-- crafters: the Guild crafters page is showing, for officers, in place of the recipes.
 	-- all: every recipe was asked for. home: nothing was, so there is a prompt in place of a list.
-	local state = { query = "", closed = {}, trail = {} }
+	local state = { query = "", closed = {}, opened = {}, trail = {} }
 	local professions, main, panel, reagents, render, show
 	local typing = 0
 
@@ -548,6 +549,9 @@ function Page.build(parent)
 			lineRow(row, function(line)
 				if line.kind == "recipe" then
 					pick(line)
+				elseif line.material then
+					state.opened[line.material] = not line.open
+					render()
 				elseif line.kind == "group" and line.canClose then
 					state.closed[line.key] = not state.closed[line.key] or nil
 					render()
@@ -625,6 +629,9 @@ function Page.build(parent)
 		end
 		local found = Lines.Recipes(state.query, state.skillLine)
 		local lines = Lines.Grouped(found, state.skillLine, not Lines.IsSearch(state.query) and state.closed or nil)
+		if Lines.IsSearch(state.query) then
+			found, lines = Lines.WithUses(state.query, found, lines, state.opened)
+		end
 		local before = state.recipeID
 		local selected, selectedAt = selectRecipe(found, lines) -- first: drawing the rows marks it
 		main:SetLines(lines, resetScroll)
@@ -641,7 +648,7 @@ function Page.build(parent)
 			return
 		end
 		state.query, state.skillLine, state.wanted, state.recipeID, state.trail = text, nil, nil, nil, {}
-		state.all = nil
+		state.all, state.opened = nil, {}
 		typing = typing + 1
 		local mine = typing
 		C_Timer.After(TYPING_DELAY, function()
@@ -693,7 +700,7 @@ function Page.build(parent)
 		{ professions = professions, main = main, panel = panel, reagents = reagents, pin = pin, crafters = crafters }
 
 	function show(query, skillLine, recipeID, all)
-		state.crafters, state.all = nil, all
+		state.crafters, state.all, state.opened = nil, all, {}
 		state.query, state.skillLine, state.wanted = query, nil, skillLine -- render selects it once it is known
 		state.recipeID, state.wantedRecipe = recipeID, recipeID -- selected if the list has it
 		typing = typing + 1 -- drops a search still waiting on the typing delay

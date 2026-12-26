@@ -2072,6 +2072,27 @@ local function prof_window_selection()
 	box.__scripts.OnArrowPressed(box, "DOWN")
 	flushTimers("typing")
 	check(view.State().recipeID == 2, "an arrow right after typing moves in the new results")
+
+	-- Materials: "zinc" names two, "zinc bar" one. Neither is a recipe's name.
+	local realCatalog, realItem = ns.Prof.Catalog, env.C_Item.GetItemNameByID
+	ns.Prof.Catalog = { [164] = { 1, 0, 0, 1, "901,1", 2, 0, 0, 1, "902,1", 3, 0, 0, 1, "902,1" } }
+	helpers.fake(env.C_Item, "GetItemNameByID", function(id)
+		return id == 901 and "Zinc Bar" or id == 902 and "Zinc Ore" or realItem(id)
+	end)
+	view.SetFilter("zinc")
+	check(#main:Lines() == 2 and view.State().recipeID == nil, "several materials show as closed headings")
+	box.__scripts.OnArrowPressed(box, "DOWN")
+	check(view.State().recipeID == nil, "with nothing for the arrows to move through")
+	clickRow(main.rows[2])
+	check(#main:Lines() == 4 and view.State().recipeID == 2, "a click opens one and selects its first recipe")
+	box.__scripts.OnArrowPressed(box, "DOWN")
+	check(view.State().recipeID == 3, "the arrows move through it")
+	clickRow(main.rows[2])
+	check(#main:Lines() == 2 and view.State().recipeID == 3, "closing it keeps the selection")
+	view.SetFilter("zinc bar")
+	check(#main:Lines() == 2 and view.State().recipeID == 1, "a single material starts open")
+	ns.Prof.Catalog = realCatalog
+	helpers.fake(env.C_Item, "GetItemNameByID", realItem)
 	ns.UI.Window.Reset()
 	restore()
 end

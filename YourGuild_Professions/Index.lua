@@ -12,6 +12,7 @@ local MAX_PROFS, MAX_RECIPES, num = Rules.MAX_PROFS, Rules.MAX_RECIPES, Rules.nu
 ---@type table, table
 local roster, alts = {}, {}
 local entries, byItem, byRecipe, byProf, stats = {}, {}, {}, {}, {}
+local usedIn, usedFrom -- { [material's item id] = { recipe ids } }, from the catalog: filled by materials()
 local sorted = false -- entries are in list order: those someone can make first, then hardest first
 local records, recordProf = {}, {} -- the store as of the last Rebuild, and its browse rows by profession
 local requested, listeners, firePending = {}, {}, false
@@ -218,12 +219,34 @@ end
 function Index.Stats()
 	return stats
 end
--- Asks for the items whose names aren't loaded yet, so search finds them by name; a few each frame.
+-- The catalog never changes, so this is worked out once.
+local function materials()
+	if not usedIn or usedFrom ~= ns.Prof.Catalog then
+		usedIn, usedFrom = {}, ns.Prof.Catalog
+		for _, list in pairs(usedFrom or {}) do
+			for i = 1, #list, 5 do
+				for idText in list[i + 4]:gmatch("(%d+),%d+") do
+					local id = tonumber(idText)
+					---@cast id -nil
+					usedIn[id] = usedIn[id] or {}
+					table.insert(usedIn[id], list[i])
+				end
+			end
+		end
+	end
+	return usedIn
+end
+-- Asks for the items and materials whose names aren't loaded yet, so search finds them by name; a few each frame.
 function Index.LoadNames()
 	namesWanted = true
 	local ids = {}
 	for id, list in pairs(byItem) do
 		if not list[1].iname and not requested[id] then
+			ids[#ids + 1] = id
+		end
+	end
+	for id in pairs(#entries > 0 and materials() or {}) do
+		if not byItem[id] and not requested[id] and not itemName(id) then
 			ids[#ids + 1] = id
 		end
 	end
@@ -329,36 +352,42 @@ function Index.CraftersOf(recipeID)
 		return crafterList(e.owners, { e }), e
 	end
 end
+-- What was typed: an item link's id, whether it is too short to search for, its words, and all of it normalised.
+local function parse(query)
+	local q = type(query) == "string" and query:match("^%s*(.-)%s*$") or ""
+	local link = tonumber(q:match("|Hitem:(%d+)"))
+	return link, not link and #q < MIN_QUERY, Match.Words(q), Match.Norm(q)
+end
+local function sortEntries()
+	if sorted then
+		return
+	end
+	for _, e in ipairs(entries) do
+		e.name = nameOf(e)
+	end
+	table.sort(entries, function(a, b)
+		local x, y = #a.owners > 0, #b.owners > 0
+		if x ~= y then
+			return x
+		end
+		if a.level ~= b.level then
+			return a.level > b.level
+		end
+		if a.name ~= b.name then
+			return a.name < b.name
+		end
+		return a.recipeID < b.recipeID
+	end)
+	sorted = true
+end
 -- Entries matching query (and skillLine when given), those someone can make first, then hardest first as in the game's
 -- own window, then by name; a short query matches all. A search puts names
 -- with the typed words as whole words first, then those someone can make, those starting with it, and goes by name.
 -- They are shared (callers must not change them); crafters are worked out on request by Crafters.
 function Index.List(query, skillLine)
-	local q = type(query) == "string" and query:match("^%s*(.-)%s*$") or ""
-	local link = q:match("|Hitem:(%d+)")
+	local link, short, words, nq = parse(query)
 	local hits = {}
-	link = tonumber(link)
-	local short = not link and #q < MIN_QUERY
-	local words, nq = Match.Words(q), Match.Norm(q)
-	if not sorted then
-		for _, e in ipairs(entries) do
-			e.name = nameOf(e)
-		end
-		table.sort(entries, function(a, b)
-			local x, y = #a.owners > 0, #b.owners > 0
-			if x ~= y then
-				return x
-			end
-			if a.level ~= b.level then
-				return a.level > b.level
-			end
-			if a.name ~= b.name then
-				return a.name < b.name
-			end
-			return a.recipeID < b.recipeID
-		end)
-		sorted = true
-	end
+	sortEntries()
 	for _, e in ipairs(entries) do
 		if skillLine == nil or e.skillLine == skillLine then
 			local hit = short
@@ -399,6 +428,55 @@ function Index.List(query, skillLine)
 		end)
 	end
 	return hits
+end
+-- The materials matching query, those with the typed words as whole words first, then those starting with it, then by
+-- name: { id, name, recipes }. recipes are shared entries, those someone can make first, then by name.
+function Index.Uses(query)
+	local link, short, words, nq = parse(query)
+	local out, rank = {}, {}
+	if short then
+		return out
+	end
+	sortEntries() -- which also names them
+	local function add(id, name)
+		local m, n = { id = id, name = name, recipes = {} }, Match.Norm(name)
+		rank[m] = (Match.HasWhole(n, words) and 0 or 2) + (Match.StartsWith(n, nq) and 0 or 1)
+		for _, recipeID in ipairs(materials()[id]) do
+			m.recipes[#m.recipes + 1] = byRecipe[recipeID]
+		end
+		table.sort(m.recipes, function(a, b)
+			local x, y = #a.owners > 0, #b.owners > 0
+			if x ~= y then
+				return x
+			end
+			if a.name ~= b.name then
+				return a.name < b.name
+			end
+			return a.recipeID < b.recipeID
+		end)
+		out[#out + 1] = m
+	end
+	if link then
+		if materials()[link] then
+			add(link, Index.ItemName(link) or "...")
+		end
+		return out
+	end
+	for id in pairs(materials()) do
+		local name = itemName(id)
+		if name and Match.Has(Match.Norm(name), words) then
+			add(id, name)
+		end
+	end
+	table.sort(out, function(a, b)
+		if rank[a] ~= rank[b] then
+			return rank[a] < rank[b]
+		elseif a.name ~= b.name then
+			return a.name < b.name
+		end
+		return a.id < b.id
+	end)
+	return out
 end
 function Index.Crafters(e)
 	return crafterList(e.owners, { e }, e.recipeID)
