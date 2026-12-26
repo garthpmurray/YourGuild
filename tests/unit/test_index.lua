@@ -11,6 +11,7 @@ local function boot(t, env)
 		"YourGuild/Locales/enUS.lua",
 		"YourGuild_Professions/Locales/enUS.lua",
 		"YourGuild/Core/Domains.lua",
+		"YourGuild_Professions/Match.lua",
 		"YourGuild_Professions/Index.lua",
 	}, {
 		CreateFrame = function()
@@ -44,6 +45,11 @@ local function boot(t, env)
 	ns.Prof.Cooldowns = {
 		Ready = function(guid, recipeID)
 			return env.ready and recipeID == 1 and env.ready[guid] or nil
+		end,
+	}
+	ns.Crafters = {
+		Is = function(guid, skillLine)
+			return env.chosen ~= nil and env.chosen[guid] == skillLine
 		end,
 	}
 	env.frame, env.ns = frame, ns
@@ -156,6 +162,63 @@ return {
 		t.eq(Index.ItemName(555), "Thread")
 		t.eq(#env.requests, fired, "and not again once it is there")
 	end,
+	test_uses = function(t)
+		local env = base()
+		local Index, roster, alts = boot(t, env)
+		env.items = { [100] = "Sword", [200] = "Iron Bar", [201] = "Gridiron Bar", [203] = "Bar of Iron" }
+		env.spells = { [1] = "Sword", [2] = "Axe", [3] = "Mace", [4] = "Iron Bar" }
+		env.ns.Prof.Catalog = {
+			[164] = { 1, 100, 7, 50, "200,2,201,1", 2, 0, 7, 60, "200,1", 3, 0, 7, 70, "200,1,202,3,203,1" },
+			[186] = { 4, 200, 7, 5, "" },
+		}
+		Index.Rebuild({ a = rec({ [164] = { [1] = 100 } }) }, roster, alts)
+		local function shape(query)
+			local out = {}
+			for i, m in ipairs(Index.Uses(query)) do
+				out[i] = m.name .. ":"
+				for _, e in ipairs(m.recipes) do
+					out[i] = out[i] .. " " .. e.name
+				end
+			end
+			return table.concat(out, ", ")
+		end
+		t.eq(
+			shape("iron BAR"),
+			"Iron Bar: Sword Axe Mace, Bar of Iron: Mace, Gridiron Bar: Sword",
+			"whole words first; recipes someone can make first, then by name"
+		)
+		t.eq(shape("|Hitem:200:0|h[Iron Bar]|h"), "Iron Bar: Sword Axe Mace", "a link is that item alone")
+		t.eq(shape("|Hitem:100|h[Sword]|h"), "", "an item that is no material")
+		t.eq(shape("i"), "", "too short to search")
+		t.eq(shape("coal"), "", "a name that isn't loaded")
+		Index.LoadNames()
+		t.eq(table.concat(env.requests, ","), "202", "materials are asked for, those already there are not")
+		local told = 0
+		Index.OnNamesLoaded(function()
+			told = told + 1
+		end)
+		env.items[202] = "Coal"
+		env.frame.onEvent(env.frame, "ITEM_DATA_LOAD_RESULT", 202, true)
+		env.flush()
+		t.eq(shape("coal") .. " " .. told, "Coal: Mace 1", "a late name is found, and the page told")
+	end,
+	test_material_names_load_a_few_each_frame = function(t)
+		local env = base()
+		local Index, roster, alts = boot(t, env)
+		local reagents = {}
+		for i = 1, 120 do
+			reagents[i] = (1000 + i) .. ",1"
+		end
+		env.ns.Prof.Catalog = { [164] = { 1, 0, 7, 50, table.concat(reagents, ",") } }
+		Index.Rebuild({}, roster, alts)
+		t.eq(#env.requests, 0, "none before the page opens")
+		Index.LoadNames()
+		t.eq(#env.requests, 50)
+		env.flush()
+		t.eq(#env.requests, 100)
+		env.flush()
+		t.eq(#env.requests, 120)
+	end,
 	test_names_asked_for_before_the_first_rebuild = function(t)
 		local env = base()
 		local Index, roster, alts = boot(t, env)
@@ -226,6 +289,45 @@ return {
 			order[i] = x.guid
 		end
 		t.eq(table.concat(order, " "), "b c a d e", "of those online; offline ones stay by when they were last on")
+	end,
+	test_crafters_who_can_make_it_now_come_first = function(t)
+		local env = base()
+		env.members = {
+			a = { name = "A", online = true },
+			b = { name = "B", online = true },
+			c = { name = "C", online = false, lastOnline = 5 },
+			d = { name = "D", online = false, lastOnline = 9 },
+			e = { name = "E", online = true },
+			main = { name = "Main", online = true },
+		}
+		env.onlineAs = { c = "main" }
+		env.ready = { a = 5000, e = 5000 }
+		local Index, roster, alts = boot(t, env)
+		local k = { [164] = { [1] = 100 } }
+		Index.Rebuild({ a = rec(k), b = rec(k), c = rec(k), d = rec(k), e = rec(k) }, roster, alts)
+		local function order()
+			local out = {}
+			for i, x in ipairs(Index.Crafters(Index.List("mithril")[1])) do
+				out[i] = x.guid
+			end
+			return table.concat(out, " ")
+		end
+		t.eq(order(), "b c a e d", "an alt who is free goes above someone who waits")
+		env.chosen = { c = 164, d = 164, e = 164 }
+		t.eq(order(), "c b a e d", "a guild crafter leads, but not while offline or waiting")
+		env.chosen = { c = 185 }
+		t.eq(order(), "b c a e d", "nor for another profession")
+	end,
+	test_guild_crafter_of_an_item_two_professions_make = function(t)
+		local env = base()
+		env.members = { a = { name = "A", online = true }, b = { name = "B", online = true } }
+		local Index, roster, alts = boot(t, env)
+		-- Recipe 1 is Mining's, 2 Alchemy's; both make item 100.
+		Index.Rebuild({ a = rec({ [186] = { [1] = 100 } }), b = rec({ [171] = { [2] = 100 } }) }, roster, alts)
+		for guid, line in pairs({ a = 186, b = 171 }) do
+			env.chosen = { [guid] = line }
+			t.eq(Index.CraftersFor(100)[1].guid, guid, "leads, whichever of the two they were chosen for")
+		end
 	end,
 	test_may_craft_excludes_crafters_and_alts = function(t)
 		local env = base()
@@ -525,5 +627,40 @@ return {
 		t.eq(crafters[1].guid .. " " .. crafters[2].guid .. " " .. crafters[3].guid, "on alt off")
 		t.eq(#may, 1)
 		t.eq(may[1], "other")
+	end,
+	test_forgiving_search = function(t)
+		local env = base()
+		env.spells = {}
+		local Index, roster, alts = boot(t, env)
+		env.items = {
+			[101] = "Elixir of the Mongoose",
+			[102] = "Thorium-Plated Bracers",
+			[103] = "Dragon\226\128\153s Breath Tonic",
+			[104] = "Greater Elixir of Might",
+			[105] = "Mongoose Elixir Notes",
+		}
+		env.ns.Prof.Catalog = {
+			[164] = { 1, 101, 7, 90, "", 2, 102, 7, 80, "", 3, 103, 7, 70, "" },
+			[165] = { 4, 104, 7, 60, "", 5, 105, 7, 50, "" },
+		}
+		Index.Rebuild({}, roster, alts)
+		t.eq(ids(Index.List("elixir mongoose")), "item101,item105", "any order, every word")
+		t.eq(ids(Index.List("mongoose elixir")), "item101,item105", "the other order")
+		t.eq(ids(Index.List("elixir sword")), "", "every word is needed")
+		t.eq(ids(Index.List("thorium plated")), "item102", "a dash in the name, a space in the query")
+		t.eq(ids(Index.List("thorium-plated")), "item102", "a dash on both sides")
+		t.eq(ids(Index.List("dragons breath")), "item103", "an apostrophe in the name, none in the query")
+		t.eq(ids(Index.List("dragon's")), "item103", "an apostrophe in the query")
+		t.eq(ids(Index.List("dragon\226\128\153s")), "item103", "a curly apostrophe in the query")
+		t.eq(ids(Index.List("|Hitem:102:0:0|h[Thorium-Plated Bracers]|h")), "item102", "a shift-clicked link")
+		t.eq(ids(Index.List("|Hitem:999|h[Nothing]|h")), "", "a link to an unknown item")
+		t.eq(Index.List("elixir")[1].name, "Elixir of the Mongoose", "names starting with the query first")
+		t.eq(Index.List("elixir")[2].name, "Greater Elixir of Might", "then by name")
+		t.eq(#Index.List("e"), 5, "a query under the minimum matches all")
+		t.eq(#Index.List("--"), 0, "only dashes matches nothing")
+		t.eq(ids(Index.List("elixir", 165)), "item104,item105", "a profession tab searches that profession")
+		t.eq(ids(Index.List("elixir mongoose", 164)), "item101", "the other profession's match stays out")
+		t.eq(ids(Index.List("thorium", 165)), "", "no fallback to other professions")
+		t.eq(#Index.List("elixir"), 3, "no profession searches all")
 	end,
 }

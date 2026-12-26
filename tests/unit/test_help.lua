@@ -63,6 +63,10 @@ end
 
 local function nothing() end
 
+local function mapHelp(t)
+	return feature(t, "YourGuild_Map", "Map.lua", { Map = { Share = {}, Dots = { Wanted = nothing } } })
+end
+
 local function features(t, stubs)
 	return feature(t, "YourGuild_Roster", "Members.lua", { Members = { Log = {}, Welcome = {}, Page = {} } }),
 		feature(t, "YourGuild_Professions", "Professions.lua", {
@@ -119,6 +123,7 @@ return {
 		local roster, professions = features(t)
 		add(roster.rows)
 		add(professions.rows)
+		add(mapHelp(t).rows)
 		local file = assert(io.open("README.md"))
 		local use = file:read("*a"):match("\n## Use\n(.-)\n#")
 		file:close()
@@ -137,7 +142,7 @@ return {
 			load(t, { module("Roster", 2, OPEN, OFFICER), module("Professions", 1, OPEN), searching("find") }, true)
 		local groups = ns.UI.HelpGroups()
 		t.eq(titles(groups), "General:1 Roster:2 Professions:1 Officers:2")
-		t.eq(#groups[1].rows, 4)
+		t.eq(#groups[1].rows, 5)
 		t.eq(#groups[2].rows, 1, "an officer's row leaves its feature's group")
 		t.eq(groups[2].rows[1], OPEN)
 		t.eq(groups[4].rows[1], OFFICER)
@@ -147,6 +152,14 @@ return {
 		local groups = ns.UI.HelpGroups()
 		t.eq(titles(groups), "General:1 Roster:2")
 		t.eq(#groups[2].rows, 1)
+	end,
+	test_help_map = function(t)
+		local help = mapHelp(t)
+		for i = 2, 3 do
+			t.ok(not help.rows[1][i]:find("^[%u_]+$"), "no text for " .. help.rows[1][i])
+		end
+		local map = { name = "map", spec = { title = "Map", help = help } } -- it has no page to take a title from
+		t.eq(titles(load(t, { map }).UI.HelpGroups()), "General:1 Map:2")
 	end,
 	test_help_no_officer_rows = function(t)
 		t.eq(titles(load(t, { module("Roster", 2, OPEN) }, true).UI.HelpGroups()), "General:1 Roster:2")

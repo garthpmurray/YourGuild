@@ -21,14 +21,24 @@ function UI.PagedModules()
 	return out
 end
 
--- True when there are features but every one is switched off: no page to open, only the settings.
+-- True when there are features but none with a page is on: only the settings to open.
 function UI.AllOff()
 	for _, m in ipairs(ns.Core:Modules()) do
-		if m.spec.page then
+		if not m.spec.core then
 			return #UI.PagedModules() == 0
 		end
 	end
 	return false
+end
+
+-- True when no feature is on, those without a page included.
+local function nothingOn()
+	for _, m in ipairs(ns.Core:Modules()) do
+		if not m.spec.core and ns.Core:IsEnabled(m.name) then
+			return false
+		end
+	end
+	return true
 end
 
 -- Builds a module's page once, then applies any filter that arrived before it could take it.
@@ -129,17 +139,17 @@ function UI.SettingGroups()
 	for _, m in ipairs(ns.Core:Modules()) do
 		if not m.spec.core then
 			local name = m.name
-			local title = m.spec.page and m.spec.page.title or name
+			local title = m.spec.title or m.spec.page and m.spec.page.title or name
 			local rows = {
 				{
-					L.USE_FMT:format(title),
+					m.spec.use or L.USE_FMT:format(title),
 					function()
 						return ns.Core:IsEnabled(name)
 					end,
 					function(on)
 						ns.Core:SetEnabled(name, on)
 						UI.Window.Refresh()
-						if UI.AllOff() then
+						if nothingOn() then
 							UI.Toast(L.ALL_OFF)
 						end
 					end,

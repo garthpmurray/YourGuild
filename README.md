@@ -4,10 +4,11 @@ Guild addons for World of Warcraft: Forever. In the game they take your guild's 
 
 - **Professions** shows every recipe in the game and who in your guild can make it. Whisper a crafter, or ask the whole guild.
 - **Roster** lists your guild by player, with alts under their main. It also shows who joined and left, and helps you welcome new members.
+- **Map** shows guildmates on your map if you use OpenMap or MapUtils, whichever of the two they use.
 
 They look like EllesmereUI if you use it, and like Blizzard's own windows if you don't.
 
-![The Professions window, searching for elixirs](docs/images/professions.png)
+![The Professions window, searching for bags](docs/images/professions.png)
 
 ## Install
 
@@ -16,27 +17,28 @@ The easy way is the CurseForge app: search for [YourGuild](https://www.curseforg
 To install it by hand:
 
 1. **Quit the game completely.** Typing `/reload` is not enough for a new addon.
-2. Download the zip, open it, and copy its four `YourGuild` folders into the game's AddOns folder:
+2. Download the zip, open it, and copy its five `YourGuild` folders into the game's AddOns folder:
    - **Windows:** `C:\Program Files (x86)\World of Warcraft\_forever_\Interface\AddOns`
    - **Mac:** `/Applications/World of Warcraft/_forever_/Interface/AddOns`
 
    If there is no `AddOns` folder, make one.
-3. Start the game. On the character screen, click **AddOns** and check that all four are turned on.
+3. Start the game. On the character screen, click **AddOns** and check that all five are turned on.
 4. Log in and type `/yg`.
 
-It should look like this. If you see a folder called `YourGuild-` and a version number there, the four folders are one level too deep: move them up.
+It should look like this. If you see a folder called `YourGuild-` and a version number there, the five folders are one level too deep: move them up.
 
 ```
 _forever_
 └── Interface
     └── AddOns
         ├── YourGuild
+        ├── YourGuild_Map
         ├── YourGuild_Professions
         ├── YourGuild_Roster
         └── YourGuild_Sources
 ```
 
-`YourGuild` is always needed. Leave out `YourGuild_Professions` or `YourGuild_Roster` if you don't want that one. Without `YourGuild_Sources`, recipes don't say where they come from.
+`YourGuild` is always needed. Leave out `YourGuild_Map`, `YourGuild_Professions` or `YourGuild_Roster` if you don't want that one. Without `YourGuild_Sources`, recipes don't say where they come from.
 
 ### Update
 
@@ -49,14 +51,15 @@ The CurseForge app does it for you. By hand: quit the game, delete the old `Your
 | Open or close the window | `/yg`, the minimap icon, the addon menu by the minimap, or the tab on the guild window |
 | Move or hide the minimap icon | Drag it around the edge, or turn it off in the settings |
 | Find who can make something | Search for it on the **Professions** tab, or type `/yg` and its name, such as `/yg silk bag` |
+| See what a material is used for | Search for the material on the **Professions** tab, or shift-click it while the cursor is in the search box |
 | Search from the Professions window | Type in the **Who can make…** box we add to the game's window, pick a result with the arrow keys and press Enter. A recipe you know opens ready to craft |
 | See who can make an item | Hold the mouse over it, or Alt-click it. Enchants work too |
 | See how a reagent is made | Click it in a recipe. **Back** returns you |
-| See where a recipe comes from | Pick it and look under its name: who trains, sells or drops it. We have most of them. **Wowhead** gives you a link to copy for any recipe |
+| See where a recipe comes from | Pick it and look under its name: who trains, sells or drops it. We have most of them. **Wowhead link** gives you a link to copy for any recipe |
 | Ask the guild for a craft | **Ask guild** on a recipe. It fills in the chat box, and you press Enter |
 | Sort the list | Click a column's heading in the roster, again to reverse it, and a third time to undo it |
 | Find an officer | Look for a crown in the roster: gold for the guild master, silver for officers. It's bright when they're on, with any character |
-| Invite, whisper or promote someone | Right-click them in the roster, or under a recipe they can make |
+| Invite, whisper or promote someone | Right-click them in the roster, or click them under a recipe they can make |
 | See a crafter's school | Hold the mouse over the tabard by their name for the school they were chosen for, or over the icon before it for the school they learned |
 | Make someone a guild crafter (officers) | **Guild crafters** at the foot of the Professions list, then **Set guild crafter** by their name. For Leatherworking, Blacksmithing and Engineering, pick their school too, such as Tribal. The guild's tabard shows by their name |
 | See if a crafter's cooldown is over | Pick the recipe and look under **Made by**: it says **ready**, or how long until then. It shows once the addon has seen their recipe on cooldown |
@@ -66,6 +69,7 @@ The CurseForge app does it for you. By hand: quit the game, delete the old `Your
 | See who invited, promoted or removed someone (officers) | **Guild log** in the roster: officers also see invites, promotions and guild crafter changes, and who made each |
 | Choose your main | Click your character in the roster, then **Make main** |
 | Link an alt without the addon | Write `alt of` and the main's name in its guild note, such as `alt of Aldric` |
+| See guildmates on the map | Use [OpenMap](https://www.curseforge.com/wow/addons/openmap) or [MapUtils](https://www.curseforge.com/wow/addons/maputils). Hold the mouse over a dot for who it is |
 | Change settings | The gear in the window's corner |
 
 Most of this is in the game too: click the **?** beside the gear.
@@ -76,6 +80,7 @@ Most of this is in the game too: click the **?** beside the gear.
 
 - **Recipes** are known only for guildmates who have the addon. The more of you who install it, the more it knows. Guildmates pass recipe lists on, so a crafter doesn't have to be online.
 - **Alts** are linked for players who have the addon, and from guild notes such as `alt of Aldric` or `Aldric's alt`.
+- **Dots on the map** show guildmates who have this addon, or who share their place in OpenMap or MapUtils. Nobody shows while they're in a dungeon, or if they turned sharing off in their map addon. Turning off guild members in OpenMap hides these dots too.
 
 ### Guild crafters
 
@@ -97,7 +102,9 @@ Write your own in the settings. `{name}` becomes the new member's name. The addo
 
 ## What it shares
 
-The addon sends your professions, the recipes you know, the school you learned (such as Tribal Leatherworking), and which characters in the guild are yours. For officers, it also sends who the guild crafters are. It sends them through the game's own guild channel, so only your guild gets them. Nothing leaves the game.
+The addon sends your professions, the recipes you know, the school you learned (such as Tribal Leatherworking), and which characters in the guild are yours. For officers, it also sends who the guild crafters are. It sends them through the game's own guild channel, so only your guild gets them.
+
+It also sends where you are, outside dungeons, so your guild can see you on the map. To stop that, turn off **Map** in the settings. If you use OpenMap or MapUtils, turn off sharing there instead: it sends your place itself, even with **Map** off. Nothing leaves the game.
 
 ## Something broke
 

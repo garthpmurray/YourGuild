@@ -200,6 +200,37 @@ local function makeBox(parent, hintText)
 	return box, hint
 end
 
+-- An X in the box while it has text, and Escape does the same; without text Escape leaves the box. For after the
+-- caller's own OnTextChanged is set.
+local function makeClear(box, onClear)
+	local clear = CreateFrame("Button", nil, box)
+	clear:SetSize(16, 16)
+	clear:SetPoint("RIGHT", box, "RIGHT", -4, 0)
+	clear.icon = clear:CreateTexture(nil, "ARTWORK")
+	clear.icon:SetAllPoints()
+	clear.icon:SetTexture("Interface\\FriendsFrame\\ClearBroadcastIcon")
+	clear.icon:SetAlpha(0.6)
+	clear:SetScript("OnEnter", function()
+		clear.icon:SetAlpha(1)
+	end)
+	clear:SetScript("OnLeave", function()
+		clear.icon:SetAlpha(0.6)
+	end)
+	clear:SetScript("OnClick", onClear)
+	clear:Hide()
+	box:SetTextInsets(UI.Skinned() and 8 or 0, 22, 0, 0) -- text stops before the X
+	box:HookScript("OnTextChanged", function(self)
+		clear:SetShown((self:GetText() or "") ~= "")
+	end)
+	box:SetScript("OnEscapePressed", function(self)
+		if (self:GetText() or "") ~= "" then
+			onClear()
+		end
+		self:ClearFocus()
+	end)
+	box.clear = clear
+end
+
 -- A setting that is a list of texts: its label and help above a box for each, saved as you type. The caller places it and
 -- gives it a width; its height is set.
 local FIELDS, FIELD_H, FIELDS_TOP = 5, 30, 52
@@ -316,6 +347,7 @@ UI.Widgets = {
 	drawSelected = drawSelected,
 	makeBox = makeBox,
 	makeButton = makeButton,
+	makeClear = makeClear,
 	makeIcon = makeIcon,
 	makePanel = makePanel,
 	makeTabard = makeTabard,
