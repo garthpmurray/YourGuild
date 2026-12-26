@@ -746,7 +746,8 @@ local function gear_from_settings()
 	print("scenario gear_from_settings")
 	stubPage()
 	ns.UI.Window.Reset()
-	local restore = onlyEnabled()
+	local restore, hadProf = onlyEnabled(), ns.Core:IsEnabled("prof")
+	ns.Core:SetEnabled("prof", false) -- it has no page, but counts as a feature that is on
 	local seen = watchWindow()
 	local first
 	for _, m in ipairs(ns.Core:Modules()) do
@@ -789,6 +790,7 @@ local function gear_from_settings()
 	check(not settingsShown(), "and leaves it again")
 	ns.UI.Toast = realToast
 	seen.stop()
+	ns.Core:SetEnabled("prof", hadProf)
 	restore()
 end
 

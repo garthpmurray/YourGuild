@@ -1,0 +1,16 @@
+## Interface: 16001
+## AllowLoadGameType: camelot
+## Title: <Your Guild> Map
+## Notes: Shares where you are with your guild, so OpenMap and MapUtils can both show it.
+## Version: 0.14.0
+## Group: YourGuild
+## X-Curse-Project-ID: 1871671
+## Dependencies: YourGuild
+## OptionalDeps: OpenMap, MapUtils
+## IconTexture: Interface\AddOns\YourGuild\Icon.tga
+
+Init.lua
+Locales\enUS.lua
+Share.lua
+Dots.lua
+Map.lua

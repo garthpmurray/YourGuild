@@ -47,7 +47,8 @@ function UI.HelpGroups()
 	for _, m in ipairs(ns.Core:Modules()) do
 		local help = m.spec.help
 		if help and ns.Core:IsEnabled(m.name) then
-			groups[#groups + 1] = { title = m.spec.page.title, column = help.column, rows = shown(help.rows) }
+			groups[#groups + 1] =
+				{ title = m.spec.title or m.spec.page.title, column = help.column, rows = shown(help.rows) }
 		end
 	end
 	if #officers.rows > 0 and ns.Crafters.IsOfficer(UnitGUID("player")) then

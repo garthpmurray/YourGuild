@@ -2,6 +2,7 @@
 
 ## 0.0.0
 
+- New **Map** feature: guildmates show on your map whether you or they use OpenMap or MapUtils. Your whole guild can see where you are outside dungeons. It is on by default; turn it off in the settings. If you use OpenMap or MapUtils, turn off sharing there instead: its own setting is followed.
 - The **Professions** tab opens on the search box: type what you need made. To browse, pick a profession on the left.
 - Each recipe names a crafter, says whether they are online, and has a button to whisper them, or to ask the guild when they are not on.
 - Recipe search finds every word you type, in any order, and ignores apostrophes and dashes: **lions strength** finds Elixir of Lion's Strength.
