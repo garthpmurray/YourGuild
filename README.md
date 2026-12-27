@@ -126,6 +126,6 @@ To make a release:
 
 1. On a branch, describe the change under a `## 0.0.0` heading at the top of [CHANGELOG.md](CHANGELOG.md). Leave the version numbers alone.
 2. Open a pull request and label it `bump:patch`, `bump:minor` or `bump:major`.
-3. Merge it. GitHub Actions sets the version in the addons and the changelog, tags it, publishes the zip and uploads it to CurseForge as a beta. If only the upload fails, run **Upload to CurseForge** from the Actions tab with the version.
+3. Merge it. GitHub Actions sets the version in the addons and the changelog, tags it, publishes the zip and uploads it to CurseForge as a full release. If only the upload fails, run **Upload to CurseForge** from the Actions tab with the version.
 
 The code is under the [MIT licence](LICENSE). The libraries in `YourGuild/Libs` have [their own](YourGuild/Libs/README.md), and so does [the recipe source data](YourGuild_Sources/DATA-LICENSE.md).
