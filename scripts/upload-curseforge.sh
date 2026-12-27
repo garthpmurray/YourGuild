@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Uploads a release zip to CurseForge as a beta. Needs the API token in CF_API_KEY.
+# Uploads a release zip to CurseForge as a full release. Needs the API token in CF_API_KEY.
 # usage: scripts/upload-curseforge.sh <version> <release.zip>
 set -euo pipefail
 version="${1:?usage: $0 <version> <release.zip>}"
@@ -28,7 +28,7 @@ fi
 
 notes=$("$root/scripts/release-notes.sh" "$version")
 metadata=$(jq -n --arg name "$version" --arg notes "$notes" --argjson id "$id" \
-	'{displayName: $name, changelog: $notes, changelogType: "markdown", gameVersions: [$id], releaseType: "beta"}')
+	'{displayName: $name, changelog: $notes, changelogType: "markdown", gameVersions: [$id], releaseType: "release"}')
 # No retry: a second try after a lost answer would upload the file twice.
 result=$(curl -sS --fail-with-body -H "X-Api-Token: $CF_API_KEY" --form-string "metadata=$metadata" -F "file=@$zip" "$site/api/projects/$project/upload-file") || {
 	echo "CurseForge refused the upload: $result" >&2
@@ -38,4 +38,4 @@ file=$(jq -er .id <<<"$result") || {
 	echo "CurseForge's answer has no file id. Check the project's files before trying again: $result" >&2
 	exit 1
 }
-echo "Uploaded $version for WoW Forever $game as a beta: file $file"
+echo "Uploaded $version for WoW Forever $game: file $file"
